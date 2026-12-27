@@ -6,7 +6,14 @@ a = Analysis(
     pathex=[],
     binaries=[],
     datas=[('templates', 'templates'), ('static', 'static'), ('requirements.txt', '.')],
-    hiddenimports=['app', 'db', 'models', 'image_processor'],
+    hiddenimports=[
+        'app', 'db', 'models', 'image_processor',
+        # v1.5.1：services 业务逻辑层（app.py/db.py 顶层+惰性 import，显式列出防漏打包）
+        'services', 'services.archive', 'services.duplicates', 'services.finance',
+        'services.import_csv', 'services.migration', 'services.order_fill',
+        'services.payment', 'services.preferences', 'services.query',
+        'services.stage_flow', 'services.stats',
+    ],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
