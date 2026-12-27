@@ -1,7 +1,7 @@
 # oimimo scheduler — 设计系统文档
 
-> **基准日期**: 2026-10-06 · 本文档以 `static/app.css`（3514 行）与模板实测为准。
-> 深色主题由后端 `_build_theme_css()`（`app.py:353`，经 `base.html` 注入 `<style>`）运行时派生（Spec 32），本文只登记静态 `:root` 基线；机制见 [ARCHITECTURE.md](ARCHITECTURE.md)。
+> **基准日期**: 2026-12-28 · 本文档以 `static/` 下的 5 个 CSS 文件（base / components / pages / order-workflow / stats-lab，原 app.css 已拆分）与模板实测为准。
+> 深色主题由后端 `_build_theme_css()`（`app.py` 内定义，经 `base.html` 注入 `<style>`）运行时派生（Spec 32），本文只登记静态 `:root` 基线；机制见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 > 架构与数据流见 [ARCHITECTURE.md](ARCHITECTURE.md)；设计技能：`/clean` `/sleek` `/shadcn` `/theme-factory` `/spacious` `/frontend-design`。
 
 ---
@@ -200,10 +200,10 @@ gridstack.js 12 列自定义布局（Notion 式拖拽+缩放+持久化）；默�
 
 | 设计资产 | 落点 |
 |---|---|
-| Tokens 默认值 | `static/app.css` `:root` |
+| Tokens 默认值 | `static/base.css` `:root` |
 | Tokens 运行时覆盖 | `app._build_theme_css()` → base.html `<style>` |
 | 阶段色/语义色 | CSS 变量 ← settings `cal_stage_*` / `theme_*` |
 | 日历调色板 | `db.CALENDAR_PALETTES` 默认 + settings `cal_*` 覆盖 |
-| 交互动效 | `static/app.js`（Toast/模态/抽屉/ColorPicker/布局） |
+| 交互动效 | `static/js/`（11 模块：core / orders / stats / settings / tools / gallery / calendar / customers …）+ `static/app.js`（初始化/事件总线） |
 
 **修改纪律**：改色先改 token，禁硬编码色值进组件；阶段相关一律走 `--stage-*` 变量。

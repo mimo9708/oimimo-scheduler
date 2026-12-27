@@ -17,20 +17,21 @@
 
 | 路径 | 职责 |
 |---|---|
-| `app.py` | 路由层（33 个 `@app.route`）：页面渲染 + HTMX partial + JSON API，全部业务入口 |
+| `app.py` | 路由层（约 200 个路由端点）：页面渲染 + HTMX partial + JSON API，全部业务入口 |
 | `db.py` | 数据层：schema 建表/迁移、全部 SQL 读写函数、统计口径计算 |
 | `models.py` | Pydantic 模型：订单/客户表单校验与类型转换 |
 | `image_processor.py` | 图片处理：上传图压缩、预览图/缩略图生成（Pillow） |
 | `launcher.py` | 桌面启动器：依赖自检安装 → 起 Flask 线程 → 开浏览器 → pystray 托盘图标；已适配 PyInstaller（`sys.frozen` / `_MEIPASS` / `resource_path()`） |
+| `services/` | 业务逻辑层（12 个纯逻辑模块：finance / payment / archive / stats / query / stage_flow / migration / preferences / order_fill / import_csv / duplicates …），零 import db，供 app.py/db.py 调用 |
 | `templates/base.html` | 全局布局：侧边栏导航、主题 CSS 变量注入、模态容器 |
 | `templates/index.html` | 主页仪表盘（统计卡/甘特图/本周排单） |
 | `templates/calendar.html` | 日历视图（FullCalendar 初始化与拖拽逻辑） |
-| `templates/orders/` | 订单：列表/看板/详情 + 3 种表单（form_modal 居中模态 / form_inline 右侧抽屉 / form 完整页）+ 模板管理 |
+| `templates/orders/` | 订单：列表/看板/详情/导入/回收站 + 表单（form_modal 居中模态 / form_inline 内联 / form 完整页）+ 模板管理 |
 | `templates/customers/` | 客户列表/详情/表单 |
 | `templates/partials/` | HTMX 局部刷新片段（订单行、看板卡、统计卡、归档确认链等） |
-| `templates/settings.html` | 设置页 4 Tab（主题/列表选项/数据/关于） |
-| `static/app.css` | 全部样式：`:root` CSS 变量主题体系（18 色）+ 组件样式 |
-| `static/app.js` | 前端逻辑：模态/抽屉管理、HTMX 事件钩子、Lightbox、拖拽辅助 |
+| `templates/settings.html` | 设置页 6 Tab（主题设置/订单属性/外观设置/显示方案/系统/AI 助手） |
+| `static/*.css` | 5 个样式文件：`base.css`（`:root` CSS 变量主题体系）+ `components.css` + `pages.css` + `order-workflow.css` + `stats-lab.css` |
+| `static/js/` | 11 个交互模块（core / orders / orders-detail / orders-form / stats / settings / tools / gallery / calendar / customers / stats_lab）+ `static/app.js`（初始化 + 事件总线） |
 | `static/vendor/` | 本地化第三方库：htmx / fullcalendar / chart / frappe-gantt / sortable / jsbarcode / lucide |
 | `packaging/` | 发布工具：`sync_release.bat`（开发版→本仓库同步）/ `build.bat`（一键打包）/ `installer.iss`（Inno Setup） |
 
@@ -49,7 +50,7 @@
 ## 既有约定（改代码前必读）
 
 1. **HTMX partial 模式**：列表/看板等页面的增删改走 HTMX，返回 `templates/partials/` 下的片段而非整页；新增交互优先沿用此模式
-2. **主题体系**：颜色一律用 `static/app.css` 中 `:root` 的 CSS 变量（18 色），不要写死色值；日历另有 5 种着色模式独立调色板（settings 页可配）
+2. **主题体系**：颜色一律用 `static/base.css` 中 `:root` 的 CSS 变量，不要写死色值；日历另有 5 种着色模式独立调色板（settings 页可配）
 3. **统计口径**：收入统计区分毛/净、平台/直接两种财务模式，口径集中在 `db.py`，不要在模板里重新计算
 4. **schema 迁移**：改表结构时在 `db.py` 的 init/migrate 逻辑中用 `ALTER TABLE` 增量迁移，保证老用户 `orders.db` 直接升级不丢数据
 5. **运行时产物不入库**：`orders.db`、`uploads/`、`exports/`、`logs/`、`__pycache__/` 均已在 `.gitignore`，不要提交

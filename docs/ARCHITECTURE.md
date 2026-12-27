@@ -1,8 +1,8 @@
 # oimimo scheduler — 架构文档
 
-> **版本**: v1.5.0 · **基准日期**: 2026-10-06
+> **版本**: v1.5.1 · **更新**: 2026-12-28
 > 本文档以当前代码事实为准。功能说明见 [PROJECT.md](PROJECT.md)，视觉设计见 [DESIGN.md](DESIGN.md)。
-> v1.5.0 是**后端标准化版本**：枚举值全面英文 code 化，用户界面中文保持不变（详见 §十一.15）。
+> v1.5.0 起**枚举值全面英文 code 化**，用户界面中文保持不变（详见 §十一.15）。
 
 ---
 
@@ -25,21 +25,19 @@ db.py (SQLite WAL) ── models.py (Pydantic v2 校验)
 orders.db · uploads/ · exports/ · logs/ · backups/
 ```
 
-**代码规模实测**（2026-10-06，v1.5.0）：
+**代码规模**（2026-12-28，v1.5.1）：
 
 | 文件 | 行数 | 内容 |
 |---|---|---|
-| app.py | 4469 | 126 路由端点（`@app.route` 51 / `@app.post` 66 / `@app.get` 5 / `@app.put` 2 / `@app.delete` 2，运行时 url rule 127 含 static）· 200 顶层函数 · 11 模板过滤器 · 8 模板测试 · 1 上下文处理器 · 1 before_request · 2 errorhandler |
-| db.py | 6248 | 235 顶层函数 · 建表/迁移（M0-M19）· CRUD · 统计 · 注册表 · 备份管理 |
-| models.py | 481 | 13 个 Pydantic v2 模型（订单/收款/客户/回复模板/价目/小票六组） |
-| launcher.py | 463 | Tkinter 窗口 · pystray 托盘 · 重启/日志/端口管理 |
-| image_processor.py | 367 | 原图/预览(800px)/缩略图(200×200) 三级产物 |
-| static/app.js | 2014 | 83 顶层函数（模态框/抽屉/看板/Toast/ColorPicker/布局/图表主题/备份恢复） |
-| static/app.css | 3514 | 61 个静态 CSS 自定义属性 + 服务端 `_build_theme_css()` 运行时注入派生变量 · 组件/视图/响应式样式 |
-| templates/ | 50 HTML | 7 页面（base/index/calendar/income/gallery/settings/stats_lab）+ 17 partials + 订单 10 + 客户 3 + 小工具 13 |
-| tests/ | 26 文件 · 213 test 函数 | `pytest tests/ -q` = **282 passed**（参数化展开后用例数） |
-
----
+| app.py | 7750 | Flask 应用主文件（路由、模板渲染、上下文处理器） |
+| db.py | 11376 | 建表/迁移（M0-M19）· CRUD · 统计 · 注册表 · 备份管理 |
+| models.py | 575 | Pydantic v2 模型 |
+| launcher.py | 479 | Tkinter 窗口 · pystray 托盘 · 重启/日志/端口管理 |
+| image_processor.py | 517 | 原图/预览(800px)/缩略图(200×200) 三级产物 |
+| static/js/ | 11 模块 | core / orders / orders-detail / orders-form / stats / settings / tools / gallery / calendar / customers / stats_lab |
+| static/*.css | 5 文件 | base / components / pages / order-workflow / stats-lab（原 app.css 已拆分） |
+| templates/ | 83 HTML | 页面 + partials + 订单/客户/小工具域 |
+| tests/ | — | 不上传，仅开发版维护 |
 
 ## 二、进程与部署架构
 
@@ -108,7 +106,7 @@ main()
 | 数据层 | db.py | 连接/事务、建表迁移、CRUD、自动计算、统计、注册表、备份 |
 | 图片层 | image_processor.py | 上传 → 原图+预览+缩略图，Pillow 缺失时降级 |
 | 模板层 | templates/ | base.html（4 block）+ 页面 + partials |
-| 静态层 | static/ | app.css（设计系统）、app.js（交互）、vendor（本地库） |
+| 静态层 | static/ | 5 个 CSS（base/components/pages/order-workflow/stats-lab）+ js/（11 交互模块）+ app.js（初始化/事件总线）+ vendor（本地库） |
 
 ---
 
@@ -416,7 +414,7 @@ HTMX+Lucide+JsBarcode（base.html 全局）；Frappe Gantt / Chart.js / FullCale
 - **warning 主题派生**（卡 154）：浅色主题下 `--color-warning` 压暗为 `color-mix(warning 55%, #000)` 深琥珀（亮琥珀黄作文字对浅底 ratio≈1.8 不可见），深色主题保持用户原值
 - **color-scheme**：按深色判定注入 `dark`/`light`，原生控件（select/date 弹层）随主题配色
 - **预览同步**：settings.html `applyPreset`/单色微调实时同步上述派生（`_relLuminance`/`_syncColorScheme`/`_syncAccentDerived`/`_warningEffective` 等 helper），预览态与保存后一致
-- **缓存穿透**：app.css/app.js 引用带 `?v={{ APP_VERSION }}`，改静态资源必升 APP_VERSION（当前 1.5.0，`app.py:102`）
+- **缓存穿透**：app.css/app.js 引用带 `?v={{ APP_VERSION }}`，改静态资源必升 APP_VERSION（当前 1.5.1，`app.py` 内 `APP_VERSION` 定义）
 - **保存与回跳（Spec 99 卡 424 + 补 5）**：保存入口 = 底部固定保存条 `.savebar`（在主表单之外，`onclick="saveAllSettings()"` 全页唯一）；页头只留「未保存」胶囊 `#dirty-pill`（`renderDirtyUI`）；「恢复默认」在系统页底部危险区 `.settings-danger`（`#settings-system-form` 之外，不嵌套 form）；着色模式保存回流 `_settings_active_cal_mode()`（`?cal_mode=` → `calendar_color_mode` → 首个）+ `_palette_redirect()`，palette 四条路由与 `save_settings` redirect 带 `?cal_mode=<模式>#panel=theme`
 
 ---
