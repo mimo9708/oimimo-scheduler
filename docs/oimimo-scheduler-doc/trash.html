@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>回收站 · oimimo scheduler</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="pagefind/pagefind-ui.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">oimimo scheduler<small>使用说明</small></div>
+    <nav class="nav"><a class="home" href="index.html">首页</a><a class="home" href="overview.html">统计口径对照总览</a><a class="home" href="quick.html">快速上手</a><div class="nav-group">按页面</div><a class="item" href="new-order.html">新建订单</a><a class="item" href="order-detail.html">订单详情</a><a class="item" href="order-edit.html">订单编辑</a><a class="item" href="order-quickview.html">订单速览</a><a class="item" href="order-list.html">排单列表</a><a class="item" href="kanban.html">看板视图</a><a class="item" href="calendar.html">日历视图</a><a class="item" href="income.html">收入看板</a><a class="item" href="dashboard.html">主页</a><a class="item" href="customers.html">客户管理</a><a class="item" href="templates.html">模板管理</a><a class="item" href="gallery.html">画廊</a><a class="item class="active"" href="trash.html">回收站</a><a class="item" href="tools.html">小工具平台</a><a class="item" href="settings.html">设置页面</a></nav>
+  </aside>
+  <div class="main">
+    <div class="search-wrap">
+      <div class="searchbox" id="search" data-pagefind-ui></div>
+    </div>
+    <div class="content"><div class="breadcrumb"><a href="index.html">首页</a> › 回收站</div><h1>回收站</h1><p class="lead">点击「删除」的订单并非立即消失，而是先存放于回收站——可查看删除内容与原因，随时<strong>恢复</strong>，亦可<strong>彻底删除</strong>（彻底删除后不可恢复）。</p><div class="fig"><div class="fig-head">界面图示 · 总览</div><img src="assets/images/回收站-使用图示-总览.png" alt="总览" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>①</td><td>返回排单列表</td></tr><tr><td>②</td><td>提示条（策略说明）</td></tr><tr><td>③</td><td>回收站列表（恢复/彻底删除）</td></tr></table></div></div>
+<h2 id="sec-0">可见内容</h2>
+<div class="table-scroll"><table>
+<tr><th>列</th><th>含义</th></tr>
+<tr><td>勾选框</td><td>批量恢复 / 批量彻底删除</td></tr>
+<tr><td>ID / 客户 / 项目名称</td><td>订单编号、客户（可进入客户页）、项目名（可查看详情）</td></tr>
+<tr><td>来源 / 类别</td><td>该订单的平台与类别</td></tr>
+<tr><td>金额</td><td><strong>报价（毛额）</strong>，非到账实收</td></tr>
+<tr><td>阶段 / 删除时间 / 删除原因</td><td>删除时的进度、删除时间、删除原因</td></tr>
+<tr><td>操作</td><td>「恢复」/「彻底删除」</td></tr>
+</table></div>
+<p>顶部说明条提示当前策略：永久保留，或「超过 N 天自动清除」。排单列表右上「回收站（N）」的 N 即其中订单数，为 0 时不显示。</p>
+
+<h2 id="sec-1">删除后的处理</h2>
+<ul>
+<li>该订单自主页、列表、看板、统计、客户历史、导出中<strong>全部隐藏</strong>。</li>
+<li>其名下的收款流水、约定、费用调整、改期记录、作品图<strong>均不删除</strong>，仅随之隐藏——恢复后全部还原。</li>
+<li>客户历史消费重新计算（删除→减少，恢复→加回）。</li>
+<li>回收站内订单<strong>不可编辑</strong>，点击编辑将返回详情页，需先恢复。</li>
+<li>若被删订单恰好是某个类别/阶段/来源的<strong>最后一张</strong>，其对应的日历颜色配置会被一并清空（恢复订单不会把颜色配置带回来）。</li>
+</ul>
+
+<h2 id="sec-2">恢复 与 彻底删除</h2>
+<div class="table-scroll"><table>
+<tr><th></th><th>恢复</th><th>彻底删除</th></tr>
+<tr><td>操作前</td><td>弹确认「恢复后重新计入列表、统计与客户历史」</td><td>弹确认「关联流水/约定/费用调整/改期/图片一并物理清除，无法恢复」</td></tr>
+<tr><td>结果</td><td>回到原所有位置，数字还原</td><td>订单连同子表、硬盘图片文件夹一并删除</td></tr>
+<tr><td>可否反悔</td><td>可（之后仍可再删）</td><td><strong>不可</strong>，无第二层回收站</td></tr>
+</table></div>
+
+<h2 id="sec-3">保留天数与自动清理</h2>
+<ul>
+<li>「设置 → 系统 → 回收站」设置保留天数：<strong>0 = 永久保留</strong>；<strong>N 天</strong> = 删除超过 N 天的订单在<strong>下次启动软件时</strong>自动彻底清除。</li>
+<li>清理仅在<strong>每次启动软件时</strong>执行一次；填写负数或非法值将被忽略。</li>
+</ul></div>
+  </div>
+  <aside class="toc" id="toc"><div class="tt">本篇目录</div><div class="toc-item"><a class="lvl2" href="#sec-0">可见内容</a></div><div class="toc-item"><a class="lvl2" href="#sec-1">删除后的处理</a></div><div class="toc-item"><a class="lvl2" href="#sec-2">恢复 与 彻底删除</a></div><div class="toc-item"><a class="lvl2" href="#sec-3">保留天数与自动清理</a></div></aside>
+</div>
+<script src="pagefind/pagefind-ui.js"></script>
+<script>
+window.addEventListener('DOMContentLoaded', function(){
+  if(window.PagefindUI){
+    var ui = new PagefindUI({
+      element: "#search",
+      baseUrl: "/oimimo-scheduler/",
+      showSubResults: false,
+      showImages: false,
+      translations: { placeholder: "搜索使用说明…（/ 或 Ctrl+K）" }
+    });
+    // 键盘快捷键：/ 或 Ctrl+K 唤起
+    document.addEventListener('keydown', function(e){
+      var inInput = e.target && (e.target.tagName==='INPUT' || e.target.tagName==='TEXTAREA');
+      if((e.key==='/' && !inInput) || (e.key==='k' && (e.ctrlKey||e.metaKey))){
+        e.preventDefault();
+        var pf = document.querySelector('.pagefind-ui__search-input');
+        if(pf){ pf.focus(); pf.scrollIntoView({behavior:'smooth',block:'center'}); }
+      }
+    });
+  }
+});
+// 目录当前位置高亮（scrollspy）+ h3 子级折叠
+(function(){
+  var main = document.querySelector('.main');
+  var toc = document.getElementById('toc');
+  if(!main || !toc) return;
+  var items = [].slice.call(toc.querySelectorAll('.toc-item'));   // 一级节
+  if(!items.length) return;
+  var lvl2 = items.map(function(it){ return it.querySelector('a.lvl2'); }); // 一级链接
+  var subs = items.map(function(it){ return it.querySelector('.toc-sub'); }); // 子级容器
+  function activate(idx){
+    items.forEach(function(it, i){
+      var open = (i === idx);
+      it.classList.toggle('active', open);
+      if(subs[i]) subs[i].classList.toggle('open', open);
+    });
+  }
+  // 点击一级链接：切换展开（滚动定位由浏览器锚点完成）
+  items.forEach(function(it, i){
+    var a = it.querySelector('a.lvl2');
+    if(!a) return;
+    a.addEventListener('click', function(){
+      var willOpen = !it.classList.contains('active');
+      it.classList.toggle('active', willOpen);
+      if(subs[i]) subs[i].classList.toggle('open', willOpen);
+    });
+  });
+  var ticking = false;
+  function update(){
+    ticking = false;
+    var top = main.getBoundingClientRect().top + Math.round(main.clientHeight * 0.25);
+    var idx = 0;
+    for(var i = 0; i < lvl2.length; i++){
+      var a = lvl2[i];
+      var el = a ? document.getElementById(a.getAttribute('href').slice(1)) : null;
+      if(el && el.getBoundingClientRect().top <= top) idx = i;
+    }
+    var lastEl = lvl2[lvl2.length-1] ? document.getElementById(lvl2[lvl2.length-1].getAttribute('href').slice(1)) : null;
+    if(lastEl && main.scrollTop + main.clientHeight >= main.scrollHeight - 4 && lastEl.getBoundingClientRect().top < main.getBoundingClientRect().top + main.clientHeight){
+      idx = lvl2.length - 1;
+    }
+    activate(idx);
+  }
+  main.addEventListener('scroll', function(){
+    if(!ticking){ ticking = true; requestAnimationFrame(update); }
+  }, {passive:true});
+  update();
+})();
+</script>
+</body>
+</html>

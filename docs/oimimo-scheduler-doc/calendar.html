@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>日历视图 · oimimo scheduler</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="pagefind/pagefind-ui.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">oimimo scheduler<small>使用说明</small></div>
+    <nav class="nav"><a class="home" href="index.html">首页</a><a class="home" href="overview.html">统计口径对照总览</a><a class="home" href="quick.html">快速上手</a><div class="nav-group">按页面</div><a class="item" href="new-order.html">新建订单</a><a class="item" href="order-detail.html">订单详情</a><a class="item" href="order-edit.html">订单编辑</a><a class="item" href="order-quickview.html">订单速览</a><a class="item" href="order-list.html">排单列表</a><a class="item" href="kanban.html">看板视图</a><a class="item class="active"" href="calendar.html">日历视图</a><a class="item" href="income.html">收入看板</a><a class="item" href="dashboard.html">主页</a><a class="item" href="customers.html">客户管理</a><a class="item" href="templates.html">模板管理</a><a class="item" href="gallery.html">画廊</a><a class="item" href="trash.html">回收站</a><a class="item" href="tools.html">小工具平台</a><a class="item" href="settings.html">设置页面</a></nav>
+  </aside>
+  <div class="main">
+    <div class="search-wrap">
+      <div class="searchbox" id="search" data-pagefind-ui></div>
+    </div>
+    <div class="content"><div class="breadcrumb"><a href="index.html">首页</a> › 日历视图</div><h1>日历视图</h1><p class="lead">日历将订单排期绘制于月/周格子，一条订单条横跨其排期所覆盖的日期。该视图<strong>不生成新数字、不修改任何金额</strong>，仅呈现各订单的排期分布。</p><div class="fig"><div class="fig-head">界面图示 · 总览</div><img src="assets/images/日历视图-使用图示-总览.png" alt="总览" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>①</td><td>按来源着色 ▾（5种着色）</td></tr><tr><td>②</td><td>+ 新建订单</td></tr><tr><td>③</td><td>未排期订单池</td></tr><tr><td>④</td><td>筛选（含显示已归档）</td></tr><tr><td>⑤</td><td>池子卡片区</td></tr><tr><td>⑥</td><td>翻月/今天/月·周</td></tr><tr><td>⑦</td><td>月格区</td></tr><tr><td>⑧</td><td>日历条（拖拽改期）</td></tr></table></div></div>
+<h2 id="sec-0">部分订单不可见的原因</h2>
+<div class="table-scroll"><table>
+<tr><th>情况</th><th>含义</th><th>查看位置</th></tr>
+<tr><td>未填写排期</td><td>尚未排定档期</td><td>左侧「未排期订单池」，拖至某日即生成排期</td></tr>
+<tr><td>已归档订单</td><td>通常为已完成（完成后自动归档）</td><td>默认不显示，勾选「显示已归档」后显示</td></tr>
+<tr><td>已删除（回收站）订单</td><td>暂存于回收站</td><td>日历不显示</td></tr>
+<tr><td>已排期订单</td><td>已填写排期开始日</td><td>正常显示于对应日期格</td></tr>
+</table></div>
+<p>排期跨月/跨周将横跨多格（如订单 7/28~7/31 连成一条），属正常。订单条仅显示「客户-项目」文字，<strong>不显示金额</strong>。</p>
+
+<h2 id="sec-1">查看订单与打开速览</h2>
+<ul>
+<li><strong>单击订单条 = 打开速览</strong>（只读弹窗），直接弹出，无气泡、无双击行为——这与主页甘特图不同（甘特图为「单击弹气泡、双击开速览」）。</li>
+<li>订单条<strong>悬停无提示</strong>：无需 tooltip，将鼠标移上也不会弹出信息框。</li>
+<li><strong>逾期订单</strong>除照常上色外，额外添加红色 2px 边框提醒，不影响颜色含义。</li>
+</ul>
+
+<h2 id="sec-2">拖拽是否立即保存</h2>
+<p><strong>松手即保存，无需再点击保存按钮</strong>，拖拽完成后立即生效，每次松手弹出提示。</p>
+<div class="table-scroll"><table>
+<tr><th>拖拽操作</th><th>效果</th><th>说明</th></tr>
+<tr><td>拖订单条至另一天</td><td>整个排期<strong>平移</strong>（起止同步移动，时长不变）</td><td>松手即保存</td></tr>
+<tr><td>拖订单条下边缘</td><td>仅修改<strong>截止日</strong>，开始日不变</td><td>不可早于开始日</td></tr>
+<tr><td>从池拖卡片至某天</td><td>排定排期：起止均为该日（<strong>仅排此一天</strong>）</td><td>非默认一周</td></tr>
+<tr><td>拖订单条回池</td><td>清空排期，回到「未排期池」</td><td>相当于取消排期</td></tr>
+</table></div>
+<ul>
+<li><strong>拖到日历格子外（非池）</strong>：不算取消排期，会落到最近的那一天（相当于拖到相邻某天）；只有拖进左侧「未排期池」才是「取消排期」。</li>
+<li><strong>保存失败时静默</strong>：拖拽保存若失败不会弹提示、订单条也不会退回原位——若发现「拖完位置没变」，刷新页面即可看到库中的真实排期。</li>
+</ul>
+<div class="warn">拖拽立即生效、<strong>无「撤销」按钮</strong>，如需修正请拖回原位。修改截止日后，系统保留一条「改期记录」，可在订单详情回看。</div>
+
+<h2 id="sec-3">颜色含义</h2>
+<p>订单条颜色由顶部「着色模式」决定，共 5 种：</p>
+<div class="table-scroll"><table>
+<tr><th>着色模式</th><th>上色依据</th></tr>
+<tr><td>按来源</td><td>米画师 / B站工坊 / 画加 / 微信 / QQ…同来源同色</td></tr>
+<tr><td>按阶段</td><td>待开始 / 色稿 / 线稿 / 细化 / 收尾 / 完成 / 退单，同阶段同色</td></tr>
+<tr><td>按 DDL 状态</td><td>距截止日的时长：<strong>逾期红、临期（3天内含今天）橙、充裕（4天以上）绿</strong>、完成灰</td></tr>
+<tr><td>按收款状态</td><td>未收款 / 部分到账 / 已结算 / 免收</td></tr>
+<tr><td>按稿件类别</td><td>半身 / 全身 / 双人插图…（与收入看板「品类分布」同色）</td></tr>
+</table></div>
+<p>颜色可在「设置 → 着色模式」中修改，修改后日历即时生效。切换着色模式<strong>仅替换颜色</strong>，不影响显示哪些订单；所选着色模式会被记录，下次打开沿用（也可在网址后加 <code>?color=阶段</code> 等参数为分享链接指定着色）。逾期订单额外添加红边提示。</p>
+
+<h2 id="sec-4">月视图 / 周视图、翻页与「今天」</h2>
+<ul>
+<li><strong>月视图</strong>一个月一屏查看整月；<strong>周视图</strong>一周（周日~周六）一屏。</li>
+<li>左右方向键翻上/下月或上/下周；「今天」按钮返回今天所在页。</li>
+<li><strong>切换视图不记忆</strong>：每次打开默认月视图，刷新返回今天所在页——此为设计行为，非数据丢失。</li>
+</ul>
+
+<h2 id="sec-5">未排期池卡片</h2>
+<p>左侧「未排期池」集中展示「未填写排期开始日」的订单（判定仅看排期开始日是否为空）。每张卡片显示项目名、阶段徽标、金额（<strong>报价面额</strong>，未扣折扣）、客户名（未设置客户显示「未分配」）、来源。点击卡片查看速览；拖入日历即排定排期（拖入当天起止相同、仅一天）。</p>
+<p>「未排期池」的「筛选」与日历共用同一套条件（阶段/来源/类别/DDL/收款状态等），勾选「显示已归档」会同时让日历与池子纳入已归档订单。</p></div>
+  </div>
+  <aside class="toc" id="toc"><div class="tt">本篇目录</div><div class="toc-item"><a class="lvl2" href="#sec-0">部分订单不可见的原因</a></div><div class="toc-item"><a class="lvl2" href="#sec-1">查看订单与打开速览</a></div><div class="toc-item"><a class="lvl2" href="#sec-2">拖拽是否立即保存</a></div><div class="toc-item"><a class="lvl2" href="#sec-3">颜色含义</a></div><div class="toc-item"><a class="lvl2" href="#sec-4">月视图 / 周视图、翻页与「今天」</a></div><div class="toc-item"><a class="lvl2" href="#sec-5">未排期池卡片</a></div></aside>
+</div>
+<script src="pagefind/pagefind-ui.js"></script>
+<script>
+window.addEventListener('DOMContentLoaded', function(){
+  if(window.PagefindUI){
+    var ui = new PagefindUI({
+      element: "#search",
+      baseUrl: "/oimimo-scheduler/",
+      showSubResults: false,
+      showImages: false,
+      translations: { placeholder: "搜索使用说明…（/ 或 Ctrl+K）" }
+    });
+    // 键盘快捷键：/ 或 Ctrl+K 唤起
+    document.addEventListener('keydown', function(e){
+      var inInput = e.target && (e.target.tagName==='INPUT' || e.target.tagName==='TEXTAREA');
+      if((e.key==='/' && !inInput) || (e.key==='k' && (e.ctrlKey||e.metaKey))){
+        e.preventDefault();
+        var pf = document.querySelector('.pagefind-ui__search-input');
+        if(pf){ pf.focus(); pf.scrollIntoView({behavior:'smooth',block:'center'}); }
+      }
+    });
+  }
+});
+// 目录当前位置高亮（scrollspy）+ h3 子级折叠
+(function(){
+  var main = document.querySelector('.main');
+  var toc = document.getElementById('toc');
+  if(!main || !toc) return;
+  var items = [].slice.call(toc.querySelectorAll('.toc-item'));   // 一级节
+  if(!items.length) return;
+  var lvl2 = items.map(function(it){ return it.querySelector('a.lvl2'); }); // 一级链接
+  var subs = items.map(function(it){ return it.querySelector('.toc-sub'); }); // 子级容器
+  function activate(idx){
+    items.forEach(function(it, i){
+      var open = (i === idx);
+      it.classList.toggle('active', open);
+      if(subs[i]) subs[i].classList.toggle('open', open);
+    });
+  }
+  // 点击一级链接：切换展开（滚动定位由浏览器锚点完成）
+  items.forEach(function(it, i){
+    var a = it.querySelector('a.lvl2');
+    if(!a) return;
+    a.addEventListener('click', function(){
+      var willOpen = !it.classList.contains('active');
+      it.classList.toggle('active', willOpen);
+      if(subs[i]) subs[i].classList.toggle('open', willOpen);
+    });
+  });
+  var ticking = false;
+  function update(){
+    ticking = false;
+    var top = main.getBoundingClientRect().top + Math.round(main.clientHeight * 0.25);
+    var idx = 0;
+    for(var i = 0; i < lvl2.length; i++){
+      var a = lvl2[i];
+      var el = a ? document.getElementById(a.getAttribute('href').slice(1)) : null;
+      if(el && el.getBoundingClientRect().top <= top) idx = i;
+    }
+    var lastEl = lvl2[lvl2.length-1] ? document.getElementById(lvl2[lvl2.length-1].getAttribute('href').slice(1)) : null;
+    if(lastEl && main.scrollTop + main.clientHeight >= main.scrollHeight - 4 && lastEl.getBoundingClientRect().top < main.getBoundingClientRect().top + main.clientHeight){
+      idx = lvl2.length - 1;
+    }
+    activate(idx);
+  }
+  main.addEventListener('scroll', function(){
+    if(!ticking){ ticking = true; requestAnimationFrame(update); }
+  }, {passive:true});
+  update();
+})();
+</script>
+</body>
+</html>

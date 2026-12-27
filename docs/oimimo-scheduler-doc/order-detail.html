@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>订单详情 · oimimo scheduler</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="pagefind/pagefind-ui.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">oimimo scheduler<small>使用说明</small></div>
+    <nav class="nav"><a class="home" href="index.html">首页</a><a class="home" href="overview.html">统计口径对照总览</a><a class="home" href="quick.html">快速上手</a><div class="nav-group">按页面</div><a class="item" href="new-order.html">新建订单</a><a class="item class="active"" href="order-detail.html">订单详情</a><a class="item" href="order-edit.html">订单编辑</a><a class="item" href="order-quickview.html">订单速览</a><a class="item" href="order-list.html">排单列表</a><a class="item" href="kanban.html">看板视图</a><a class="item" href="calendar.html">日历视图</a><a class="item" href="income.html">收入看板</a><a class="item" href="dashboard.html">主页</a><a class="item" href="customers.html">客户管理</a><a class="item" href="templates.html">模板管理</a><a class="item" href="gallery.html">画廊</a><a class="item" href="trash.html">回收站</a><a class="item" href="tools.html">小工具平台</a><a class="item" href="settings.html">设置页面</a></nav>
+  </aside>
+  <div class="main">
+    <div class="search-wrap">
+      <div class="searchbox" id="search" data-pagefind-ui></div>
+    </div>
+    <div class="content"><div class="breadcrumb"><a href="index.html">首页</a> › 订单详情</div><h1>订单详情</h1><p class="lead">订单详情页集中呈现一张订单的全部信息：委托内容、进度、收款情况、欠款金额，以及收款约定与流水明细。该页面为<strong>只读</strong>视图，修改需进入「编辑」。</p><div class="fig"><div class="fig-head">界面图示 · 详情页</div><img src="assets/images/订单详情-使用图示-总览.png" alt="详情页" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>①</td><td>标题区（订单号+项目+客户）</td></tr><tr><td>②</td><td>编辑订单</td></tr><tr><td>③</td><td>删除</td></tr><tr><td>④</td><td>接单信息卡</td></tr><tr><td>⑤</td><td>接单信息字段</td></tr><tr><td>⑥</td><td>制作与排期卡</td></tr><tr><td>⑦</td><td>阶段进度条 + 排期/剩余天数</td></tr></table></div></div><div class="fig"><div class="fig-head">界面图示 · 收款约定 / 收款流水 / 费用调整（以分期单 #412 为例）</div><img src="assets/images/订单详情-使用图示-收款三卡.png" alt="收款约定 / 收款流水 / 费用调整（以分期单 #412 为例）" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>①</td><td>三格大数字：应收净额 / 已到账 / 待收</td></tr><tr><td>②</td><td>收款约定卡（定金 300 已到账、尾款 1463 未收）</td></tr><tr><td>③</td><td>约定底部「约定金额与应收净额一致」徽标（不一致时提示差额）</td></tr><tr><td>④</td><td>收款流水卡（12-17 · +400 · 认领「定金」）</td></tr><tr><td>⑤</td><td>费用调整（客户加价 +300、整单折扣 -5%）</td></tr></table></div></div><div class="fig"><div class="fig-head">界面图示 · 收款明细编辑（记流水并认领）</div><img src="assets/images/订单详情-使用图示-收款明细编辑.png" alt="收款明细编辑（记流水并认领）" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>①</td><td>记一笔约定：填标签、约定金额、回款日期后点「记一笔约定」</td></tr><tr><td>②</td><td>记一笔到账：填日期、金额、备注后点「记一笔到账」</td></tr><tr><td>③</td><td>认领下拉：选择把这笔流水认领到哪条约定</td></tr><tr><td>④</td><td>费用调整：新增客户加价/整单折扣等调整项</td></tr></table></div></div>
+<h2 id="sec-0">页面结构（自上而下）</h2>
+<div class="table-scroll"><table>
+<tr><th>区块</th><th>包含内容</th><th>说明</th></tr>
+<tr><td>页头</td><td>订单编号 + 项目名 + 客户（可进入客户页）+ 原页面链接；右上「编辑订单」+「删除」</td><td>「编辑」进入编辑页；「删除」移入回收站（可恢复，非永久销毁）</td></tr>
+<tr><td>接单信息</td><td>项目、客户、来源（平台单标注「平台」）、类别、用途、原订单链接、工作文件夹（可一键打开）、复购次数、创建时间</td><td>建单时录入的订单归属与内容信息</td></tr>
+<tr><td>制作与排期</td><td>阶段进度条、阶段徽标、DDL、页面截稿、排单起止、交付天数、剩余天数；工时区；备注；作品图片</td><td>当前进度、交稿时间、投入工时、图件与备注</td></tr>
+<tr><td>价格与收款</td><td>顶部三项大数字「应收净额 / 已到账 / 待收」+ 进度条；其下总价、定金、尾款、折扣、手续费等；「应收净额怎么算」折叠条</td><td>订单应得金额、已到账金额、尚欠金额</td></tr>
+<tr><td>收款约定</td><td>（仅分期订单）拟分笔数、每笔金额、预计回款月、到账情况</td><td>收款计划</td></tr>
+<tr><td>收款流水</td><td>（仅分期订单）每笔实际到账金额与日期</td><td>收款事实记录</td></tr>
+<tr><td>费用调整</td><td>（所有订单均含）客户加价、画师赔付、整单折扣、赠图承诺</td><td>影响最终应收金额的调整项</td></tr>
+</table></div>
+
+<h2 id="sec-1">金额的计算方式</h2>
+<div class="table-scroll"><table>
+<tr><th>展示项</th><th>计算方式</th></tr>
+<tr><td>应收净额（大字）</td><td>该订单<strong>最终应得金额</strong>：折后金额扣除平台手续费、并计入已生效费用调整后的结果</td></tr>
+<tr><td>已到账（大字）</td><td>全部「收款流水」之和。<strong>未记录流水即为 0</strong>，即使状态徽标显示「已结算」</td></tr>
+<tr><td>待收（大字）</td><td>应收净额 − 已到账（下限为 0，不出现负值）</td></tr>
+<tr><td>进度条</td><td>已到账 ÷ 应收净额；超过 100% 亦仅显示满格</td></tr>
+<tr><td>总价</td><td>定金 + 尾款（仅直接单）；平台单显示「平台收入 + 手续费」</td></tr>
+<tr><td>平台留档 / 线下私转</td><td>平台单填写「平台留档金额」时出现：留档部分计手续费，线下私转部分不计</td></tr>
+<tr><td>定金/尾款徽标</td><td>一次收清按收款状态显示；分期订单按对应约定的到账状态显示（已到账 / 部分到账 / 未到账）</td></tr>
+<tr><td>折扣后的「折后」</td><td>无生效费用调整时出现，显示折扣后、扣除手续费前的金额</td></tr>
+<tr><td>费用调整摘要</td><td>仅计入<strong>已执行</strong>的调整；「计划中」「已取消」不计入</td></tr>
+<tr><td>「应收净额怎么算」</td><td>逐项推导：总价 → 减折扣 → 加客户加价 → 减整单折扣 → 减画师赔付 → 减手续费 → 应收净额；<strong>默认折叠</strong>，点击「展开」查看</td></tr>
+<tr><td>交付天数</td><td>排单截止 − 排单开始 的天数（仅按日期计算）</td></tr>
+<tr><td>剩余天数</td><td>逾期红字「逾期 N 天」、今日到期「今日到期」、3 天内橙字「剩余 N 天」、更远普通文字；<strong>已归档订单显示「—」</strong></td></tr>
+<tr><td>单笔时薪</td><td>仅<strong>已完成</strong>且填写实际工时的订单计算：应收净额 ÷ 实际工时；进行中显示「完成后计算」；设为「不参与时薪统计」的显示「已排除统计」</td></tr>
+<tr><td>预估偏差</td><td>实际工时 − 预估工时（负值表示快于预估）</td></tr>
+</table></div>
+
+<h2 id="sec-2">收款约定、收款流水、费用调整</h2>
+<div class="table-scroll"><table>
+<tr><th>卡片</th><th>含义</th><th>只读页可执行操作</th></tr>
+<tr><td>收款约定</td><td>该订单的<strong>收款计划</strong>（如「定金 300 已到账 + 尾款 1463 未收」）。约定仅为计划，本身不计入收入</td><td>仅可查看；修改需点击卡片右上角「编辑」进编辑弹窗</td></tr>
+<tr><td>收款流水</td><td>该订单<strong>实际到账的每笔</strong>：日期 + 金额 + 备注；含「认领」则显示认领的约定</td><td>仅可查看；记账、改账均需进入编辑</td></tr>
+<tr><td>费用调整</td><td>违约加价、赔付、整单折扣、赠图承诺；每项含「计划中 / 已执行 / 已取消」状态</td><td>仅可查看；执行、取消、新增均需进入编辑</td></tr>
+</table></div>
+<p><strong>约定卡底部提示：</strong>「约定金额与应收净额<strong>一致</strong>」表示约定合计等于应收净额；「约定金额与应收净额<strong>差 ¥X</strong>」表示不一致，需在编辑中调整或「对齐到定金/尾款」。</p>
+<p><strong>约定逐行状态：</strong>约定的「已到账」并非手动标记，而是由<strong>是否被流水认领</strong>决定——认领流水达到该约定金额即自动置为「已到账」；不足显示「已到账 ¥X」（部分到账）；未被认领则为「未收」。</p>
+
+<h3 id="sec-2-0">三张卡片分别回答的问题</h3>
+<div class="table-scroll"><table>
+<tr><th>卡片</th><th>回答的问题</th><th>性质</th></tr>
+<tr><td>收款约定</td><td>该订单拟如何收取</td><td>收款计划</td></tr>
+<tr><td>收款流水</td><td>该订单实际到账情况</td><td>到账记录</td></tr>
+<tr><td>费用调整</td><td>最终应收金额因何变更</td><td>金额变更记录</td></tr>
+</table></div>
+<p>需明确：<strong>约定是计划，本身不构成收入</strong>；唯以「收款流水」为准确认入账。三者相互独立，不可将「建立约定」等同于「完成收款」。</p>
+
+<h3 id="sec-2-1">一张分期订单的完整示例</h3>
+<p>以下以一张<strong>直接单</strong>（私下转账、无平台手续费）为例，说明三张卡片如何配合。该单报价 2000 元，约定「定金 600 + 尾款 1400」，收款方式为「分多次收款」。</p>
+<ol>
+<li><strong>建立约定（计划）</strong>：新建订单时选择「分多次收款」，记录两笔约定：定金 600、尾款 1400。此时「收款约定」卡含定金、尾款两行，均显示「未收」；「收款流水」卡为空。三组金额为应收净额 2000、已到账 0、待收 2000。</li>
+<li><strong>客户支付定金，记录流水并认领</strong>：客户于 12-10 支付定金 600，进入编辑，在「收款流水」卡新增一笔（金额 600、日期 12-10），并<strong>认领至「定金」约定</strong>。认领的流水金额达到约定金额后，「定金」约定自动标记为「已到账」。此时已到账 600、待收 1400。</li>
+<li><strong>客户追加需求，产生费用调整</strong>：客户临时增加一名人物，加价 300。在「费用调整」卡新增「客户加价 +300」，状态先设为「计划中」，确认后执行。应收净额由 2000 变更为 2300，但约定仍为 1800（600 + 1400），故约定卡底部提示「约定金额与应收净额差 ¥500」，需进行「对齐」或手动补充约定。</li>
+<li><strong>对齐约定并收取尾款</strong>：将「尾款」约定调整为 1700（或操作「对齐到定金/尾款」），使其与应收净额 2300 一致。客户于 12-20 支付尾款，记录流水并认领至「尾款」约定。最终：应收净额 2300、已到账 2300、待收 0，进度条满格，两笔约定均显示「已到账」。</li>
+</ol>
+
+<h3 id="sec-2-2">三项常见误区</h3>
+<ol>
+<li><strong>「建立约定」不等于「完成收款」</strong>：约定仅为计划，须记录「流水」并「认领」后，约定方标记为「已到账」，金额亦随之变化。</li>
+<li><strong>费用调整后约定不会自动同步</strong>：加价或赔付等调整使应收净额变更后，约定金额仍保持原值，需手动「对齐」；否则约定卡底部将持续提示差额。</li>
+<li><strong>「一次收清」不含约定与流水两张卡</strong>：该收款方式不拆分约定与流水，直接选择「收款状态」即可；仅「分多次收款」订单显示约定与流水。</li>
+</ol>
+
+<h4>边界提示</h4>
+<p>当收款状态为「已结算」或「免收」，而流水合计未达应收净额时，「收款流水」卡下方会显示<strong>黄色提示</strong>，提示核对收款记录，确认是否存在漏记流水或尾款未到账的情况。</p>
+
+<h2 id="sec-3">作品图片、备注、工时</h2>
+<ul>
+<li><strong>作品图片</strong>：展示该订单的<strong>全部图片</strong>，包括标记「已隐藏」的（隐藏仅不展示于客户画廊，订单内部仍可见）。点击缩略图可放大，左右方向键翻页，Esc 关闭。<strong>详情页不支持上传</strong>，上传需进入「编辑订单」。</li>
+<li><strong>备注</strong>：以纯文本原样显示；若备注包含完整图片网址（http 开头、.png/.jpg 结尾），将直接显示为缩略图，点击放大。</li>
+<li><strong>工时区</strong>：若设置中关闭「时薪统计」，该区块不显示。</li>
+</ul>
+
+<h2 id="sec-4">常见疑问</h2>
+<ul>
+<li><strong>为何「已到账」为 0，但收款状态显示「已结算」？</strong>「一次收清」订单不要求记录流水，收款状态由人工选择；「已到账」仅依据收款流水。二者相互独立。</li>
+<li><strong>为何点击「删除」后订单仍存在？</strong>删除后订单移入「回收站」，可恢复；回收站中的订单页顶部显示黄色提示，编辑与删除按钮均不可用，仅保留「从回收站恢复」。</li>
+<li><strong>为何「已隐藏」的图片仍可打开？</strong>隐藏仅使其不展示于<strong>画廊页</strong>；订单详情供本人查看，所有图片均可见。</li>
+<li><strong>为何约定金额与应收净额存在差额？</strong>修改总价或新增费用调整后，应收净额变化而约定金额不变；约定卡底部以红色标注差额，需在编辑中「对齐」或手动调整。</li>
+<li><strong>为何约定显示「未收」，但已有到账？</strong>客户已支付定金，但记录流水时未选择「认领到该约定」；金额在流水中，约定未被认领，故仍显示「未收」。</li>
+<li><strong>为何不显示收款约定与流水？</strong>该订单为「一次收清」，无这两张卡片，直接手动选择收款状态；仅「分多次收款」订单显示。</li>
+<li><strong>为何详情页无法修改？</strong>详情页为只读，需点击卡片右上角「编辑」或页头「编辑订单」方可修改。</li>
+<li><strong>为何单笔时薪显示「完成后计算」？</strong>订单进行中，或已完成但未填写实际工时；仅「阶段完成 且 实际工时大于 0」时显示时薪。</li>
+<li><strong>为何待收与主页「尾款台账」不一致？</strong>该订单若已「完成」但仍有约定未收，主页台账对「完成/退单」订单不再催收；此处待收 = 应收净额 − 已到账，仍正常计算。</li>
+<li><strong>为何剩余天数显示「—」？</strong>未填写排单截止日，或订单已归档。</li>
+<li><strong>为何「打开工作文件夹」按钮有时不出现？</strong>该订单未填写工作文件夹，仅显示「—」。</li>
+<li><strong>为何备注中的图片文件名未显示为图片？</strong>备注仅识别完整图片网址（http 开头）或 Markdown 图片写法，不识别本地文件名。</li>
+<li><strong>为何收款流水卡下方出现黄色警告条？</strong>收款状态为「已结算」或「免收」，但流水合计未达应收净额时，流水卡下方会显示黄色提示，提醒核对收款记录。</li>
+<li><strong>为何出现「已到账超过应收净额」的红色提示？</strong>已到账金额大于应收净额时（非分期订单），账本下会显示红色提示，提醒核对金额。</li>
+</ul></div>
+  </div>
+  <aside class="toc" id="toc"><div class="tt">本篇目录</div><div class="toc-item"><a class="lvl2" href="#sec-0">页面结构（自上而下）</a></div><div class="toc-item"><a class="lvl2" href="#sec-1">金额的计算方式</a></div><div class="toc-item"><a class="lvl2" href="#sec-2">收款约定、收款流水、费用调整</a><div class="toc-sub"><a class="lvl3" href="#sec-2-0">三张卡片分别回答的问题</a><a class="lvl3" href="#sec-2-1">一张分期订单的完整示例</a><a class="lvl3" href="#sec-2-2">三项常见误区</a></div></div><div class="toc-item"><a class="lvl2" href="#sec-3">作品图片、备注、工时</a></div><div class="toc-item"><a class="lvl2" href="#sec-4">常见疑问</a></div></aside>
+</div>
+<script src="pagefind/pagefind-ui.js"></script>
+<script>
+window.addEventListener('DOMContentLoaded', function(){
+  if(window.PagefindUI){
+    var ui = new PagefindUI({
+      element: "#search",
+      baseUrl: "/oimimo-scheduler/",
+      showSubResults: false,
+      showImages: false,
+      translations: { placeholder: "搜索使用说明…（/ 或 Ctrl+K）" }
+    });
+    // 键盘快捷键：/ 或 Ctrl+K 唤起
+    document.addEventListener('keydown', function(e){
+      var inInput = e.target && (e.target.tagName==='INPUT' || e.target.tagName==='TEXTAREA');
+      if((e.key==='/' && !inInput) || (e.key==='k' && (e.ctrlKey||e.metaKey))){
+        e.preventDefault();
+        var pf = document.querySelector('.pagefind-ui__search-input');
+        if(pf){ pf.focus(); pf.scrollIntoView({behavior:'smooth',block:'center'}); }
+      }
+    });
+  }
+});
+// 目录当前位置高亮（scrollspy）+ h3 子级折叠
+(function(){
+  var main = document.querySelector('.main');
+  var toc = document.getElementById('toc');
+  if(!main || !toc) return;
+  var items = [].slice.call(toc.querySelectorAll('.toc-item'));   // 一级节
+  if(!items.length) return;
+  var lvl2 = items.map(function(it){ return it.querySelector('a.lvl2'); }); // 一级链接
+  var subs = items.map(function(it){ return it.querySelector('.toc-sub'); }); // 子级容器
+  function activate(idx){
+    items.forEach(function(it, i){
+      var open = (i === idx);
+      it.classList.toggle('active', open);
+      if(subs[i]) subs[i].classList.toggle('open', open);
+    });
+  }
+  // 点击一级链接：切换展开（滚动定位由浏览器锚点完成）
+  items.forEach(function(it, i){
+    var a = it.querySelector('a.lvl2');
+    if(!a) return;
+    a.addEventListener('click', function(){
+      var willOpen = !it.classList.contains('active');
+      it.classList.toggle('active', willOpen);
+      if(subs[i]) subs[i].classList.toggle('open', willOpen);
+    });
+  });
+  var ticking = false;
+  function update(){
+    ticking = false;
+    var top = main.getBoundingClientRect().top + Math.round(main.clientHeight * 0.25);
+    var idx = 0;
+    for(var i = 0; i < lvl2.length; i++){
+      var a = lvl2[i];
+      var el = a ? document.getElementById(a.getAttribute('href').slice(1)) : null;
+      if(el && el.getBoundingClientRect().top <= top) idx = i;
+    }
+    var lastEl = lvl2[lvl2.length-1] ? document.getElementById(lvl2[lvl2.length-1].getAttribute('href').slice(1)) : null;
+    if(lastEl && main.scrollTop + main.clientHeight >= main.scrollHeight - 4 && lastEl.getBoundingClientRect().top < main.getBoundingClientRect().top + main.clientHeight){
+      idx = lvl2.length - 1;
+    }
+    activate(idx);
+  }
+  main.addEventListener('scroll', function(){
+    if(!ticking){ ticking = true; requestAnimationFrame(update); }
+  }, {passive:true});
+  update();
+})();
+</script>
+</body>
+</html>

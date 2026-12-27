@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>订单速览 · oimimo scheduler</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="pagefind/pagefind-ui.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">oimimo scheduler<small>使用说明</small></div>
+    <nav class="nav"><a class="home" href="index.html">首页</a><a class="home" href="overview.html">统计口径对照总览</a><a class="home" href="quick.html">快速上手</a><div class="nav-group">按页面</div><a class="item" href="new-order.html">新建订单</a><a class="item" href="order-detail.html">订单详情</a><a class="item" href="order-edit.html">订单编辑</a><a class="item class="active"" href="order-quickview.html">订单速览</a><a class="item" href="order-list.html">排单列表</a><a class="item" href="kanban.html">看板视图</a><a class="item" href="calendar.html">日历视图</a><a class="item" href="income.html">收入看板</a><a class="item" href="dashboard.html">主页</a><a class="item" href="customers.html">客户管理</a><a class="item" href="templates.html">模板管理</a><a class="item" href="gallery.html">画廊</a><a class="item" href="trash.html">回收站</a><a class="item" href="tools.html">小工具平台</a><a class="item" href="settings.html">设置页面</a></nav>
+  </aside>
+  <div class="main">
+    <div class="search-wrap">
+      <div class="searchbox" id="search" data-pagefind-ui></div>
+    </div>
+    <div class="content"><div class="breadcrumb"><a href="index.html">首页</a> › 订单速览</div><h1>订单速览</h1><p class="lead">不离开当前页面，即可弹出只读的「订单摘要」——集中展示接单信息、排期与收款情况，查看后可点击「打开详情页」或「编辑订单」继续操作。</p><div class="fig"><div class="fig-head">界面图示 · 速览弹窗</div><img src="assets/images/订单速览-使用图示-总览.png" alt="速览弹窗" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>①</td><td>弹窗标题（只读）</td></tr><tr><td>②</td><td>摘要头</td></tr><tr><td>③</td><td>接单信息卡</td></tr><tr><td>④</td><td>接单信息字段</td></tr><tr><td>⑤</td><td>制作与排期卡</td></tr><tr><td>⑥</td><td>底部按钮（编辑/打开详情）</td></tr><tr><td>⑦</td><td>关闭 ×</td></tr></table></div></div>
+<h2 id="sec-0">速览的打开入口</h2>
+<div class="table-scroll"><table>
+<tr><th>所在位置</th><th>打开方式</th></tr>
+<tr><td>主页</td><td>「本周排单」「逾期订单」表行的「速览」；或双击表格行；或对项目名点击右键</td></tr>
+<tr><td>主页「尾款台账」</td><td>点击对应行</td></tr>
+<tr><td>排单列表</td><td>项目名旁的「速览」；或项目名右键</td></tr>
+<tr><td>看板</td><td>点击卡片本身，或卡片上的眼睛图标</td></tr>
+<tr><td>甘特图</td><td>甘特条气泡中的「速览」，或双击甘特条</td></tr>
+<tr><td>日历</td><td>点击日历中的事件</td></tr>
+<tr><td>客户详情页</td><td>订单表中的行或「速览」</td></tr>
+<tr><td>未排期池（日历左侧）</td><td>行或「速览」</td></tr>
+<tr><td>小票打开时</td><td>点击小票中某一行——速览显示于小票右侧（并排模式）</td></tr>
+</table></div>
+<p>订单详情页本身不设「速览」按钮——详情即完整视图，无需速览。</p>
+
+<h2 id="sec-1">弹窗内容（自上而下）</h2>
+<div class="table-scroll"><table>
+<tr><th>区块</th><th>包含内容</th><th>说明</th></tr>
+<tr><td>顶部</td><td>「订单 / #编号」+ 项目名；副标题「客户：xxx 来源：xxx（平台）」</td><td>客户名与项目名<strong>不可点击</strong>（与详情页不同）</td></tr>
+<tr><td>接单信息</td><td>项目、客户、来源、类别、用途、原订单链接、工作文件夹、复购、创建时间</td><td>链接可打开外部页面；文件夹仅为文字，<strong>无「打开文件夹」按钮</strong>；<strong>空字段（未填链接/文件夹）直接不显示，不展示占位符</strong></td></tr>
+<tr><td>制作与排期</td><td>阶段、DDL、页面截稿、排单起止、交付天数、剩余天数；工时组；备注；作品图片「N 张」</td><td>仅显示图片数量，<strong>无缩略图</strong>；亦无进度时间轴</td></tr>
+<tr><td>价格与收款</td><td>三格「应收净额 / 已到账 / 待收」+ 进度条；价格、定金尾款、折扣、费用调整摘要、收款方式；分期订单另列出「约定 N 笔 / 流水 N 笔 / 调整 N 条」</td><td>金额算法与详情页一致；<strong>无「应收净额怎么算」步骤条</strong></td></tr>
+<tr><td>底部固定栏</td><td>「编辑订单」+「打开详情页」</td><td>点击编辑切换至编辑弹窗；点击详情进入详情整页</td></tr>
+</table></div>
+
+<h2 id="sec-2">与订单详情页的差异</h2>
+<div class="table-scroll"><table>
+<tr><th></th><th>速览弹窗</th><th>详情页</th></tr>
+<tr><td>是否可修改</td><td>不可（只读）</td><td>不可（修改需点击编辑）</td></tr>
+<tr><td>客户、项目名</td><td>纯文本</td><td>可点击进入客户页</td></tr>
+<tr><td>原订单链接 / 文件夹</td><td>有值才显示；文件夹无打开按钮</td><td>始终显示（空则「—」），文件夹含按钮</td></tr>
+<tr><td>备注为空时</td><td>不显示备注块</td><td>显示「暂无备注」</td></tr>
+<tr><td>收款方式隐藏时</td><td>「收款」行亦随之消失</td><td>收款状态与收款方式各自独立</td></tr>
+<tr><td>作品图片</td><td>仅显示「N 张」</td><td>显示全部缩略图，可查看大图</td></tr>
+<tr><td>进度时间轴</td><td>无</td><td>有</td></tr>
+<tr><td>应收净额计算步骤</td><td>无</td><td>有折叠步骤条</td></tr>
+</table></div>
+
+<h2 id="sec-3">小票并排模式</h2>
+<ul>
+<li>小票打开期间，从主页/列表点击「速览」时，速览显示于<strong>小票右侧</strong>，二者同时展示（屏宽足够时；窄屏则速览居中覆盖）。</li>
+<li>此时点击小票中另一行，右侧速览切换为对应订单，小票位置不变。</li>
+<li>按 <strong>Esc</strong>：先关闭右侧速览，小票保留；再次按下才关闭小票。</li>
+</ul></div>
+  </div>
+  <aside class="toc" id="toc"><div class="tt">本篇目录</div><div class="toc-item"><a class="lvl2" href="#sec-0">速览的打开入口</a></div><div class="toc-item"><a class="lvl2" href="#sec-1">弹窗内容（自上而下）</a></div><div class="toc-item"><a class="lvl2" href="#sec-2">与订单详情页的差异</a></div><div class="toc-item"><a class="lvl2" href="#sec-3">小票并排模式</a></div></aside>
+</div>
+<script src="pagefind/pagefind-ui.js"></script>
+<script>
+window.addEventListener('DOMContentLoaded', function(){
+  if(window.PagefindUI){
+    var ui = new PagefindUI({
+      element: "#search",
+      baseUrl: "/oimimo-scheduler/",
+      showSubResults: false,
+      showImages: false,
+      translations: { placeholder: "搜索使用说明…（/ 或 Ctrl+K）" }
+    });
+    // 键盘快捷键：/ 或 Ctrl+K 唤起
+    document.addEventListener('keydown', function(e){
+      var inInput = e.target && (e.target.tagName==='INPUT' || e.target.tagName==='TEXTAREA');
+      if((e.key==='/' && !inInput) || (e.key==='k' && (e.ctrlKey||e.metaKey))){
+        e.preventDefault();
+        var pf = document.querySelector('.pagefind-ui__search-input');
+        if(pf){ pf.focus(); pf.scrollIntoView({behavior:'smooth',block:'center'}); }
+      }
+    });
+  }
+});
+// 目录当前位置高亮（scrollspy）+ h3 子级折叠
+(function(){
+  var main = document.querySelector('.main');
+  var toc = document.getElementById('toc');
+  if(!main || !toc) return;
+  var items = [].slice.call(toc.querySelectorAll('.toc-item'));   // 一级节
+  if(!items.length) return;
+  var lvl2 = items.map(function(it){ return it.querySelector('a.lvl2'); }); // 一级链接
+  var subs = items.map(function(it){ return it.querySelector('.toc-sub'); }); // 子级容器
+  function activate(idx){
+    items.forEach(function(it, i){
+      var open = (i === idx);
+      it.classList.toggle('active', open);
+      if(subs[i]) subs[i].classList.toggle('open', open);
+    });
+  }
+  // 点击一级链接：切换展开（滚动定位由浏览器锚点完成）
+  items.forEach(function(it, i){
+    var a = it.querySelector('a.lvl2');
+    if(!a) return;
+    a.addEventListener('click', function(){
+      var willOpen = !it.classList.contains('active');
+      it.classList.toggle('active', willOpen);
+      if(subs[i]) subs[i].classList.toggle('open', willOpen);
+    });
+  });
+  var ticking = false;
+  function update(){
+    ticking = false;
+    var top = main.getBoundingClientRect().top + Math.round(main.clientHeight * 0.25);
+    var idx = 0;
+    for(var i = 0; i < lvl2.length; i++){
+      var a = lvl2[i];
+      var el = a ? document.getElementById(a.getAttribute('href').slice(1)) : null;
+      if(el && el.getBoundingClientRect().top <= top) idx = i;
+    }
+    var lastEl = lvl2[lvl2.length-1] ? document.getElementById(lvl2[lvl2.length-1].getAttribute('href').slice(1)) : null;
+    if(lastEl && main.scrollTop + main.clientHeight >= main.scrollHeight - 4 && lastEl.getBoundingClientRect().top < main.getBoundingClientRect().top + main.clientHeight){
+      idx = lvl2.length - 1;
+    }
+    activate(idx);
+  }
+  main.addEventListener('scroll', function(){
+    if(!ticking){ ticking = true; requestAnimationFrame(update); }
+  }, {passive:true});
+  update();
+})();
+</script>
+</body>
+</html>

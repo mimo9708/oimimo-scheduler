@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>统计口径对照总览 · oimimo scheduler</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="pagefind/pagefind-ui.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">oimimo scheduler<small>使用说明</small></div>
+    <nav class="nav"><a class="home" href="index.html">首页</a><a class="home" href="overview.html">统计口径对照总览</a><a class="home" href="quick.html">快速上手</a><div class="nav-group">按页面</div><a class="item" href="new-order.html">新建订单</a><a class="item" href="order-detail.html">订单详情</a><a class="item" href="order-edit.html">订单编辑</a><a class="item" href="order-quickview.html">订单速览</a><a class="item" href="order-list.html">排单列表</a><a class="item" href="kanban.html">看板视图</a><a class="item" href="calendar.html">日历视图</a><a class="item" href="income.html">收入看板</a><a class="item" href="dashboard.html">主页</a><a class="item" href="customers.html">客户管理</a><a class="item" href="templates.html">模板管理</a><a class="item" href="gallery.html">画廊</a><a class="item" href="trash.html">回收站</a><a class="item" href="tools.html">小工具平台</a><a class="item" href="settings.html">设置页面</a></nav>
+  </aside>
+  <div class="main">
+    <div class="search-wrap">
+      <div class="searchbox" id="search" data-pagefind-ui></div>
+    </div>
+    <div class="content"><div class="breadcrumb"><a href="index.html">首页</a> › 统计口径对照总览</div><h1>统计口径对照总览</h1><p class="lead">同一数值会同时出现在主页、收入看板、列表等多处。这并非重复统计，而是同一数据的不同呈现方式。</p><div class="note"><div class="t">先明确一点</div><p class="tb" style="margin:0">同一统计数字在不同位置以不同形式呈现，用于从不同角度、不同颗粒度查看。如对同一笔金额，可查看「总额」「各月分布」「具体订单」——三个不同问题，答案均源自同一批数据。</p></div><h2 id="sec-0">一、到账金额：主页「本月到账」 与 收入看板「月度收入」</h2><p>二者均为「已到账金额」，形式不同、回答的问题亦不同。</p><div class="table-scroll"><table><tr><th>查看位置</th><th>形式</th><th>回答的问题</th></tr><tr><td>主页「本月到账」卡</td><td>单一数字</td><td>本月到账总额（看总数）</td></tr><tr><td>收入看板「月度收入」折线图</td><td>12 个月曲线</td><td>各月到账分布与趋势</td></tr><tr><td>点击图中某月</td><td>弹出明细</td><td>该月具体订单及金额</td></tr></table></div><p>三处为同一数值、同一批订单，区别仅在查看总数、趋势或明细。</p><h2 id="sec-1">二、待收金额：主页「待收」 与 收入看板「每月预计」 与 尾款台账 与 列表徽标</h2><p>「尚未收回的金额」回答四个不同问题，故有四种形态。</p><div class="table-scroll"><table><tr><th>查看位置</th><th>形式</th><th>回答的问题</th></tr><tr><td>主页「待收金额」卡</td><td>单一数字</td><td>尚未收回的总金额</td></tr><tr><td>收入看板「每月预计收入」图</td><td>12 个月折线</td><td>各月待收金额分布</td></tr><tr><td>主页「尾款台账」卡</td><td>逐笔表格</td><td>具体约定笔数及挂账时长（催收对象）</td></tr><tr><td>列表页某行「待收 ¥X」徽标</td><td>单订单小数字</td><td>该订单尚欠金额</td></tr></table></div><p><strong>口径统一</strong>：均为「应收净额 − 已到账金额」（下限 0），区别仅在查看总数 / 月度分布 / 逐笔明细 / 单订单。</p><div class="warn">「尾款台账」为专门的催收清单——列明应收未收、到账时间未定的款项（如分期订单已完成、尾款未到）。台账中的「已挂 N 天」即该笔挂账时长。</div><h2 id="sec-2">三、订单金额：列表/看板 = 报价毛额，详情页 = 净额</h2><p>同一订单在不同位置显示的金额可能不同，属「毛额 vs 净额」两种口径，非 bug。</p><div class="table-scroll"><table><tr><th>查看位置</th><th>显示内容</th><th>金额类型</th></tr><tr><td>列表页金额列、看板卡片</td><td>单一数字</td><td>报价毛额（客户报价，未扣手续费）</td></tr><tr><td>列表页「已到账」列、详情页</td><td>净额</td><td>应收净额（扣除平台手续费后的到账金额）</td></tr></table></div><p>平台成交订单（米画师、B站工坊、画加等）计手续费，故毛额与净额存在差额。详情页「应收净额怎么算」可查看完整推导：报价 → 减手续费 → 应收净额。</p><p>概括而言：列表/看板展示「报价多少」，详情页展示「实际到账多少」。</p><h2 id="sec-3">四、客户消费：客户列表 与 详情页 与 收入看板排名</h2><p>同一客户的「消费金额」出现在三处，用途各异。</p><div class="table-scroll"><table><tr><th>查看位置</th><th>形式</th><th>用途</th></tr><tr><td>客户管理列表（按消费排序）</td><td>排序列</td><td>查找消费额最高的客户</td></tr><tr><td>客户详情页</td><td>累计统计</td><td>查看该客户累计消费与订单数</td></tr><tr><td>收入看板「客户消费排名」</td><td>前几名条形</td><td>查看前几名大客户</td></tr></table></div><p>三处均为「已归档 + 已完成 + 已结算」订单净额之和，同一算法，仅用途不同。</p><h2 id="sec-4">五、时薪 与 工时：收入看板同页两块</h2><p>收入看板开启相关开关后出现「时薪统计」与「工时统计」两块，看似重复，实为两个不同指标。</p><div class="table-scroll"><table><tr><th>关注点</th><th>对应模块</th><th>含义</th></tr><tr><td>每小时的收益</td><td>时薪统计</td><td>效率——单位时间产出（金额 ÷ 小时）</td></tr><tr><td>累计投入时间</td><td>工时统计</td><td>投入——累计工时</td></tr></table></div><p>二者基于同一批订单，仅视角不同，全年工时总量为同一数值。</p><h2 id="sec-5">六、完成单数 与 到账金额：主页两卡</h2><p>主页顶部「已完成」（单数）与「本月到账」（金额）均源自同一批「已完成订单」。</p><ul><li><strong>已完成</strong> = 该批订单数量（完成几单）</li><li><strong>本月到账</strong> = 该批订单金额（到账多少）</li></ul><p>即「完成」这一事实的两个方面：完成工作量 与 所得金额。</p><h2 id="sec-6">小结：一张表总览</h2><div class="table-scroll"><table><tr><th>相似的一组</th><th>实质</th><th>各形态分别回答</th></tr><tr><td>到账金额</td><td>已收到的金额</td><td>总数（卡）/ 趋势（图）/ 明细（小票）</td></tr><tr><td>待收金额</td><td>尚未收回的金额</td><td>总数（卡）/ 月度（图）/ 逐笔（台账）/ 单订单（徽标）</td></tr><tr><td>订单金额</td><td>单订单金额</td><td>毛额（列表/看板）vs 净额（详情）</td></tr><tr><td>客户消费</td><td>单客户消费额</td><td>排序（列表）/ 累计（详情）/ 排名（看板）</td></tr><tr><td>时薪 vs 工时</td><td>同一批订单的两种算法</td><td>效率（时薪）/ 投入（工时）</td></tr><tr><td>完成 vs 到账</td><td>已完成订单</td><td>数量（完成卡）/ 金额（到账卡）</td></tr></table></div><div class="warn">看到「同一数值亦见于他处」时，应判断其当前用于查看总数、趋势还是明细，而非怀疑计算错误。统计口径统一、可核对——点开的明细 = 卡片上的合计。</div></div>
+  </div>
+  <aside class="toc" id="toc"><div class="tt">本篇目录</div><div class="toc-item"><a class="lvl2" href="#sec-0">一、到账金额：主页「本月到账」 与 收入看板「月度收入」</a></div><div class="toc-item"><a class="lvl2" href="#sec-1">二、待收金额：主页「待收」 与 收入看板「每月预计」 与 尾款台账 与 列表徽标</a></div><div class="toc-item"><a class="lvl2" href="#sec-2">三、订单金额：列表/看板 = 报价毛额，详情页 = 净额</a></div><div class="toc-item"><a class="lvl2" href="#sec-3">四、客户消费：客户列表 与 详情页 与 收入看板排名</a></div><div class="toc-item"><a class="lvl2" href="#sec-4">五、时薪 与 工时：收入看板同页两块</a></div><div class="toc-item"><a class="lvl2" href="#sec-5">六、完成单数 与 到账金额：主页两卡</a></div><div class="toc-item"><a class="lvl2" href="#sec-6">小结：一张表总览</a></div></aside>
+</div>
+<script src="pagefind/pagefind-ui.js"></script>
+<script>
+window.addEventListener('DOMContentLoaded', function(){
+  if(window.PagefindUI){
+    var ui = new PagefindUI({
+      element: "#search",
+      baseUrl: "/oimimo-scheduler/",
+      showSubResults: false,
+      showImages: false,
+      translations: { placeholder: "搜索使用说明…（/ 或 Ctrl+K）" }
+    });
+    // 键盘快捷键：/ 或 Ctrl+K 唤起
+    document.addEventListener('keydown', function(e){
+      var inInput = e.target && (e.target.tagName==='INPUT' || e.target.tagName==='TEXTAREA');
+      if((e.key==='/' && !inInput) || (e.key==='k' && (e.ctrlKey||e.metaKey))){
+        e.preventDefault();
+        var pf = document.querySelector('.pagefind-ui__search-input');
+        if(pf){ pf.focus(); pf.scrollIntoView({behavior:'smooth',block:'center'}); }
+      }
+    });
+  }
+});
+// 目录当前位置高亮（scrollspy）+ h3 子级折叠
+(function(){
+  var main = document.querySelector('.main');
+  var toc = document.getElementById('toc');
+  if(!main || !toc) return;
+  var items = [].slice.call(toc.querySelectorAll('.toc-item'));   // 一级节
+  if(!items.length) return;
+  var lvl2 = items.map(function(it){ return it.querySelector('a.lvl2'); }); // 一级链接
+  var subs = items.map(function(it){ return it.querySelector('.toc-sub'); }); // 子级容器
+  function activate(idx){
+    items.forEach(function(it, i){
+      var open = (i === idx);
+      it.classList.toggle('active', open);
+      if(subs[i]) subs[i].classList.toggle('open', open);
+    });
+  }
+  // 点击一级链接：切换展开（滚动定位由浏览器锚点完成）
+  items.forEach(function(it, i){
+    var a = it.querySelector('a.lvl2');
+    if(!a) return;
+    a.addEventListener('click', function(){
+      var willOpen = !it.classList.contains('active');
+      it.classList.toggle('active', willOpen);
+      if(subs[i]) subs[i].classList.toggle('open', willOpen);
+    });
+  });
+  var ticking = false;
+  function update(){
+    ticking = false;
+    var top = main.getBoundingClientRect().top + Math.round(main.clientHeight * 0.25);
+    var idx = 0;
+    for(var i = 0; i < lvl2.length; i++){
+      var a = lvl2[i];
+      var el = a ? document.getElementById(a.getAttribute('href').slice(1)) : null;
+      if(el && el.getBoundingClientRect().top <= top) idx = i;
+    }
+    var lastEl = lvl2[lvl2.length-1] ? document.getElementById(lvl2[lvl2.length-1].getAttribute('href').slice(1)) : null;
+    if(lastEl && main.scrollTop + main.clientHeight >= main.scrollHeight - 4 && lastEl.getBoundingClientRect().top < main.getBoundingClientRect().top + main.clientHeight){
+      idx = lvl2.length - 1;
+    }
+    activate(idx);
+  }
+  main.addEventListener('scroll', function(){
+    if(!ticking){ ticking = true; requestAnimationFrame(update); }
+  }, {passive:true});
+  update();
+})();
+</script>
+</body>
+</html>

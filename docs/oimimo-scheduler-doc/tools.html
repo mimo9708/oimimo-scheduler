@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小工具平台 · oimimo scheduler</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="pagefind/pagefind-ui.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">oimimo scheduler<small>使用说明</small></div>
+    <nav class="nav"><a class="home" href="index.html">首页</a><a class="home" href="overview.html">统计口径对照总览</a><a class="home" href="quick.html">快速上手</a><div class="nav-group">按页面</div><a class="item" href="new-order.html">新建订单</a><a class="item" href="order-detail.html">订单详情</a><a class="item" href="order-edit.html">订单编辑</a><a class="item" href="order-quickview.html">订单速览</a><a class="item" href="order-list.html">排单列表</a><a class="item" href="kanban.html">看板视图</a><a class="item" href="calendar.html">日历视图</a><a class="item" href="income.html">收入看板</a><a class="item" href="dashboard.html">主页</a><a class="item" href="customers.html">客户管理</a><a class="item" href="templates.html">模板管理</a><a class="item" href="gallery.html">画廊</a><a class="item" href="trash.html">回收站</a><a class="item class="active"" href="tools.html">小工具平台</a><a class="item" href="settings.html">设置页面</a></nav>
+  </aside>
+  <div class="main">
+    <div class="search-wrap">
+      <div class="searchbox" id="search" data-pagefind-ui></div>
+    </div>
+    <div class="content"><div class="breadcrumb"><a href="index.html">首页</a> › 小工具平台</div><h1>小工具平台</h1><p class="lead">侧边栏「小工具」下含三个相互独立的小工具：回复模板（保存常用话术、点击复制）、价目表（将价目排版为可分享图片）、小票打印机（将制品清单生成复古小票，可打印、可导出）。三者数据各自独立，互不影响。</p><div class="fig"><div class="fig-head">界面图示 · 工具市场</div><img src="assets/images/小工具-使用图示-工具市场.png" alt="工具市场" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>①</td><td>回复模板</td></tr><tr><td>②</td><td>价目表</td></tr><tr><td>③</td><td>小票打印机</td></tr><tr><td>④</td><td>工具卡片</td></tr><tr><td>⑤</td><td>分组</td></tr><tr><td>⑥</td><td>搜索</td></tr><tr><td>⑦</td><td>复制</td></tr></table></div></div><div class="fig"><div class="fig-head">界面图示 · 回复模板</div><img src="assets/images/小工具-使用图示-回复模板.png" alt="回复模板" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>①</td><td>+ 新建话术</td></tr><tr><td>②</td><td>分组标签</td></tr><tr><td>③</td><td>搜索</td></tr><tr><td>④</td><td>话术卡片</td></tr><tr><td>⑤</td><td>复制按钮</td></tr><tr><td>⑥</td><td>编辑</td></tr><tr><td>⑦</td><td>删除</td></tr></table></div></div><div class="fig"><div class="fig-head">界面图示 · 价目表</div><img src="assets/images/小工具-使用图示-价目表.png" alt="价目表" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>①</td><td>导出</td></tr><tr><td>②</td><td>复制图片</td></tr><tr><td>③</td><td>价目行（画什么/多少钱/例图）</td></tr><tr><td>④</td><td>例图（双击替换）</td></tr><tr><td>⑤</td><td>尺寸档位</td></tr><tr><td>⑥</td><td>格式（PNG/JPG）</td></tr><tr><td>⑦</td><td>导出范围</td></tr></table></div></div><div class="fig"><div class="fig-head">界面图示 · 小票打印机</div><img src="assets/images/小工具-使用图示-小票打印机.png" alt="小票打印机" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>①</td><td>打印</td></tr><tr><td>②</td><td>导出 PNG</td></tr><tr><td>③</td><td>小票预览区</td></tr><tr><td>④</td><td>尺寸选择</td></tr><tr><td>⑤</td><td>制品清单行</td></tr></table></div></div>
+<h2 id="sec-0">回复模板</h2>
+<p>将常用语保存为卡片，按分组归类；使用时搜索后点击「复制」粘贴至聊天窗口。</p>
+<ul>
+<li>每项 = 标题 + 正文（可换行）+ 所属分组。分组仅为标签，非文件夹。</li>
+<li>分组按<strong>名称排序</strong>（非创建顺序），不支持拖拽调序；搜索仅匹配标题与正文，不匹配分组名。</li>
+<li>点击「复制」仅复制<strong>正文</strong>，标题与分组不含。</li>
+<li><strong>删除分组不删除卡片</strong>，卡片归入「未分组」（「未分组」不可删除）；正文过长仅显示前 6 行，点击「编辑」查看全文。</li>
+</ul>
+
+<h2 id="sec-1">价目表</h2>
+<p>将「画什么、多少钱、几张例图」排版为可分享图片。支持多份预设（私用价 / 商用价 / 暑期特惠各一份），每份预设下分<strong>分类</strong>，分类下为<strong>价目项</strong>（名称、价格或价格区间、单位、说明、例图）。</p>
+<ul>
+<li><strong>例图</strong>：为每个价目项上传，最多 <strong>10 张</strong>；存三份（原图 / 预览 800px / 缩略 200×200），网页与导出均用预览图。不裁切（等比缩放，长图限高 480）。<strong>双击例图即替换该张</strong>。注意：价目表例图<strong>不支持 Ctrl+V 粘贴上传</strong>（仅订单作品图支持粘贴），需通过文件选择上传。</li>
+<li><strong>分类顺序</strong>：编辑页拖拽手柄或上移/下移调整，改后自动保存；各预设独立。</li>
+<li><strong>价格区间</strong>：填写「价格上限」且高于起价才显示「¥350–500」；未填仅显示起价；起价为 0 显示「面议」。</li>
+<li><strong>导出</strong>：工具栏「导出」「复制图片」均弹同一弹窗，选择<strong>范围</strong>（整张 / 分个导出）、<strong>尺寸</strong>（320/480/640/960/1280 五档）、<strong>格式</strong>（PNG/JPG）。弹窗记忆上次选择。导出时重新排版后截图，不受当前视图影响。</li>
+</ul>
+
+<h2 id="sec-2">小票打印机</h2>
+<p>制品清单生成复古小票：店名、制品清单、合计、倍率折扣、定金、条码、锯齿边。可存草稿、切换 4 种风格、使用样式模板，可打印/导出 PNG。<strong>与订单、收入看板完全无关</strong>，小票金额独立计算，不写入任何订单。</p>
+<h3 id="sec-2-0">小票价格计算</h3>
+<p>计算顺序：<strong>先单行（数量 → 附加 → 倍率 → 折扣）→ 再整单（倍率 → 折扣）→ 最后减定金</strong>。</p>
+<ul>
+<li>单行小计 = 单价 × 数量 + 附加服务；再乘行倍率；再打行折扣（直减金额或「8.8 折」，折数须在 0~10 之间）。</li>
+<li>合计 = 各行小计之和；再乘整单倍率；再打整单折扣；最后减定金得尾款。</li>
+<li><strong>赠品</strong>勾选「赠」：单价划线、小计 0（绿）、<strong>不参与倍率折扣</strong>（勾选后清除倍率折扣）。</li>
+<li><strong>附加服务</strong>挂于主行之下（如加急 +30），金额<strong>并入主行小计</strong>，随主行乘倍率、打折扣。</li>
+<li>定金仅在最后减一次；定金超过总计、整单折扣超过总数将被拒绝。</li>
+</ul>
+<h3 id="sec-2-1">样式与模板</h3>
+<ul>
+<li>4 种风格：简洁 / 复古商店 / 手写涂鸦 / 极简黑白；可改纸色、墨色、背景图、条码开关、锯齿边开关。</li>
+<li><strong>样式模板仅保存「样式 + 文案」</strong>（风格、配色、店名、联系方式、页脚、制品栏称呼），<strong>不保存制品清单与算钱设置</strong>——套用模板不影响制品。</li>
+</ul>
+<h3 id="sec-2-2">导出与打印</h3>
+<ul>
+<li>导出弹窗选择<strong>导出方式</strong>（下载 PNG / 打印）+ 尺寸（5 档）+ 格式倍率。锯齿边导出时补画至图片。</li>
+<li><strong>打印强制白底黑字</strong>（去除背景、纸色、墨色、赠品绿色），采用专用打印样式。</li>
+</ul>
+
+<h3 id="sec-2-3">常见疑问</h3>
+<ul>
+<li><strong>为何小票金额与人工计算不一致？</strong>系统计算顺序固定：数量→附加→单品倍率→单品折扣→整单倍率→整单折扣→减定金。请勿先减定金再打折。</li>
+<li><strong>为何填「15 折」被拒绝？</strong>折数为 0~10 之间，8.8 = 8.8 折，非「8.8%」。注意：填 15 之类的非法折数，<strong>编辑页不拦截、预览会即时显示</strong>，需到点「保存草稿」时才被拒绝并提示。</li>
+<li><strong>为何赠品仍显示原价？</strong>该显示为划线价（表示原价），小计为 0（绿），且不参与倍率折扣。</li>
+<li><strong>为何套用样式模板后制品消失？</strong>制品未丢，模板本就仅保存样式与文案。</li>
+</ul></div>
+  </div>
+  <aside class="toc" id="toc"><div class="tt">本篇目录</div><div class="toc-item"><a class="lvl2" href="#sec-0">回复模板</a></div><div class="toc-item"><a class="lvl2" href="#sec-1">价目表</a></div><div class="toc-item"><a class="lvl2" href="#sec-2">小票打印机</a><div class="toc-sub"><a class="lvl3" href="#sec-2-0">小票价格计算</a><a class="lvl3" href="#sec-2-1">样式与模板</a><a class="lvl3" href="#sec-2-2">导出与打印</a><a class="lvl3" href="#sec-2-3">常见疑问</a></div></div></aside>
+</div>
+<script src="pagefind/pagefind-ui.js"></script>
+<script>
+window.addEventListener('DOMContentLoaded', function(){
+  if(window.PagefindUI){
+    var ui = new PagefindUI({
+      element: "#search",
+      baseUrl: "/oimimo-scheduler/",
+      showSubResults: false,
+      showImages: false,
+      translations: { placeholder: "搜索使用说明…（/ 或 Ctrl+K）" }
+    });
+    // 键盘快捷键：/ 或 Ctrl+K 唤起
+    document.addEventListener('keydown', function(e){
+      var inInput = e.target && (e.target.tagName==='INPUT' || e.target.tagName==='TEXTAREA');
+      if((e.key==='/' && !inInput) || (e.key==='k' && (e.ctrlKey||e.metaKey))){
+        e.preventDefault();
+        var pf = document.querySelector('.pagefind-ui__search-input');
+        if(pf){ pf.focus(); pf.scrollIntoView({behavior:'smooth',block:'center'}); }
+      }
+    });
+  }
+});
+// 目录当前位置高亮（scrollspy）+ h3 子级折叠
+(function(){
+  var main = document.querySelector('.main');
+  var toc = document.getElementById('toc');
+  if(!main || !toc) return;
+  var items = [].slice.call(toc.querySelectorAll('.toc-item'));   // 一级节
+  if(!items.length) return;
+  var lvl2 = items.map(function(it){ return it.querySelector('a.lvl2'); }); // 一级链接
+  var subs = items.map(function(it){ return it.querySelector('.toc-sub'); }); // 子级容器
+  function activate(idx){
+    items.forEach(function(it, i){
+      var open = (i === idx);
+      it.classList.toggle('active', open);
+      if(subs[i]) subs[i].classList.toggle('open', open);
+    });
+  }
+  // 点击一级链接：切换展开（滚动定位由浏览器锚点完成）
+  items.forEach(function(it, i){
+    var a = it.querySelector('a.lvl2');
+    if(!a) return;
+    a.addEventListener('click', function(){
+      var willOpen = !it.classList.contains('active');
+      it.classList.toggle('active', willOpen);
+      if(subs[i]) subs[i].classList.toggle('open', willOpen);
+    });
+  });
+  var ticking = false;
+  function update(){
+    ticking = false;
+    var top = main.getBoundingClientRect().top + Math.round(main.clientHeight * 0.25);
+    var idx = 0;
+    for(var i = 0; i < lvl2.length; i++){
+      var a = lvl2[i];
+      var el = a ? document.getElementById(a.getAttribute('href').slice(1)) : null;
+      if(el && el.getBoundingClientRect().top <= top) idx = i;
+    }
+    var lastEl = lvl2[lvl2.length-1] ? document.getElementById(lvl2[lvl2.length-1].getAttribute('href').slice(1)) : null;
+    if(lastEl && main.scrollTop + main.clientHeight >= main.scrollHeight - 4 && lastEl.getBoundingClientRect().top < main.getBoundingClientRect().top + main.clientHeight){
+      idx = lvl2.length - 1;
+    }
+    activate(idx);
+  }
+  main.addEventListener('scroll', function(){
+    if(!ticking){ ticking = true; requestAnimationFrame(update); }
+  }, {passive:true});
+  update();
+})();
+</script>
+</body>
+</html>

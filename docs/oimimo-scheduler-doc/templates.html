@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>模板管理 · oimimo scheduler</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="pagefind/pagefind-ui.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">oimimo scheduler<small>使用说明</small></div>
+    <nav class="nav"><a class="home" href="index.html">首页</a><a class="home" href="overview.html">统计口径对照总览</a><a class="home" href="quick.html">快速上手</a><div class="nav-group">按页面</div><a class="item" href="new-order.html">新建订单</a><a class="item" href="order-detail.html">订单详情</a><a class="item" href="order-edit.html">订单编辑</a><a class="item" href="order-quickview.html">订单速览</a><a class="item" href="order-list.html">排单列表</a><a class="item" href="kanban.html">看板视图</a><a class="item" href="calendar.html">日历视图</a><a class="item" href="income.html">收入看板</a><a class="item" href="dashboard.html">主页</a><a class="item" href="customers.html">客户管理</a><a class="item class="active"" href="templates.html">模板管理</a><a class="item" href="gallery.html">画廊</a><a class="item" href="trash.html">回收站</a><a class="item" href="tools.html">小工具平台</a><a class="item" href="settings.html">设置页面</a></nav>
+  </aside>
+  <div class="main">
+    <div class="search-wrap">
+      <div class="searchbox" id="search" data-pagefind-ui></div>
+    </div>
+    <div class="content"><div class="breadcrumb"><a href="index.html">首页</a> › 模板管理</div><h1>模板管理</h1><p class="lead">模板将「常接的同类订单」的固定填写方式保存为卡片。例如每月均接「米画师 · 单人半身 · 定金 300 尾款 700 · 排一周」的订单，存为模板后，下次新建时点击即可自动填充。</p><div class="fig"><div class="fig-head">界面图示 · 卡片墙</div><img src="assets/images/模板管理-使用图示-卡片墙.png" alt="卡片墙" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>①</td><td>+ 新建模板</td></tr><tr><td>②</td><td>模板卡片</td></tr><tr><td>③</td><td>卡片标题</td></tr><tr><td>④</td><td>用此模板新建订单</td></tr><tr><td>⑤</td><td>编辑 / 删除</td></tr></table></div></div>
+<h2 id="sec-0">模板可保存与不可保存的内容</h2>
+<p><strong>可保存进模板的</strong>（建单时自动带入）：接单信息（客户、项目名、来源、用途、类别、阶段、收款状态/方式、平台链接）；金额（定金/平台收入、尾款、手续费百分比、折扣、折后取整）；时间（排期起止、页面截稿）；备注；阶段流程。</p>
+<p><strong>不可保存的</strong>：工时三栏（模板可填但建单<strong>不一带回</strong>）；「交付天数」小框；平台留档金额；自动计算结果；留空的栏（不保存，建单时按默认值）。</p>
+<div class="warn">模板仅保存人工填写的值，不保存计算结果。模板保存<strong>不校验数值是否合理</strong>（可存折扣 0、费率 150 等），待到建单保存时才会按正常规则校验。</div>
+
+<h2 id="sec-1">选择模板后的处理</h2>
+<ul>
+<li>点击「用此模板新建订单」或新建弹窗顶部「从模板创建」选择模板后，弹窗整体刷新，模板已填值的栏位自动出现；未填值的保持默认（来源米画师、阶段待开始、一次收清、未收款）。</li>
+<li>「从模板创建」下拉<strong>仅显示模板名称、不显示摘要</strong>（同名模板会全部列出）；弹窗内不显示当前用的是哪个模板。</li>
+<li><strong>更换模板等于整个弹窗重开</strong>，已填内容将丢弃，且无「是否离开」提示。</li>
+</ul>
+
+<h2 id="sec-2">折扣与费率的最终依据</h2>
+<p>以最后一项操作为准：<strong>选择客户修改折扣</strong>（选择无折扣客户将清空折扣）；<strong>更换来源修改费率</strong>（换为微信/QQ 等直接收款来源时不显示费率，费率栏隐藏）；手动修改的值持续保持，直至下次修改该类型。折扣与费率互不影响。</p>
+
+<h2 id="sec-3">修改模板是否影响既有订单</h2>
+<p><strong>不影响。</strong> 使用模板创建的订单，保存时已将值<strong>复制</strong>至自身，此后与模板无关。修改、删除模板均不影响已有订单；删除模板<strong>不检查是否被订单引用、无拦截</strong>，删除后旧的「用此模板新建订单」链接打开仅为空表单、不报错。同样，修改设置页的流程预设/折扣取整/来源费率也不会改变已存模板。</p>
+
+<h2 id="sec-4">模板页面的卡片形式</h2>
+<p>每张卡片仅显示「来源 · 类别 · 金额」摘要（金额 = 定金 + 尾款）+ 编辑/删除/使用建单三个按钮；查看完整内容需点击「编辑」进入编辑页。默认仅可查看不可修改，无展开预览/搜索/排序。卡片按创建时间倒序排列，<strong>允许同名</strong>。新建时勾选「保存为模板」亦可反向保存（订单与模板同事务，要么都成、要么都不成）。</p>
+<p><strong>编辑保存是「整张覆盖」</strong>：本次未填写的栏位，模板里原本的值会被清空（并非只改已修改的栏位）；<strong>模板名留空保存不生效</strong>（静默返回列表，无报错提示）。</p></div>
+  </div>
+  <aside class="toc" id="toc"><div class="tt">本篇目录</div><div class="toc-item"><a class="lvl2" href="#sec-0">模板可保存与不可保存的内容</a></div><div class="toc-item"><a class="lvl2" href="#sec-1">选择模板后的处理</a></div><div class="toc-item"><a class="lvl2" href="#sec-2">折扣与费率的最终依据</a></div><div class="toc-item"><a class="lvl2" href="#sec-3">修改模板是否影响既有订单</a></div><div class="toc-item"><a class="lvl2" href="#sec-4">模板页面的卡片形式</a></div></aside>
+</div>
+<script src="pagefind/pagefind-ui.js"></script>
+<script>
+window.addEventListener('DOMContentLoaded', function(){
+  if(window.PagefindUI){
+    var ui = new PagefindUI({
+      element: "#search",
+      baseUrl: "/oimimo-scheduler/",
+      showSubResults: false,
+      showImages: false,
+      translations: { placeholder: "搜索使用说明…（/ 或 Ctrl+K）" }
+    });
+    // 键盘快捷键：/ 或 Ctrl+K 唤起
+    document.addEventListener('keydown', function(e){
+      var inInput = e.target && (e.target.tagName==='INPUT' || e.target.tagName==='TEXTAREA');
+      if((e.key==='/' && !inInput) || (e.key==='k' && (e.ctrlKey||e.metaKey))){
+        e.preventDefault();
+        var pf = document.querySelector('.pagefind-ui__search-input');
+        if(pf){ pf.focus(); pf.scrollIntoView({behavior:'smooth',block:'center'}); }
+      }
+    });
+  }
+});
+// 目录当前位置高亮（scrollspy）+ h3 子级折叠
+(function(){
+  var main = document.querySelector('.main');
+  var toc = document.getElementById('toc');
+  if(!main || !toc) return;
+  var items = [].slice.call(toc.querySelectorAll('.toc-item'));   // 一级节
+  if(!items.length) return;
+  var lvl2 = items.map(function(it){ return it.querySelector('a.lvl2'); }); // 一级链接
+  var subs = items.map(function(it){ return it.querySelector('.toc-sub'); }); // 子级容器
+  function activate(idx){
+    items.forEach(function(it, i){
+      var open = (i === idx);
+      it.classList.toggle('active', open);
+      if(subs[i]) subs[i].classList.toggle('open', open);
+    });
+  }
+  // 点击一级链接：切换展开（滚动定位由浏览器锚点完成）
+  items.forEach(function(it, i){
+    var a = it.querySelector('a.lvl2');
+    if(!a) return;
+    a.addEventListener('click', function(){
+      var willOpen = !it.classList.contains('active');
+      it.classList.toggle('active', willOpen);
+      if(subs[i]) subs[i].classList.toggle('open', willOpen);
+    });
+  });
+  var ticking = false;
+  function update(){
+    ticking = false;
+    var top = main.getBoundingClientRect().top + Math.round(main.clientHeight * 0.25);
+    var idx = 0;
+    for(var i = 0; i < lvl2.length; i++){
+      var a = lvl2[i];
+      var el = a ? document.getElementById(a.getAttribute('href').slice(1)) : null;
+      if(el && el.getBoundingClientRect().top <= top) idx = i;
+    }
+    var lastEl = lvl2[lvl2.length-1] ? document.getElementById(lvl2[lvl2.length-1].getAttribute('href').slice(1)) : null;
+    if(lastEl && main.scrollTop + main.clientHeight >= main.scrollHeight - 4 && lastEl.getBoundingClientRect().top < main.getBoundingClientRect().top + main.clientHeight){
+      idx = lvl2.length - 1;
+    }
+    activate(idx);
+  }
+  main.addEventListener('scroll', function(){
+    if(!ticking){ ticking = true; requestAnimationFrame(update); }
+  }, {passive:true});
+  update();
+})();
+</script>
+</body>
+</html>

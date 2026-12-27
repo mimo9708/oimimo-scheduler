@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>订单编辑 · oimimo scheduler</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="pagefind/pagefind-ui.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">oimimo scheduler<small>使用说明</small></div>
+    <nav class="nav"><a class="home" href="index.html">首页</a><a class="home" href="overview.html">统计口径对照总览</a><a class="home" href="quick.html">快速上手</a><div class="nav-group">按页面</div><a class="item" href="new-order.html">新建订单</a><a class="item" href="order-detail.html">订单详情</a><a class="item class="active"" href="order-edit.html">订单编辑</a><a class="item" href="order-quickview.html">订单速览</a><a class="item" href="order-list.html">排单列表</a><a class="item" href="kanban.html">看板视图</a><a class="item" href="calendar.html">日历视图</a><a class="item" href="income.html">收入看板</a><a class="item" href="dashboard.html">主页</a><a class="item" href="customers.html">客户管理</a><a class="item" href="templates.html">模板管理</a><a class="item" href="gallery.html">画廊</a><a class="item" href="trash.html">回收站</a><a class="item" href="tools.html">小工具平台</a><a class="item" href="settings.html">设置页面</a></nav>
+  </aside>
+  <div class="main">
+    <div class="search-wrap">
+      <div class="searchbox" id="search" data-pagefind-ui></div>
+    </div>
+    <div class="content"><div class="breadcrumb"><a href="index.html">首页</a> › 订单编辑</div><h1>订单编辑</h1><p class="lead">编辑已有订单有两种打开方式——从详情页点击「编辑订单」打开的<strong>整页编辑</strong>，或从主页表行、甘特气泡、详情页卡片、速览弹窗打开的<strong>编辑弹窗</strong>。两处字段基本一致，仅弹窗多列顶部状态条、不含「归档」按钮。</p><div class="fig"><div class="fig-head">界面图示 · 编辑页</div><img src="assets/images/订单编辑-使用图示-总览.png" alt="编辑页" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>①</td><td>标题区</td></tr><tr><td>②</td><td>保存修改</td></tr><tr><td>③</td><td>取消</td></tr><tr><td>④</td><td>归档</td></tr><tr><td>⑤</td><td>接单信息（第一分区）</td></tr><tr><td>⑥</td><td>接单信息字段（项目名必填）</td></tr><tr><td>⑦</td><td>制作与排期（第二分区）</td></tr></table></div></div>
+<h2 id="sec-0">两种打开方式的差异</h2>
+<div class="table-scroll"><table>
+<tr><th></th><th>整页编辑</th><th>编辑弹窗</th></tr>
+<tr><td>入口</td><td>详情页右上角「编辑订单」</td><td>主页本周排单/逾期表行单击、甘特气泡「编辑订单」、详情页卡片右上「编辑」、速览底栏「编辑订单」</td></tr>
+<tr><td>形式</td><td>独立页面，顶部固定操作栏：保存修改 / 取消 / 归档</td><td>居中弹窗，底部固定栏：保存 / 取消 / 打开完整页面 ↗</td></tr>
+<tr><td>顶部状态条</td><td>无</td><td><strong>有</strong>：当前阶段、收款、到账进度、完成状态</td></tr>
+<tr><td>日历颜色</td><td>无</td><td>有（点击色点选色，可「恢复自动」）</td></tr>
+<tr><td>作品图片上传</td><td>有（点击、拖拽、粘贴均可，可删除、勾选「画廊」）</td><td><strong>无</strong>——上传需整页编辑</td></tr>
+<tr><td>归档按钮</td><td>有</td><td>无（归档入口见整页、主页、列表或看板）</td></tr>
+<tr><td>底部「打开完整页面 ↗」</td><td>—</td><td>打开的是<strong>详情页</strong>，而非整页编辑</td></tr>
+</table></div>
+
+<h2 id="sec-1">编辑页相比新建新增的内容</h2>
+<ul>
+<li><strong>复购提示</strong>：整页「接单信息」含「复购：第 N 次 / 首次合作」，系统自动识别，不可修改。</li>
+<li><strong>阶段进度时间轴</strong>：编辑页顶部展示流程当前进度（新建无此项）。</li>
+<li><strong>顶部状态条（弹窗）</strong>：快速查看阶段、收款、到账进度；修改此处与下方字段联动。</li>
+<li><strong>收款方式单选卡</strong>：一次收清 / 多次收款——<strong>已有订单选择后立即生效</strong>（无需保存），被拒绝时弹出提示并回退原选项。</li>
+<li><strong>收款结构</strong>：选择多次收款后出现：定金模式（固定定金+尾款两笔）/ 多笔自定义（自行增删约定），同样即时生效。</li>
+<li><strong>收款明细（三块可编辑）</strong>：收款约定、收款流水、费用调整，在编辑页/弹窗可新增、修改、删除、执行——<strong>每笔即时写入，不随「保存」一并提交</strong>。</li>
+<li><strong>作品图片区</strong>：仅整页编辑提供（增图、删图、逐张勾选「画廊」）。</li>
+<li><strong>归档 / 取消归档</strong>：仅整页编辑提供。</li>
+</ul>
+
+<h2 id="sec-2">金额与保存的规则</h2>
+<ul>
+<li>弹窗状态条「到账 ¥X / ¥Y」：已到账 = 流水之和；应收净额 = 该订单最终应得金额；下方显示「还差 ¥X」或「已收清」。</li>
+<li>「⚠ 已结算但无到账流水」：收款状态为已结算，但流水合计未达应收净额，提示核对。</li>
+<li>「✓ 已完成 / ○ 未完成」：阶段为「完成」或收款为「已结算」即视为已完成。</li>
+<li>修改工时、备注、阶段<strong>不影响金额</strong>；仅金额、折扣、手续费、来源、客户等字段触发财务重算。</li>
+<li>保存成功：整页 → 返回详情页；弹窗 → 关闭并提示「订单已更新」，当前页面自动刷新。</li>
+<li>保存后弹出「归档确认」：该订单排单截止日已过且未归档——保存时均询问是否归档。</li>
+<li><strong>保存后可能先弹「记录工时」</strong>：订单进入「完成」终态且尚未填写实际工时（且未排除时薪统计）时，保存后先弹「记录工时」窗，关闭后再弹出「归档确认」（若有）。</li>
+<li>回收站中的订单无法打开编辑：将直接返回详情页，需先恢复方可修改。</li>
+</ul>
+
+<h2 id="sec-3">被拒绝保存的情况（弹提示、不保存）</h2>
+<ul>
+<li><strong>免收与多次收款不可同时使用</strong>：多次收款 + 免收将被拒绝（新建不拦截、编辑拦截）。</li>
+<li><strong>未收款不可标「已结算」</strong>：多次收款订单改为「已结算」但流水未达应收净额时将被拒绝，需先记录流水。</li>
+<li><strong>金额改得低于已到账合计</strong>：应收净额低于已到账合计时将被拒绝。</li>
+<li><strong>存在到账记录则不可切回「一次收清」</strong>：需先清空流水。</li>
+<li><strong>存在多笔自定义约定则不可切回「一次收清」或「定金模式」</strong>：需先删至仅剩定金+尾款。</li>
+<li><strong>项目名称为必填项</strong>：缺失将被拒绝。</li>
+</ul>
+
+<h2 id="sec-4">常见疑问</h2>
+<ul>
+<li><strong>为何修改备注保存后金额未变？</strong>工时与备注不参与金额公式，系统不重算金额。</li>
+<li><strong>为何弹窗中新增收款、未保存即生效？</strong>三块收款明细卡即时独立写入，不受「保存」控制；弹窗「保存」仅作用于表单字段。</li>
+<li><strong>为何点击「一次收清」立即出现提示？</strong>该订单已有到账流水，点击「一次收清」将提示「已有 N 笔收款记录，清空后才能切回整单收款」并回退原选项。</li>
+<li><strong>为何弹窗中无图片上传入口？</strong>图片上传仅整页编辑提供，弹窗无上传区。</li>
+<li><strong>为何弹窗「打开完整页面」跳转详情页？</strong>其含义为打开该订单的完整页面（即详情页）；需修改时再点击详情页的「编辑订单」。</li>
+<li><strong>为何「归档」按钮仅整页编辑提供？</strong>弹窗底栏仅保存/取消/打开完整页面；整页编辑、主页、列表、看板均有归档入口。</li>
+<li><strong>为何回收站订单点击「编辑订单」无法打开？</strong>将返回详情页，需先恢复再修改。</li>
+<li><strong>为何保存后弹出「归档确认」？</strong>该订单排单截止日已过且未归档。</li>
+<li><strong>为何状态条显示「已完成」但详情页收款状态仍为「部分到账」？</strong>完成徽标依据「阶段=完成 或 收款=已结算」其一；到账金额依据流水合计——各指标独立计算。</li>
+<li><strong>为何弹窗关闭后页面数据未刷新？</strong>点击 ×、Esc、遮罩关闭编辑弹窗仅关闭弹窗、不刷新数据（未保存的字段修改将丢弃）；点击底部「取消」按钮才会刷新当前页面。</li>
+<li><strong>为何定金模式下状态条有「定金已收 / 尾款已收」两个勾选？</strong>定金模式下顶部状态条提供双勾选，勾选即确认对应款项到账（即时写入）；取消勾选需无手录流水，否则将被拒绝。</li>
+<li><strong>为何编辑页不提供「保存为模板」与「智能填写」？</strong>这两项仅在新建订单提供；编辑已有订单不生成模板、不提供智能填写。</li>
+</ul></div>
+  </div>
+  <aside class="toc" id="toc"><div class="tt">本篇目录</div><div class="toc-item"><a class="lvl2" href="#sec-0">两种打开方式的差异</a></div><div class="toc-item"><a class="lvl2" href="#sec-1">编辑页相比新建新增的内容</a></div><div class="toc-item"><a class="lvl2" href="#sec-2">金额与保存的规则</a></div><div class="toc-item"><a class="lvl2" href="#sec-3">被拒绝保存的情况（弹提示、不保存）</a></div><div class="toc-item"><a class="lvl2" href="#sec-4">常见疑问</a></div></aside>
+</div>
+<script src="pagefind/pagefind-ui.js"></script>
+<script>
+window.addEventListener('DOMContentLoaded', function(){
+  if(window.PagefindUI){
+    var ui = new PagefindUI({
+      element: "#search",
+      baseUrl: "/oimimo-scheduler/",
+      showSubResults: false,
+      showImages: false,
+      translations: { placeholder: "搜索使用说明…（/ 或 Ctrl+K）" }
+    });
+    // 键盘快捷键：/ 或 Ctrl+K 唤起
+    document.addEventListener('keydown', function(e){
+      var inInput = e.target && (e.target.tagName==='INPUT' || e.target.tagName==='TEXTAREA');
+      if((e.key==='/' && !inInput) || (e.key==='k' && (e.ctrlKey||e.metaKey))){
+        e.preventDefault();
+        var pf = document.querySelector('.pagefind-ui__search-input');
+        if(pf){ pf.focus(); pf.scrollIntoView({behavior:'smooth',block:'center'}); }
+      }
+    });
+  }
+});
+// 目录当前位置高亮（scrollspy）+ h3 子级折叠
+(function(){
+  var main = document.querySelector('.main');
+  var toc = document.getElementById('toc');
+  if(!main || !toc) return;
+  var items = [].slice.call(toc.querySelectorAll('.toc-item'));   // 一级节
+  if(!items.length) return;
+  var lvl2 = items.map(function(it){ return it.querySelector('a.lvl2'); }); // 一级链接
+  var subs = items.map(function(it){ return it.querySelector('.toc-sub'); }); // 子级容器
+  function activate(idx){
+    items.forEach(function(it, i){
+      var open = (i === idx);
+      it.classList.toggle('active', open);
+      if(subs[i]) subs[i].classList.toggle('open', open);
+    });
+  }
+  // 点击一级链接：切换展开（滚动定位由浏览器锚点完成）
+  items.forEach(function(it, i){
+    var a = it.querySelector('a.lvl2');
+    if(!a) return;
+    a.addEventListener('click', function(){
+      var willOpen = !it.classList.contains('active');
+      it.classList.toggle('active', willOpen);
+      if(subs[i]) subs[i].classList.toggle('open', willOpen);
+    });
+  });
+  var ticking = false;
+  function update(){
+    ticking = false;
+    var top = main.getBoundingClientRect().top + Math.round(main.clientHeight * 0.25);
+    var idx = 0;
+    for(var i = 0; i < lvl2.length; i++){
+      var a = lvl2[i];
+      var el = a ? document.getElementById(a.getAttribute('href').slice(1)) : null;
+      if(el && el.getBoundingClientRect().top <= top) idx = i;
+    }
+    var lastEl = lvl2[lvl2.length-1] ? document.getElementById(lvl2[lvl2.length-1].getAttribute('href').slice(1)) : null;
+    if(lastEl && main.scrollTop + main.clientHeight >= main.scrollHeight - 4 && lastEl.getBoundingClientRect().top < main.getBoundingClientRect().top + main.clientHeight){
+      idx = lvl2.length - 1;
+    }
+    activate(idx);
+  }
+  main.addEventListener('scroll', function(){
+    if(!ticking){ ticking = true; requestAnimationFrame(update); }
+  }, {passive:true});
+  update();
+})();
+</script>
+</body>
+</html>

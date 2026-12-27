@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>oimimo scheduler · 使用说明</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="pagefind/pagefind-ui.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">oimimo scheduler<small>使用说明</small></div>
+    <nav class="nav"><a class="home" href="index.html">首页</a><a class="home" href="overview.html">统计口径对照总览</a><a class="home" href="quick.html">快速上手</a><div class="nav-group">按页面</div><a class="item" href="new-order.html">新建订单</a><a class="item" href="order-detail.html">订单详情</a><a class="item" href="order-edit.html">订单编辑</a><a class="item" href="order-quickview.html">订单速览</a><a class="item" href="order-list.html">排单列表</a><a class="item" href="kanban.html">看板视图</a><a class="item" href="calendar.html">日历视图</a><a class="item" href="income.html">收入看板</a><a class="item" href="dashboard.html">主页</a><a class="item" href="customers.html">客户管理</a><a class="item" href="templates.html">模板管理</a><a class="item" href="gallery.html">画廊</a><a class="item" href="trash.html">回收站</a><a class="item" href="tools.html">小工具平台</a><a class="item" href="settings.html">设置页面</a></nav>
+  </aside>
+  <div class="main">
+    <div class="search-wrap">
+      <div class="searchbox" id="search" data-pagefind-ui></div>
+    </div>
+    <div class="content"><div class="breadcrumb">首页</div><div class="hero"><h1>oimimo scheduler · 使用说明</h1><p class="big">遇到问题先在上面搜索，或从下面按页面、按场景进入。</p></div><div class="sec-title">按页面浏览</div><div class="cards"><a class="card" href="new-order.html"><div class="t">新建订单</div><div class="d">录一单生意</div></a><a class="card" href="order-detail.html"><div class="t">订单详情</div><div class="d">查一单全部信息</div></a><a class="card" href="order-edit.html"><div class="t">订单编辑</div><div class="d">改已有订单</div></a><a class="card" href="order-quickview.html"><div class="t">订单速览</div><div class="d">弹窗看摘要</div></a><a class="card" href="order-list.html"><div class="t">排单列表</div><div class="d">所有订单的总表</div></a><a class="card" href="kanban.html"><div class="t">看板视图</div><div class="d">按阶段分列</div></a><a class="card" href="calendar.html"><div class="t">日历视图</div><div class="d">按日期看排期</div></a><a class="card" href="income.html"><div class="t">收入看板</div><div class="d">看赚了多少</div></a><a class="card" href="dashboard.html"><div class="t">主页</div><div class="d">四块数字总览</div></a><a class="card" href="customers.html"><div class="t">客户管理</div><div class="d">客户与优惠</div></a><a class="card" href="templates.html"><div class="t">模板管理</div><div class="d">订单模板</div></a><a class="card" href="gallery.html"><div class="t">画廊</div><div class="d">作品图汇总</div></a><a class="card" href="trash.html"><div class="t">回收站</div><div class="d">误删找回</div></a><a class="card" href="tools.html"><div class="t">小工具平台</div><div class="d">回复模板/价目表/小票</div></a><a class="card" href="settings.html"><div class="t">设置页面</div><div class="d">全局设置</div></a></div><div class="sec-title">按场景进入</div><div class="cards"><a class="card" href="quick.html"><div class="t">刚建第一单</div><div class="d">从客户到订单的完整流程</div></a><a class="card" href="overview.html"><div class="t">数字对不上</div><div class="d">报价、净额、到账的区别</div></a><a class="card" href="tools.html"><div class="t">导出图片</div><div class="d">价目表、小票怎么导出</div></a><a class="card" href="trash.html"><div class="t">误删了单</div><div class="d">回收站恢复、彻底删除</div></a><a class="card" href="new-order.html"><div class="t">折扣与手续费</div><div class="d">折扣怎么填、手续费怎么扣</div></a><a class="card" href="settings.html"><div class="t">换主题配色</div><div class="d">主题、着色、字号在哪改</div></a><a class="card" href="calendar.html"><div class="t">排期与日历</div><div class="d">怎么排日期、拖拽改期</div></a><a class="card" href="kanban.html"><div class="t">看阶段进度</div><div class="d">订单做到哪一步了</div></a></div></div>
+  </div>
+  <aside class="toc" id="toc"></aside>
+</div>
+<script src="pagefind/pagefind-ui.js"></script>
+<script>
+window.addEventListener('DOMContentLoaded', function(){
+  if(window.PagefindUI){
+    var ui = new PagefindUI({
+      element: "#search",
+      baseUrl: "/oimimo-scheduler/",
+      showSubResults: false,
+      showImages: false,
+      translations: { placeholder: "搜索使用说明…（/ 或 Ctrl+K）" }
+    });
+    // 键盘快捷键：/ 或 Ctrl+K 唤起
+    document.addEventListener('keydown', function(e){
+      var inInput = e.target && (e.target.tagName==='INPUT' || e.target.tagName==='TEXTAREA');
+      if((e.key==='/' && !inInput) || (e.key==='k' && (e.ctrlKey||e.metaKey))){
+        e.preventDefault();
+        var pf = document.querySelector('.pagefind-ui__search-input');
+        if(pf){ pf.focus(); pf.scrollIntoView({behavior:'smooth',block:'center'}); }
+      }
+    });
+  }
+});
+// 目录当前位置高亮（scrollspy）+ h3 子级折叠
+(function(){
+  var main = document.querySelector('.main');
+  var toc = document.getElementById('toc');
+  if(!main || !toc) return;
+  var items = [].slice.call(toc.querySelectorAll('.toc-item'));   // 一级节
+  if(!items.length) return;
+  var lvl2 = items.map(function(it){ return it.querySelector('a.lvl2'); }); // 一级链接
+  var subs = items.map(function(it){ return it.querySelector('.toc-sub'); }); // 子级容器
+  function activate(idx){
+    items.forEach(function(it, i){
+      var open = (i === idx);
+      it.classList.toggle('active', open);
+      if(subs[i]) subs[i].classList.toggle('open', open);
+    });
+  }
+  // 点击一级链接：切换展开（滚动定位由浏览器锚点完成）
+  items.forEach(function(it, i){
+    var a = it.querySelector('a.lvl2');
+    if(!a) return;
+    a.addEventListener('click', function(){
+      var willOpen = !it.classList.contains('active');
+      it.classList.toggle('active', willOpen);
+      if(subs[i]) subs[i].classList.toggle('open', willOpen);
+    });
+  });
+  var ticking = false;
+  function update(){
+    ticking = false;
+    var top = main.getBoundingClientRect().top + Math.round(main.clientHeight * 0.25);
+    var idx = 0;
+    for(var i = 0; i < lvl2.length; i++){
+      var a = lvl2[i];
+      var el = a ? document.getElementById(a.getAttribute('href').slice(1)) : null;
+      if(el && el.getBoundingClientRect().top <= top) idx = i;
+    }
+    var lastEl = lvl2[lvl2.length-1] ? document.getElementById(lvl2[lvl2.length-1].getAttribute('href').slice(1)) : null;
+    if(lastEl && main.scrollTop + main.clientHeight >= main.scrollHeight - 4 && lastEl.getBoundingClientRect().top < main.getBoundingClientRect().top + main.clientHeight){
+      idx = lvl2.length - 1;
+    }
+    activate(idx);
+  }
+  main.addEventListener('scroll', function(){
+    if(!ticking){ ticking = true; requestAnimationFrame(update); }
+  }, {passive:true});
+  update();
+})();
+</script>
+</body>
+</html>

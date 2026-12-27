@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>看板视图 · oimimo scheduler</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="pagefind/pagefind-ui.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">oimimo scheduler<small>使用说明</small></div>
+    <nav class="nav"><a class="home" href="index.html">首页</a><a class="home" href="overview.html">统计口径对照总览</a><a class="home" href="quick.html">快速上手</a><div class="nav-group">按页面</div><a class="item" href="new-order.html">新建订单</a><a class="item" href="order-detail.html">订单详情</a><a class="item" href="order-edit.html">订单编辑</a><a class="item" href="order-quickview.html">订单速览</a><a class="item" href="order-list.html">排单列表</a><a class="item class="active"" href="kanban.html">看板视图</a><a class="item" href="calendar.html">日历视图</a><a class="item" href="income.html">收入看板</a><a class="item" href="dashboard.html">主页</a><a class="item" href="customers.html">客户管理</a><a class="item" href="templates.html">模板管理</a><a class="item" href="gallery.html">画廊</a><a class="item" href="trash.html">回收站</a><a class="item" href="tools.html">小工具平台</a><a class="item" href="settings.html">设置页面</a></nav>
+  </aside>
+  <div class="main">
+    <div class="search-wrap">
+      <div class="searchbox" id="search" data-pagefind-ui></div>
+    </div>
+    <div class="content"><div class="breadcrumb"><a href="index.html">首页</a> › 看板视图</div><h1>看板视图</h1><p class="lead">看板是排单列表的另一种呈现方式，将订单按「当前进度」分列（待开始、色稿、细化、收尾、完成…），每张订单为列内一张小卡片。看板与排单列表展示的是<strong>同一批订单</strong>。</p><div class="fig"><div class="fig-head">界面图示 · 总览</div><img src="assets/images/看板视图-使用图示-总览.png" alt="总览" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>①</td><td>筛选（流程/阶段/仅商稿/仅逾期）</td></tr><tr><td>②</td><td>+ 新建订单</td></tr><tr><td>③</td><td>流程条</td></tr><tr><td>④</td><td>列头（N单·¥X）</td></tr><tr><td>⑤</td><td>列区（每列一阶段）</td></tr><tr><td>⑥</td><td>卡片（拖拽改阶段）</td></tr></table></div></div>
+<h2 id="sec-0">列头数字（N 单 · ¥X）的计算方式</h2>
+<p>每列顶部的小字（如「48 单 ¥86,790」）说明该列当前的卡片数与卡片金额合计。</p>
+<ul>
+<li>「N 单」= 该列<strong>当前显示于页面的卡片数</strong>。</li>
+<li>「¥X」= 各卡片金额（订单<strong>报价面额</strong>）之和，<strong>不扣折扣、不扣手续费</strong>。例如报价 3000 的订单 #415 卡片显示 ¥3000，实际到账 2572，列头按 3000 计。</li>
+<li><strong>看板无搜索框</strong>，仅有「筛选」；需搜索订单请前往排单列表。</li>
+<li><strong>筛选仅隐藏卡片，列头数字不变</strong>：勾选「仅商稿」后待开始列仅显示 7 张，但列头仍为「48 单 ¥86,790」——其统计该列全部卡片。整列/整流程被隐藏时，该列连同列头一并消失。</li>
+<li>筛选面板内的流程/阶段勾选与类型（仅商稿/仅个人/仅逾期）<strong>立即生效</strong>、「全部显示」仅恢复流程与阶段、「重置」清空全部条件；筛选状态记录于本地，刷新/换页保留。空流程默认隐藏，勾选「显示空流程」才显示 0 单的泳道。</li>
+<li>拖动卡片、点击 ◀ ▶ ✓ 后，列头数字<strong>立即重算</strong>。</li>
+</ul>
+
+<h2 id="sec-1">列头数字与其他处不一致是否正常</h2>
+<p>正常。看板列头为「报价面额」，其他处为「到账金额」：主页「本月到账」为<strong>净额</strong>且仅统计本月；排单列表「收入」同为面额但另标「-手续费」，另有「实收」列展示净额。三处口径不同，不一致非 bug。</p>
+
+<h2 id="sec-2">部分订单在看板中不可见的原因</h2>
+<div class="table-scroll"><table>
+<tr><th>订单类型</th><th>可见位置</th><th>看板不可见原因</th></tr>
+<tr><td>已归档订单</td><td>排单列表「已归档」页</td><td>看板默认仅显示未归档的活跃订单</td></tr>
+<tr><td>已完成但未归档订单</td><td>看板「完成」列</td><td>完成 ≠ 自动归档，须「完成 + 已收款」方归档</td></tr>
+<tr><td>已完成、收款「免收」</td><td>排单列表「已归档」页</td><td>免收视为已收款，触发自动归档</td></tr>
+<tr><td>已退单订单</td><td>排单列表</td><td>退单无专属列，归入「阶段需核对」列</td></tr>
+<tr><td>回收站订单</td><td>回收站页</td><td>已删除订单不显示</td></tr>
+</table></div>
+
+<h2 id="sec-3">卡片上显示的内容</h2>
+<p>每张卡片显示：项目名、客户名（未设置客户显示「未分配」）、金额（¥ + 报价面额取整）、「第 N/M 阶段」、流程名、逾期标记、截止日。</p>
+<ul>
+<li><strong>「第 N/M 阶段」</strong>：表示该订单在<strong>它自己那条流程</strong>中的位置，M 为该流程的阶段总数（如「第 3/5 阶段」即该流程共 5 步、已推进至第 3 步）。不同流程的阶段数不同，故不同卡的 M 可能不同。</li>
+<li><strong>无流程快照的订单</strong>不显示「第 N/M 阶段」；「阶段需核对」列中的卡片带有警告徽标。</li>
+<li><strong>点卡片空白处 = 打开速览</strong>（只读弹窗，非进详情页）；悬停出现的 ◀ ▶ ✓ 👁 小按钮已处理点击隔离，不会误触发速览。</li>
+</ul>
+
+<h2 id="sec-4">泳道与排序</h2>
+<ul>
+<li><strong>泳道 = 一条流程</strong>，泳道内横向排该流程的阶段列；每条泳道可<strong>拖动排序</strong>、可<strong>折叠</strong>（放大镜旁的小箭头），顺序与折叠状态均记录在本地，刷新保留。</li>
+<li><strong>看板总量 = 排单列表总量</strong>（同一数）：看板展示全部未归档活跃订单（全量、不分页），排单列表默认每页 30 条需翻页，两边总数一致。</li>
+</ul>
+
+<h2 id="sec-5">拖拽与四个按钮</h2>
+<ul>
+<li><strong>拖动卡片 = 修改阶段</strong>，松手即保存，无确认框。仅可在<strong>同一泳道（同流程）</strong>内拖动，跨流程将提示并弹回原列；「阶段需核对」列亦非合法落点。</li>
+<li>鼠标悬停卡片时，右上角显示 4 个图标：<strong>◀</strong> 退回上一阶段 / <strong>▶</strong> 前进下一阶段 / <strong>✓</strong> 打开完成确认 / <strong>👁</strong> 打开速览。◀ ▶ 点击即单步移动，无确认框；仅 ✓ 弹确认。</li>
+<li>拖动仅修改阶段，不影响金额、收款、客户。同一列内拖动不产生请求、不改变顺序（列内上下顺序不会保存）。</li>
+</ul>
+
+<h2 id="sec-6">点击 ✓ 后的处理</h2>
+<p>点击 ✓ 并非「一键完成」，而是先弹确认框，选择是否同时记录「已收款」。</p>
+<div class="table-scroll"><table>
+<tr><th>选择</th><th>阶段</th><th>收款</th><th>归档</th></tr>
+<tr><td>不勾「同时已收款」</td><td>变「完成」</td><td>不变</td><td>不归档（除非本已结算）</td></tr>
+<tr><td>勾选「同时已收款」</td><td>变「完成」</td><td>分期订单自动补差额流水；整单标已结算</td><td>完成+已收款 → 自动归档（从看板消失）</td></tr>
+<tr><td>本已结算</td><td>变「完成」</td><td>不变</td><td>自动归档</td></tr>
+</table></div>
+<div class="warn">款未收齐时请勿勾选「同时已收款」——系统将自动生成一笔差额流水（视为已到账的记账），应待款项实际到账后再勾选。例如应收净额 1763、已到账 400 的分期订单 #412，勾选后自动补记 1363。</div>
+
+<h2 id="sec-7">常见疑问</h2>
+<ul>
+<li><strong>为何勾选「同时已收款」后订单消失？</strong>完成+已收款触发自动归档，看板仅展示未归档订单，请前往「已归档」页查找。</li>
+<li><strong>为何逾期订单仍在原列？</strong>逾期仅标记红色「逾期」，不自动换列——列与「进度」相关，与「是否到期」无关。</li>
+<li><strong>为何 #329 已「完成」仍留在「完成」列？</strong>该订单尚未收款（收款状态非已结算），故未自动归档。</li>
+</ul></div>
+  </div>
+  <aside class="toc" id="toc"><div class="tt">本篇目录</div><div class="toc-item"><a class="lvl2" href="#sec-0">列头数字（N 单 · ¥X）的计算方式</a></div><div class="toc-item"><a class="lvl2" href="#sec-1">列头数字与其他处不一致是否正常</a></div><div class="toc-item"><a class="lvl2" href="#sec-2">部分订单在看板中不可见的原因</a></div><div class="toc-item"><a class="lvl2" href="#sec-3">卡片上显示的内容</a></div><div class="toc-item"><a class="lvl2" href="#sec-4">泳道与排序</a></div><div class="toc-item"><a class="lvl2" href="#sec-5">拖拽与四个按钮</a></div><div class="toc-item"><a class="lvl2" href="#sec-6">点击 ✓ 后的处理</a></div><div class="toc-item"><a class="lvl2" href="#sec-7">常见疑问</a></div></aside>
+</div>
+<script src="pagefind/pagefind-ui.js"></script>
+<script>
+window.addEventListener('DOMContentLoaded', function(){
+  if(window.PagefindUI){
+    var ui = new PagefindUI({
+      element: "#search",
+      baseUrl: "/oimimo-scheduler/",
+      showSubResults: false,
+      showImages: false,
+      translations: { placeholder: "搜索使用说明…（/ 或 Ctrl+K）" }
+    });
+    // 键盘快捷键：/ 或 Ctrl+K 唤起
+    document.addEventListener('keydown', function(e){
+      var inInput = e.target && (e.target.tagName==='INPUT' || e.target.tagName==='TEXTAREA');
+      if((e.key==='/' && !inInput) || (e.key==='k' && (e.ctrlKey||e.metaKey))){
+        e.preventDefault();
+        var pf = document.querySelector('.pagefind-ui__search-input');
+        if(pf){ pf.focus(); pf.scrollIntoView({behavior:'smooth',block:'center'}); }
+      }
+    });
+  }
+});
+// 目录当前位置高亮（scrollspy）+ h3 子级折叠
+(function(){
+  var main = document.querySelector('.main');
+  var toc = document.getElementById('toc');
+  if(!main || !toc) return;
+  var items = [].slice.call(toc.querySelectorAll('.toc-item'));   // 一级节
+  if(!items.length) return;
+  var lvl2 = items.map(function(it){ return it.querySelector('a.lvl2'); }); // 一级链接
+  var subs = items.map(function(it){ return it.querySelector('.toc-sub'); }); // 子级容器
+  function activate(idx){
+    items.forEach(function(it, i){
+      var open = (i === idx);
+      it.classList.toggle('active', open);
+      if(subs[i]) subs[i].classList.toggle('open', open);
+    });
+  }
+  // 点击一级链接：切换展开（滚动定位由浏览器锚点完成）
+  items.forEach(function(it, i){
+    var a = it.querySelector('a.lvl2');
+    if(!a) return;
+    a.addEventListener('click', function(){
+      var willOpen = !it.classList.contains('active');
+      it.classList.toggle('active', willOpen);
+      if(subs[i]) subs[i].classList.toggle('open', willOpen);
+    });
+  });
+  var ticking = false;
+  function update(){
+    ticking = false;
+    var top = main.getBoundingClientRect().top + Math.round(main.clientHeight * 0.25);
+    var idx = 0;
+    for(var i = 0; i < lvl2.length; i++){
+      var a = lvl2[i];
+      var el = a ? document.getElementById(a.getAttribute('href').slice(1)) : null;
+      if(el && el.getBoundingClientRect().top <= top) idx = i;
+    }
+    var lastEl = lvl2[lvl2.length-1] ? document.getElementById(lvl2[lvl2.length-1].getAttribute('href').slice(1)) : null;
+    if(lastEl && main.scrollTop + main.clientHeight >= main.scrollHeight - 4 && lastEl.getBoundingClientRect().top < main.getBoundingClientRect().top + main.clientHeight){
+      idx = lvl2.length - 1;
+    }
+    activate(idx);
+  }
+  main.addEventListener('scroll', function(){
+    if(!ticking){ ticking = true; requestAnimationFrame(update); }
+  }, {passive:true});
+  update();
+})();
+</script>
+</body>
+</html>

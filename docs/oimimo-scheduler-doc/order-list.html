@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>排单列表 · oimimo scheduler</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="pagefind/pagefind-ui.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">oimimo scheduler<small>使用说明</small></div>
+    <nav class="nav"><a class="home" href="index.html">首页</a><a class="home" href="overview.html">统计口径对照总览</a><a class="home" href="quick.html">快速上手</a><div class="nav-group">按页面</div><a class="item" href="new-order.html">新建订单</a><a class="item" href="order-detail.html">订单详情</a><a class="item" href="order-edit.html">订单编辑</a><a class="item" href="order-quickview.html">订单速览</a><a class="item class="active"" href="order-list.html">排单列表</a><a class="item" href="kanban.html">看板视图</a><a class="item" href="calendar.html">日历视图</a><a class="item" href="income.html">收入看板</a><a class="item" href="dashboard.html">主页</a><a class="item" href="customers.html">客户管理</a><a class="item" href="templates.html">模板管理</a><a class="item" href="gallery.html">画廊</a><a class="item" href="trash.html">回收站</a><a class="item" href="tools.html">小工具平台</a><a class="item" href="settings.html">设置页面</a></nav>
+  </aside>
+  <div class="main">
+    <div class="search-wrap">
+      <div class="searchbox" id="search" data-pagefind-ui></div>
+    </div>
+    <div class="content"><div class="breadcrumb"><a href="index.html">首页</a> › 排单列表</div><h1>排单列表</h1><p class="lead">排单列表是所有订单的总表，逐条列出订单的客户、项目、阶段、截止日、金额与收款状态。默认仅显示活跃订单，归档与回收站中的订单默认不展示。</p><div class="fig"><div class="fig-head">界面图示 · 列表顶部</div><img src="assets/images/排单列表-使用图示-顶部.png" alt="列表顶部" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>①</td><td>活跃/已归档/回收站 视图切换</td></tr><tr><td>②</td><td>数据检查 / + 新建</td></tr><tr><td>③</td><td>导出 / 导入</td></tr><tr><td>④</td><td>筛选行（5筛+搜索）</td></tr><tr><td>⑤</td><td>阶段/来源/类别 下拉</td></tr><tr><td>⑥</td><td>搜索框</td></tr><tr><td>⑦</td><td>表头</td></tr><tr><td>⑧</td><td>表格行区（每行一单）</td></tr><tr><td>⑨</td><td>复选框（批量操作）</td></tr></table></div></div>
+<h2 id="sec-0">表格列说明</h2>
+<div class="table-scroll"><table>
+<tr><th>列</th><th>含义</th></tr>
+<tr><td>复选框</td><td>勾选执行批量操作</td></tr>
+<tr><td>ID</td><td>订单号（如 #355）</td></tr>
+<tr><td>客户</td><td>订单所属客户，未填写显示 -</td></tr>
+<tr><td>项目名称</td><td>订单标题，后附「速览」按钮</td></tr>
+<tr><td>来源 / 类别</td><td>平台来源、约稿类别</td></tr>
+<tr><td>阶段</td><td>当前进度（待开始/色稿/线稿/细化/收尾/完成/退单）</td></tr>
+<tr><td>DDL</td><td>逾期 / 即将到期 / 正常 / 已完成 / 已退单；归档订单固定显示「已归档」</td></tr>
+<tr><td>收入</td><td>报价面额（毛额），平台单后附「-手续费」</td></tr>
+<tr><td>应收净额</td><td>扣除折扣、手续费后的实收金额，绿色加粗显示</td></tr>
+<tr><td>时薪</td><td>该订单平均每小时收益，需在设置中开启「时薪统计」后显示</td></tr>
+<tr><td>收款</td><td>收款状态 + 「待收 ¥X」徽标</td></tr>
+<tr><td>排期</td><td>开始 ~ 截止，附「剩余 N 天」</td></tr>
+</table></div>
+
+<h2 id="sec-1">顶部功能：活跃 / 已归档 / 回收站 + 数据检查 + 导出导入</h2>
+<ul>
+<li><strong>活跃 / 已归档</strong>：顶部两个链接按钮切换；「活跃」仅显示未归档订单，点击「已归档」（<code>?archived=1</code>）仅显示归档订单。状态由 URL 记录，刷新或分享链接可保留，非 localStorage。</li>
+<li><strong>回收站</strong>：跳转 <code>/orders/recycle-bin</code>，按钮显示待清理数量「（N）」，为 0 时不显示。</li>
+<li><strong>数据检查</strong>：跳转 <code>/orders/health</code>，检查金额/状态/流程归属异常；存在硬错误时按钮亮红色角标并显示数量。</li>
+<li><strong>+ 新建</strong>：打开新建订单弹窗（关闭后列表<strong>不会自动刷新</strong>，需手动刷新查看新订单）。</li>
+<li><strong>导出</strong>：支持 Markdown / CSV / Excel 三种格式及打开导出文件夹。先选择范围（当前筛选 / 全部 / 自定义日期），可勾选「包含回收站」。文件保存于程序数据目录的 exports 文件夹，每次生成新文件不覆盖。Markdown 格式不含图片、收款约定、改期与费用调整记录。</li>
+<li><strong>导入</strong>：跳转 <code>/import/orders</code>，从 CSV/Excel 批量创建订单（预览确认后写入）。</li>
+</ul>
+
+<h2 id="sec-2">筛选：5 个下拉 + 搜索 + 高级筛选</h2>
+<ul>
+<li><strong>5 个下拉</strong>：阶段 / 来源 / 类别 / DDL 状态 / 收款状态，均为<strong>单选</strong>，选择后立即局部刷新并返回第 1 页；已选条件显示为「×」chips，可单独清除。</li>
+<li><strong>搜索框</strong>：按项目名/客户名搜索（300ms 防抖，自动出结果），不搜索备注与类别。</li>
+<li><strong>高级筛选</strong>：点击「高级筛选」展开更多维度（收款约定/收款模式/客户/已完成未收齐/VIP/日期区间/金额/有封面图/有画廊图/商用/时薪排除）；高级条件改动后需点击「应用筛选」生效。</li>
+<li><strong>叠加与持久化</strong>：多个条件叠加即同时满足；<strong>筛选条件全部写入 URL</strong>，刷新或分享链接可复现。</li>
+</ul>
+
+<h2 id="sec-3">表格交互</h2>
+<ul>
+<li><strong>点击任意单元格跳转详情页</strong>（区别于主页「点击行打开编辑弹窗」，列表跳转详情整页）。</li>
+<li><strong>「速览」按钮</strong>打开只读速览弹窗（不跳转详情）。</li>
+<li><strong>「待收 ¥X」徽标</strong>：该订单尚未核销的收款约定合计（如定金 + 尾款未收部分之和），与主页「尾款台账」为同一套算法、必然一致。完成/退单订单不显示；已归档但未收完的订单仍显示。点击后随所在单元格跳转详情页。</li>
+<li><strong>表头排序</strong>：点击表头三态循环「默认 → 升序 ↑ → 降序 ↓ → 默认」。</li>
+</ul>
+
+<h2 id="sec-4">剩余天数与 DDL 状态</h2>
+<ul>
+<li><strong>剩余天数 = 截止日 − 今天</strong>，读取时现算：未到截止「剩余 N 天」（≤3 天橙色）、今天到期橙「今日到期」、已过去红「逾期 N 天」；已完成/已退单不显示；已归档不显示；未排期显示「未排期」。</li>
+<li><strong>未排期订单排在列表最前</strong>（默认排序把无排期的放最上），且不会被「逾期」筛出（无截止日）。</li>
+<li><strong>DDL 状态列按「上次保存」的值、展示按「今天」现算</strong>（两者可能不同步）：例如订单 #342 截止日昨日，展示已是「逾期」，但用「逾期」筛选仍筛不到——因筛选按保存值、展示按现算。遇到此情况直接搜索订单号最快。</li>
+</ul>
+
+<h2 id="sec-5">批量操作</h2>
+<p>勾选多单（勾选表头全选）后，顶部显示批量操作栏「已选 N 条」：改阶段 / 改流程 / 改来源 / 改收款 / 重新保存 / 归档 / 取消归档 / 删除。先选择动作，再点击「执行」，弹出浏览器原生确认框后写入。批量「删除」为红色按钮；「重新保存」将重算财务；批量改流程时，不在新流程中的阶段将被重置为「待开始」。</p>
+
+<h2 id="sec-6">分页</h2>
+<p>默认每页 <strong>30 条</strong>（可选 15/30/50/100）；翻页保留筛选/排序/每页条数设置，修改筛选后返回第 1 页。每页条数由 URL 的 per_page 参数记录，不进 localStorage。</p>
+
+<h2 id="sec-7">金额两列的区分</h2>
+<p><strong>收入 = 报价面额（毛额）</strong>，<strong>应收净额 = 实收金额</strong>。例如一张报价 3000、手续费 128 的平台订单 #415，收入显示 ¥3000 -128，净额列则为 ¥2572。与主页「本月到账」不一致属正常——主页统计本月净额，列表「收入」为报价面额且不分时间。</p></div>
+  </div>
+  <aside class="toc" id="toc"><div class="tt">本篇目录</div><div class="toc-item"><a class="lvl2" href="#sec-0">表格列说明</a></div><div class="toc-item"><a class="lvl2" href="#sec-1">顶部功能：活跃 / 已归档 / 回收站 + 数据检查 + 导出导入</a></div><div class="toc-item"><a class="lvl2" href="#sec-2">筛选：5 个下拉 + 搜索 + 高级筛选</a></div><div class="toc-item"><a class="lvl2" href="#sec-3">表格交互</a></div><div class="toc-item"><a class="lvl2" href="#sec-4">剩余天数与 DDL 状态</a></div><div class="toc-item"><a class="lvl2" href="#sec-5">批量操作</a></div><div class="toc-item"><a class="lvl2" href="#sec-6">分页</a></div><div class="toc-item"><a class="lvl2" href="#sec-7">金额两列的区分</a></div></aside>
+</div>
+<script src="pagefind/pagefind-ui.js"></script>
+<script>
+window.addEventListener('DOMContentLoaded', function(){
+  if(window.PagefindUI){
+    var ui = new PagefindUI({
+      element: "#search",
+      baseUrl: "/oimimo-scheduler/",
+      showSubResults: false,
+      showImages: false,
+      translations: { placeholder: "搜索使用说明…（/ 或 Ctrl+K）" }
+    });
+    // 键盘快捷键：/ 或 Ctrl+K 唤起
+    document.addEventListener('keydown', function(e){
+      var inInput = e.target && (e.target.tagName==='INPUT' || e.target.tagName==='TEXTAREA');
+      if((e.key==='/' && !inInput) || (e.key==='k' && (e.ctrlKey||e.metaKey))){
+        e.preventDefault();
+        var pf = document.querySelector('.pagefind-ui__search-input');
+        if(pf){ pf.focus(); pf.scrollIntoView({behavior:'smooth',block:'center'}); }
+      }
+    });
+  }
+});
+// 目录当前位置高亮（scrollspy）+ h3 子级折叠
+(function(){
+  var main = document.querySelector('.main');
+  var toc = document.getElementById('toc');
+  if(!main || !toc) return;
+  var items = [].slice.call(toc.querySelectorAll('.toc-item'));   // 一级节
+  if(!items.length) return;
+  var lvl2 = items.map(function(it){ return it.querySelector('a.lvl2'); }); // 一级链接
+  var subs = items.map(function(it){ return it.querySelector('.toc-sub'); }); // 子级容器
+  function activate(idx){
+    items.forEach(function(it, i){
+      var open = (i === idx);
+      it.classList.toggle('active', open);
+      if(subs[i]) subs[i].classList.toggle('open', open);
+    });
+  }
+  // 点击一级链接：切换展开（滚动定位由浏览器锚点完成）
+  items.forEach(function(it, i){
+    var a = it.querySelector('a.lvl2');
+    if(!a) return;
+    a.addEventListener('click', function(){
+      var willOpen = !it.classList.contains('active');
+      it.classList.toggle('active', willOpen);
+      if(subs[i]) subs[i].classList.toggle('open', willOpen);
+    });
+  });
+  var ticking = false;
+  function update(){
+    ticking = false;
+    var top = main.getBoundingClientRect().top + Math.round(main.clientHeight * 0.25);
+    var idx = 0;
+    for(var i = 0; i < lvl2.length; i++){
+      var a = lvl2[i];
+      var el = a ? document.getElementById(a.getAttribute('href').slice(1)) : null;
+      if(el && el.getBoundingClientRect().top <= top) idx = i;
+    }
+    var lastEl = lvl2[lvl2.length-1] ? document.getElementById(lvl2[lvl2.length-1].getAttribute('href').slice(1)) : null;
+    if(lastEl && main.scrollTop + main.clientHeight >= main.scrollHeight - 4 && lastEl.getBoundingClientRect().top < main.getBoundingClientRect().top + main.clientHeight){
+      idx = lvl2.length - 1;
+    }
+    activate(idx);
+  }
+  main.addEventListener('scroll', function(){
+    if(!ticking){ ticking = true; requestAnimationFrame(update); }
+  }, {passive:true});
+  update();
+})();
+</script>
+</body>
+</html>

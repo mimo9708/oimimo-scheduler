@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>新建订单 · oimimo scheduler</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="pagefind/pagefind-ui.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">oimimo scheduler<small>使用说明</small></div>
+    <nav class="nav"><a class="home" href="index.html">首页</a><a class="home" href="overview.html">统计口径对照总览</a><a class="home" href="quick.html">快速上手</a><div class="nav-group">按页面</div><a class="item class="active"" href="new-order.html">新建订单</a><a class="item" href="order-detail.html">订单详情</a><a class="item" href="order-edit.html">订单编辑</a><a class="item" href="order-quickview.html">订单速览</a><a class="item" href="order-list.html">排单列表</a><a class="item" href="kanban.html">看板视图</a><a class="item" href="calendar.html">日历视图</a><a class="item" href="income.html">收入看板</a><a class="item" href="dashboard.html">主页</a><a class="item" href="customers.html">客户管理</a><a class="item" href="templates.html">模板管理</a><a class="item" href="gallery.html">画廊</a><a class="item" href="trash.html">回收站</a><a class="item" href="tools.html">小工具平台</a><a class="item" href="settings.html">设置页面</a></nav>
+  </aside>
+  <div class="main">
+    <div class="search-wrap">
+      <div class="searchbox" id="search" data-pagefind-ui></div>
+    </div>
+    <div class="content"><div class="breadcrumb"><a href="index.html">首页</a> › 新建订单</div><h1>新建订单</h1><p class="lead">新建订单用于录入一单业务信息：下单客户、委托内容、制作与交稿时间、报价、平台抽成、打折后的实际到账金额，以及收款方式。保存后订单即进入排单列表与看板。</p><div class="fig"><div class="fig-head">界面图示 · 弹窗顶部</div><img src="assets/images/新建订单-使用图示-顶部.png" alt="弹窗顶部" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>①</td><td>项目名称（必填）</td></tr><tr><td>②</td><td>客户下拉（可 + 新建客户）</td></tr><tr><td>③</td><td>来源（默认米画师）</td></tr><tr><td>④</td><td>类别</td></tr><tr><td>⑤</td><td>用途（私用/商用）</td></tr><tr><td>⑥</td><td>排单开始/截止</td></tr><tr><td>⑦</td><td>交付天数联动</td></tr><tr><td>⑧</td><td>预估/实际工时</td></tr><tr><td>⑨</td><td>工作文件夹</td></tr><tr><td>⑩</td><td>复购第几次</td></tr><tr><td>⑪</td><td>创建时间</td></tr></table></div></div><div class="fig"><div class="fig-head">界面图示 · 弹窗中部</div><img src="assets/images/新建订单-使用图示-中部.png" alt="弹窗中部" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>①</td><td>总金额/定金/尾款</td></tr><tr><td>②</td><td>折扣框（88=打88折）</td></tr><tr><td>③</td><td>手续费框</td></tr><tr><td>④</td><td>应收净额怎么算 横条</td></tr><tr><td>⑤</td><td>收款方式（一次收清/分多次）</td></tr><tr><td>⑥</td><td>收款状态</td></tr></table></div></div><div class="fig"><div class="fig-head">界面图示 · 弹窗底部</div><img src="assets/images/新建订单-使用图示-底部.png" alt="弹窗底部" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>①</td><td>创建订单按钮</td></tr><tr><td>②</td><td>自动带出的折扣/费率</td></tr><tr><td>③</td><td>从模板创建</td></tr><tr><td>④</td><td>保存为模板</td></tr><tr><td>⑤</td><td>金额四步计算</td></tr><tr><td>⑥</td><td>收款约定（分期）</td></tr><tr><td>⑦</td><td>收款流水</td></tr><tr><td>⑧</td><td>费用调整</td></tr><tr><td>⑨</td><td>底部固定动作栏</td></tr></table></div></div>
+<h2 id="sec-0">字段说明</h2>
+<p>通过侧边栏或主页的「+ 新建订单」按钮（或快捷键 Ctrl+N）打开新建订单弹窗，表单自上而下分为<strong>接单信息 → 制作与排期 → 价格与收款</strong>三个区块。</p>
+<div class="table-scroll"><table>
+<tr><th>字段</th><th>是否必填</th><th>说明</th><th>留空的影响</th></tr>
+<tr><td>项目名称 *</td><td><strong>必填</strong>（唯一带星号的字段）</td><td>订单名称，用于标识识别</td><td>不填将无法提交，提示「项目名称为必填项」</td></tr>
+<tr><td>客户</td><td>选填</td><td>从下拉列表选择已有客户，或通过「+ 新建」即时创建</td><td>不选即「未关联客户的订单」，不计入客户统计</td></tr>
+<tr><td>来源</td><td>有默认值，可修改</td><td>订单渠道：米画师 / B站工坊 / 画加 / 微信 / QQ…，<strong>默认米画师</strong>；可手动输入新来源，系统会自动记录</td><td>保持默认即米画师（平台单，计入手续费）</td></tr>
+<tr><td>类别</td><td>选填</td><td>委托内容类型（单人半身 / 立绘 / 双人横插…），可自由新增</td><td>可留空</td></tr>
+<tr><td>用途</td><td>有默认值</td><td>私用 / 商用，默认私用</td><td>—</td></tr>
+<tr><td>阶段</td><td>有默认值</td><td>当前进度，默认「待开始」；新建时一般无需调整</td><td>—</td></tr>
+<tr><td>阶段流程</td><td>有默认值</td><td>订单采用的流程（待开始 → 色稿 → 线稿 → … → 完成），默认第一条流程；<strong>建单时选定的流程此后固定不变</strong>，后续修改设置不影响已建订单</td><td>—</td></tr>
+<tr><td>原订单链接 / 工作文件夹</td><td>选填</td><td>平台或聊天记录中的原始链接、本机素材文件夹路径</td><td>留空不影响</td></tr>
+<tr><td>排单开始 / 截止</td><td>选填</td><td>开工与交稿日期；填写开始日后填写「交付天数」，截止日自动计算（开始日 + N 天）</td><td>不填即「未排期」订单，不计入主页「本周排单」「进行中」「待收」</td></tr>
+<tr><td>页面截稿日</td><td>选填</td><td>备查参考日期，仅作提醒</td><td>不影响金额计算</td></tr>
+<tr><td>预估 / 实际工时</td><td>选填</td><td>预计与实际投入的小时数（新建时「实际工时」留空，完成后补充）；含「不参与时薪统计」勾选项</td><td>用于时薪统计</td></tr>
+<tr><td>备注</td><td>选填</td><td>客户要求、注意事项等补充说明</td><td>—</td></tr>
+<tr><td>平台收入 / 总价 + 定金 + 尾款</td><td>选填</td><td>平台单填写「平台收入」，直接单填写「总价/定金/尾款」——详见「金额计算」</td><td>不填即 0 元订单</td></tr>
+<tr><td>手续费 (%)</td><td>有默认值</td><td>仅平台单收取，默认按来源自动填入；详见「金额计算」</td><td>—</td></tr>
+<tr><td>折扣 (%)</td><td>选填</td><td><strong>填 88 = 按 88 折计费（收取 88%）</strong>，留空 = 不打折</td><td>留空即不打折</td></tr>
+<tr><td>折后取整</td><td>有默认值</td><td>折扣后零头的处理方式：保留两位小数 / 向下取整到元 / 四舍五入到元，默认「保留两位小数」</td><td>—</td></tr>
+<tr><td>收款方式</td><td>有默认值</td><td>一次收清（整单）或分多次收款（分期），默认「一次收清」</td><td>—</td></tr>
+<tr><td>收款状态</td><td>有默认值</td><td>未收款 / 部分到账 / 已结算 / 免收，默认「未收款」</td><td>—</td></tr>
+</table></div>
+<p><strong>自动带入的字段：</strong>选择客户 → 该客户的默认折扣自动填入「折扣」；选择平台来源 → 默认手续费率自动填入「手续费」；选择模板 → 模板中保存的字段自动预填，详见下文「自动带入」。</p>
+
+<h2 id="sec-1">金额计算</h2>
+<p>系统按固定顺序逐步计算金额，并非一次性得出结果。折扣框下方的「<strong>应收净额怎么算</strong>」提示条会实时展示每一步算式，修改任一数值即整体联动更新。</p>
+
+<h3 id="sec-1-0">第 1 步：总金额 = 定金 + 尾款</h3>
+<ul>
+<li><strong>平台单</strong>（米画师 / B站工坊 / 画加等需抽成的平台）：仅填写「<strong>平台收入</strong>」，即为本单总金额。</li>
+<li><strong>直接单</strong>（微信、QQ 等私下转账渠道）：填写「总价」「定金」「尾款」三个字段，修改其中任一字段，其余两项自动联动（尾款 = 总价 − 定金；修改尾款时总价回算为定金 + 尾款）。修改「尾款」使其大于当前总价时，将弹出二次确认。</li>
+<li>无论何种方式，系统记录的总金额均为<strong>定金 + 尾款</strong>；一次收清时总价记为定金、尾款记为 0。</li>
+</ul>
+
+<h3 id="sec-1-1">第 2 步：打折 → 折后金额</h3>
+<p><strong>折后金额 = 总金额 × 折扣%</strong></p>
+<ul>
+<li>折扣留空 → 跳过此步骤，折后金额 = 总金额。</li>
+<li>折扣填 88 → 总金额 × 88%。</li>
+<li>折扣完成后按「折后取整」处理零头：默认保留两位小数，亦可选向下取整到元或四舍五入到元。</li>
+</ul>
+
+<h3 id="sec-1-2">第 3 步：平台手续费（仅平台单收取）</h3>
+<p><strong>手续费 = 折后金额 × 手续费%</strong>（直接单恒为 0）</p>
+<ul>
+<li>手续费默认按来源自动填入（如 5%），可手动修改，亦可改为 0（即本单不收取手续费）。</li>
+<li>清空手续费字段时，系统按该来源的默认费率补入后计算——<strong>不会变为 0</strong>。</li>
+</ul>
+
+<h3 id="sec-1-3">第 4 步：应收净额（实际到账）</h3>
+<p><strong>应收净额 = 折后金额 − 手续费</strong>。该数值即排单列表「应收净额」列与主页「到账」统计所依据的数据；排单列表「收入」列则为<strong>折扣前的报价（总金额）</strong>——两者不同属正常，一为报价、一为实际到账。</p>
+
+<h3 id="sec-1-4">平台留档金额</h3>
+<p>平台来源订单下设有可选勾项「<strong>有平台留档</strong>」：勾选后可填写「留在平台上的金额」，<strong>仅该笔金额计收手续费</strong>，其余部分线下转账。<strong>留档金额按原价（不打折）计手续费</strong>。不勾选（默认）= 按整单折后金额计手续费。多数场景无需设置。</p>
+
+<h3 id="sec-1-5">完整示例</h3>
+<p>以 <strong>#436</strong>（画加新规订单，5000 元，不打折）为例：总金额 5000 → 未打折仍为 5000 → 手续费按画加阶梯计（前 500 元按 5% = 25，超出部分 4500 元按 1% = 45，合计 <strong>70</strong>）→ 应收净额 5000 − 70 = <strong>4930</strong>。</p>
+<p>以 <strong>#411</strong>（米画师企划订单，1000 元，5%）为例：手续费并非 50，而是 <strong>47</strong>——米画师按「到账金额」倒推（1000 × 5 ÷ 105 ≈ 47.6，向下取整为 <strong>47</strong>），到账 <strong>953</strong>。</p>
+
+<h3 id="sec-1-6">同为 5%，不同来源扣费为何不同</h3>
+<p><strong>「5%」位于何处：</strong>选定平台来源后，在<strong>「平台收入 (¥)」下方</strong>的「<strong>手续费 (%)</strong>」字段，系统按来源自动填入默认费率（如 5%）。该字段可手动修改或清空（清空时按来源默认费率补回，并非变为 0）。此处「同为 5%」指该字段填写 5%，但<strong>不同平台的算法不同，扣费结果亦不同</strong>。</p>
+<div class="table-scroll"><table>
+<tr><th>来源</th><th>算法</th><th>1000 元、5% 时的手续费</th></tr>
+<tr><td>B站工坊</td><td>按报价直接乘 5%</td><td>50</td></tr>
+<tr><td>米画师</td><td>按「到账金额」倒推 5%，再向下取整到元</td><td>47</td></tr>
+<tr><td>画加（新规·阶梯）</td><td>阶梯：500 元以内 5%，超出部分 1%（分段累进）</td><td>25 + 5 = 30</td></tr>
+</table></div>
+<p>上表仅涵盖各平台的<strong>默认规则</strong>。两个平台各另设<strong>两套规则</strong>，需按所接订单类型区分：</p>
+<p><strong>米画师：橱窗 与 企划</strong></p>
+<div class="table-scroll"><table>
+<tr><th>规则</th><th>计算基准</th><th>1000 元、5% 时</th></tr>
+<tr><td>米画师·企划（稿酬订单，系统默认）</td><td>按「<strong>到账金额</strong>」倒推 5%，向下取整到元</td><td>47（到账 953）</td></tr>
+<tr><td>米画师·橱窗（小额订单）</td><td>按「<strong>总额</strong>」直接乘 5%，取整到元</td><td>50（到账 950）</td></tr>
+</table></div>
+<p>企划类订单单笔金额通常较大，系统默认按企划规则设置；承接橱窗类小额订单时，需在「设置 → 订单属性 → 该来源的手续费规则」下拉中切换为「总额·取整到元」。</p>
+<p><strong>画加：新规（阶梯）与 老规则（普通费率）</strong></p>
+<div class="table-scroll"><table>
+<tr><th>规则</th><th>计算基准</th><th>1000 元、5% 时</th></tr>
+<tr><td>画加·2026 年 8 月新规（阶梯，系统默认）</td><td>前 500 元按 5%、超出部分按 1%，<strong>分段累进</strong></td><td>25 + 5 = 30</td></tr>
+<tr><td>画加·老规则（普通费率）</td><td>按「总额」直接乘 5%（两位小数）</td><td>50</td></tr>
+</table></div>
+<p>新规为 2026 年 8 月起执行的阶梯费率，系统默认按新规设置；<strong>承接老规则订单</strong>（8 月前承接或按老费率计费）时，需在设置页将该来源的规则下拉切换为「总额·两位小数」。<strong>规则修改仅对之后新建的订单生效</strong>，已建订单按下单时快照计算，不予回溯（相关规则均配置于「设置 → 订单属性 → 来源」，新建中的手续费字段仅表示本次费率）。</p>
+
+<h3 id="sec-1-7">折扣与手续费的先后顺序</h3>
+<p><strong>先打折，再按折后金额计手续费</strong>（折后金额 × 费率），最终到账 = 折后金额 − 手续费。顺序颠倒将导致金额不同。</p>
+
+<h3 id="sec-1-8">折扣相关注意事项</h3>
+<ul>
+<li><strong>折扣填 0.1 ≠ 一折</strong>：折扣为百分数，填 0.1 = <strong>0.1%</strong>（非一折）。测试库中 #418 客户默认折扣为 0.1，1500 元仅计 1.5 元。<strong>打九折应填 90，而非 0.9。</strong></li>
+<li><strong>折扣不可填 0</strong>：0 折无意义，不打折应<strong>留空</strong>。</li>
+<li><strong>填写折扣 100 为何仍多出「订单折扣」一行？</strong>100% 即不打折，金额正确，仅系统仍展示该步骤。</li>
+<li><strong>「折后取整」三档的差异：</strong>以 1234 元、88 折（B站 5%）为例——保留两位小数：折后 1085.92、手续费 54.30、到账 1031.62；向下取整：1085、54.25、1030.75；四舍五入：1086、54.30、1031.70。<strong>各档相差几分钱</strong>，依与客户约定选择。</li>
+<li><strong>0% 与留空的区别：</strong>0% 表示「明确不收取手续费」；留空表示「未填写」，平台单将按默认费率补入。</li>
+</ul>
+
+<h2 id="sec-2">自动带入</h2>
+<div class="table-scroll"><table>
+<tr><th>操作</th><th>系统自动执行</th><th>可否修改</th></tr>
+<tr><td>选择含默认折扣的客户</td><td>该客户的默认折扣填入「折扣」字段（如某客户默认 88 则带入 88）</td><td>可修改、可清空；<strong>重新选择客户时折扣字段被覆盖</strong>（换为无折扣客户或清空客户 → 折扣字段清空）</td></tr>
+<tr><td>更换来源</td><td>更换为需抽成的平台来源时，手续费字段填入该平台默认费率</td><td>仅<strong>来源实际变更</strong>时覆盖；手动修改的费率与已填金额、折扣不受影响</td></tr>
+<tr><td>从模板创建</td><td>模板中保存的值自动预填（来源、类别、定金尾款、手续费率、折扣、排期、备注、阶段流程等）</td><td>模板未保存的字段按默认值；<strong>工时不会带入新建</strong>（已知限制）；更换模板将丢失已填内容</td></tr>
+</table></div>
+<ul>
+<li><strong>修改客户的默认折扣，是否会同步影响历史订单？</strong>不会。历史订单的折扣在建单时即已固化，修改客户资料仅影响之后新建订单的带入值。</li>
+<li><strong>模板中的预估工时为何未带入？</strong>新建弹窗仅带入模板中「可复用」的字段，工时不在其中。</li>
+<li><strong>更换模板将静默丢失已填内容</strong>：选择模板会令整个弹窗重新加载，此前填写的内容被丢弃且<strong>无确认提示</strong>，建议先选择模板再填写其余字段。</li>
+</ul>
+
+<h3 id="sec-2-0">保存为模板</h3>
+<p>勾选表单底部「<strong>保存为模板</strong>」并填写「模板名称」，保存订单时会同时生成一张模板（订单与模板同一事务，二者同时成立）。不填模板名则仅创建订单、不创建模板。可存入模板的字段为白名单（来源、类别、定金尾款、手续费率、折扣、排期、备注、阶段流程等），空值不保存。</p>
+
+<h2 id="sec-3">收款方式</h2>
+<div class="table-scroll"><table>
+<tr><th>方式</th><th>说明</th><th>金额记录位置</th></tr>
+<tr><td>一次收清（默认）</td><td>仅记录「是否收到」，不拆分多笔</td><td>不生成收款流水；收入按排期截止日所在月份统计（详见主页说明），收款状态需手动修改</td></tr>
+<tr><td>分多次收款（分期）</td><td>通常为定金 + 尾款，分多笔收取</td><td><strong>建单时不自动生成「定金/尾款」记录</strong>；建单后前往订单<strong>详情页</strong>录入每笔约定与实际到账；收入按每笔<strong>实际到账日期</strong>所属月份统计</td></tr>
+</table></div>
+<ul>
+<li><strong>免收与分期不可同时使用</strong>。新建时选择「分多次收款 + 免收」<strong>不会被拦截、可正常保存</strong>，之后进入编辑页操作时才会提示互斥；正常建单请勿同时勾选。</li>
+<li><strong>新建分期订单不可直接选择「已结算」</strong>（未录入到账流水时将被拦截，提示「未收齐不能置为已结算」；0 元订单除外）；可选「未收款」或「部分到账」。</li>
+<li><strong>整单模式</strong>下收款状态可任意选择。</li>
+<li><strong>建单时选择的收款方式之后可修改</strong>，但已产生到账流水的订单不可切回「一次收清」。</li>
+</ul>
+
+<h2 id="sec-4">保存后的处理</h2>
+<ul>
+<li>点击「创建订单」（或按 <strong>Ctrl+S</strong>）保存；Ctrl+S 直接提交并拦截浏览器「保存网页」操作，且在输入框聚焦状态同样生效。保存成功后弹出「订单已创建 #编号」，含「查看订单」「关闭」按钮；关闭后主页表格、甘特图、统计卡（及已打开的日历）自动刷新。</li>
+<li><strong>校验未通过时弹窗内不提示</strong>：必填项缺失、折扣为 0 或超过 100、截止日早于开始日、金额为负数、分期订单选择已结算——均会被拒绝，但弹窗并无明显提示。点击「创建」无响应时，请检查上述各项。</li>
+<li><strong>关闭弹窗不会二次确认</strong>：点击 ×、按 Esc、点遮罩空白处、点「取消」，均直接关闭并丢弃未保存内容，不弹出「是否放弃」提示；仅通过侧边栏切换页面时，若有未保存修改才提示「离开将丢失」。</li>
+</ul>
+<h3 id="sec-4-0">保存后是否自动归档</h3>
+<p>保存后<strong>自动转为「已归档」</strong>（从排单列表活跃视图与看板中消失，转入「已归档」）仅以下两种情况：</p>
+<ul>
+<li><strong>阶段 = 完成或退单</strong>，且<strong>收款状态 = 已结算或免收</strong> → 建单即自动归档，不弹确认。</li>
+<li>其他组合（如完成 + 未收款）→ 不归档，正常保留。</li>
+</ul>
+<p><strong>若截止日已过（早于今日）且未被自动归档</strong>，保存后弹出「<strong>归档确认</strong>」框：</p>
+<ul>
+<li>提示文字为「该订单排期已过期（截止：xx）且尚未归档，保存后将按逾期归档处理，是否继续？」。</li>
+<li>选择「是，按排期时间归档」→ 立即归档（<strong>即使尚未完成</strong>，阶段不变）。</li>
+<li>选择「否，返回修改截止日期」→ 前往编辑页修改截止日。</li>
+</ul>
+<p>该确认框<strong>不区分阶段</strong>：只要截止日已过且未归档，无论进度如何均会弹出；今日到期（截止日为今日）不视为过期，不弹出。</p>
+
+<h2 id="sec-5">截止日期徽标</h2>
+<p>「排单截止」字段旁设有小标签，实时显示距截止的时长：</p>
+<div class="table-scroll"><table>
+<tr><th>情况</th><th>标签文字</th><th>颜色</th></tr>
+<tr><td>截止日早于今日</td><td>已逾期 N 天</td><td>红</td></tr>
+<tr><td>截止日为今日</td><td>今日到期</td><td>橙</td></tr>
+<tr><td>剩余 1~3 天</td><td>剩余 N 天</td><td>橙</td></tr>
+<tr><td>剩余 4 天及以上</td><td>剩余 N 天</td><td>灰</td></tr>
+</table></div>
+<ul>
+<li><strong>无绿色档</strong>——无论剩余多少日，新建表单均为灰色；主页「本周排单」状态列亦不着色，仅日历「正常」档为绿色。</li>
+<li><strong>无「超过 7 天」分段</strong>——仅「逾期 / 3 天以内 / 正常」三档。</li>
+<li><strong>保存后「剩余天数」不会自动更新</strong>：仅在保存时计算一次 DDL 状态并存储；此后主页/列表打开时按当日实时显示，但库中存储的档位需等下次保存或修改日期后刷新。</li>
+</ul>
+
+<h2 id="sec-6">智能填写</h2>
+<p>弹窗右上角设「智能填写」按钮。点击后可粘贴聊天记录或委托需求，点击「一键分析」，系统识别客户、项目名、定金、尾款、交稿日期、平台费率、备注等信息，生成清单供勾选，点击「填入」写回对应字段。</p>
+<ul>
+<li><strong>本地规则</strong>：不联网，按关键词识别（如「定金 500」「4月20日前」「平台抽成5%」）；无法识别的项目不予显示。</li>
+<li><strong>云端 AI</strong>：需在设置页开启并填入密钥后方可使用；未开启时按钮置灰，提示「云端 AI 未启用」，仅可运行本地规则。</li>
+<li>该功能仅辅助填写字段，填写后仍需核对再创建；无法识别的客户名<strong>不会自动新建客户</strong>；分析结果中标记「推测」的项目建议核对后再勾选。</li>
+</ul></div>
+  </div>
+  <aside class="toc" id="toc"><div class="tt">本篇目录</div><div class="toc-item"><a class="lvl2" href="#sec-0">字段说明</a></div><div class="toc-item"><a class="lvl2" href="#sec-1">金额计算</a><div class="toc-sub"><a class="lvl3" href="#sec-1-0">第 1 步：总金额 = 定金 + 尾款</a><a class="lvl3" href="#sec-1-1">第 2 步：打折 → 折后金额</a><a class="lvl3" href="#sec-1-2">第 3 步：平台手续费（仅平台单收取）</a><a class="lvl3" href="#sec-1-3">第 4 步：应收净额（实际到账）</a><a class="lvl3" href="#sec-1-4">平台留档金额</a><a class="lvl3" href="#sec-1-5">完整示例</a><a class="lvl3" href="#sec-1-6">同为 5%，不同来源扣费为何不同</a><a class="lvl3" href="#sec-1-7">折扣与手续费的先后顺序</a><a class="lvl3" href="#sec-1-8">折扣相关注意事项</a></div></div><div class="toc-item"><a class="lvl2" href="#sec-2">自动带入</a><div class="toc-sub"><a class="lvl3" href="#sec-2-0">保存为模板</a></div></div><div class="toc-item"><a class="lvl2" href="#sec-3">收款方式</a></div><div class="toc-item"><a class="lvl2" href="#sec-4">保存后的处理</a><div class="toc-sub"><a class="lvl3" href="#sec-4-0">保存后是否自动归档</a></div></div><div class="toc-item"><a class="lvl2" href="#sec-5">截止日期徽标</a></div><div class="toc-item"><a class="lvl2" href="#sec-6">智能填写</a></div></aside>
+</div>
+<script src="pagefind/pagefind-ui.js"></script>
+<script>
+window.addEventListener('DOMContentLoaded', function(){
+  if(window.PagefindUI){
+    var ui = new PagefindUI({
+      element: "#search",
+      baseUrl: "/oimimo-scheduler/",
+      showSubResults: false,
+      showImages: false,
+      translations: { placeholder: "搜索使用说明…（/ 或 Ctrl+K）" }
+    });
+    // 键盘快捷键：/ 或 Ctrl+K 唤起
+    document.addEventListener('keydown', function(e){
+      var inInput = e.target && (e.target.tagName==='INPUT' || e.target.tagName==='TEXTAREA');
+      if((e.key==='/' && !inInput) || (e.key==='k' && (e.ctrlKey||e.metaKey))){
+        e.preventDefault();
+        var pf = document.querySelector('.pagefind-ui__search-input');
+        if(pf){ pf.focus(); pf.scrollIntoView({behavior:'smooth',block:'center'}); }
+      }
+    });
+  }
+});
+// 目录当前位置高亮（scrollspy）+ h3 子级折叠
+(function(){
+  var main = document.querySelector('.main');
+  var toc = document.getElementById('toc');
+  if(!main || !toc) return;
+  var items = [].slice.call(toc.querySelectorAll('.toc-item'));   // 一级节
+  if(!items.length) return;
+  var lvl2 = items.map(function(it){ return it.querySelector('a.lvl2'); }); // 一级链接
+  var subs = items.map(function(it){ return it.querySelector('.toc-sub'); }); // 子级容器
+  function activate(idx){
+    items.forEach(function(it, i){
+      var open = (i === idx);
+      it.classList.toggle('active', open);
+      if(subs[i]) subs[i].classList.toggle('open', open);
+    });
+  }
+  // 点击一级链接：切换展开（滚动定位由浏览器锚点完成）
+  items.forEach(function(it, i){
+    var a = it.querySelector('a.lvl2');
+    if(!a) return;
+    a.addEventListener('click', function(){
+      var willOpen = !it.classList.contains('active');
+      it.classList.toggle('active', willOpen);
+      if(subs[i]) subs[i].classList.toggle('open', willOpen);
+    });
+  });
+  var ticking = false;
+  function update(){
+    ticking = false;
+    var top = main.getBoundingClientRect().top + Math.round(main.clientHeight * 0.25);
+    var idx = 0;
+    for(var i = 0; i < lvl2.length; i++){
+      var a = lvl2[i];
+      var el = a ? document.getElementById(a.getAttribute('href').slice(1)) : null;
+      if(el && el.getBoundingClientRect().top <= top) idx = i;
+    }
+    var lastEl = lvl2[lvl2.length-1] ? document.getElementById(lvl2[lvl2.length-1].getAttribute('href').slice(1)) : null;
+    if(lastEl && main.scrollTop + main.clientHeight >= main.scrollHeight - 4 && lastEl.getBoundingClientRect().top < main.getBoundingClientRect().top + main.clientHeight){
+      idx = lvl2.length - 1;
+    }
+    activate(idx);
+  }
+  main.addEventListener('scroll', function(){
+    if(!ticking){ ticking = true; requestAnimationFrame(update); }
+  }, {passive:true});
+  update();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>快速上手 · oimimo scheduler</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="pagefind/pagefind-ui.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">oimimo scheduler<small>使用说明</small></div>
+    <nav class="nav"><a class="home" href="index.html">首页</a><a class="home" href="overview.html">统计口径对照总览</a><a class="home" href="quick.html">快速上手</a><div class="nav-group">按页面</div><a class="item" href="new-order.html">新建订单</a><a class="item" href="order-detail.html">订单详情</a><a class="item" href="order-edit.html">订单编辑</a><a class="item" href="order-quickview.html">订单速览</a><a class="item" href="order-list.html">排单列表</a><a class="item" href="kanban.html">看板视图</a><a class="item" href="calendar.html">日历视图</a><a class="item" href="income.html">收入看板</a><a class="item" href="dashboard.html">主页</a><a class="item" href="customers.html">客户管理</a><a class="item" href="templates.html">模板管理</a><a class="item" href="gallery.html">画廊</a><a class="item" href="trash.html">回收站</a><a class="item" href="tools.html">小工具平台</a><a class="item" href="settings.html">设置页面</a></nav>
+  </aside>
+  <div class="main">
+    <div class="search-wrap">
+      <div class="searchbox" id="search" data-pagefind-ui></div>
+    </div>
+    <div class="content"><div class="breadcrumb"><a href="index.html">首页</a> › 快速上手</div><h1>快速上手</h1><p class="lead">首次使用可按下述四步操作，即可跑通完整流程。每一步均可跳转至对应页面查看详情。</p><h2 id="sec-0">第一步：新增客户</h2><p>在「客户管理」中点击「+ 新建客户」，填写客户名称即完成创建。含默认折扣、VIP 的客户可一并设置（下单时折扣自动带入）。</p><h2 id="sec-1">第二步：新建订单</h2><p>点击侧边栏「+ 新建订单」（或快捷键 Ctrl+N），填写：</p><ul><li><strong>项目名称</strong>（必填）</li><li>客户（下拉选择）、来源（米画师 / B站工坊 / 画加等）、类别、用途</li><li>排单开始 / 截止（开工与交稿时间）</li><li>金额：总金额、折扣、手续费，系统自动计算「到账金额」</li></ul><p>点击「创建订单」，订单即进入排单列表与看板。</p><h2 id="sec-2">第三步：安排排期、完成</h2><p>在看板将卡片拖至对应阶段列，或在日历拖至某日确定排期。完成后，在看板将卡片拖至「完成」，或点击卡片上的 ✓。</p><h2 id="sec-3">第四步：记录收款</h2><p>在订单中「记收款」。记录后，主页「本月到账」与收入看板将反映该笔金额。</p><h2 id="sec-4">需先了解的三个概念</h2><p>以下词汇将反复出现：</p><div class="table-scroll"><table><tr><th>词</th><th>含义</th></tr><tr><td>报价面额（毛额）</td><td>客户报价，未扣手续费。列表、看板显示此值</td></tr><tr><td>应收净额（实收）</td><td>折算后扣除手续费的到账金额。详情页、已到账列显示此值</td></tr><tr><td>活跃订单</td><td>仍在排期、未完成、未退单、未删除的订单，默认在各列表显示</td></tr><tr><td>归档</td><td>已完成订单收起，从活跃列表移至「已归档」，可取消归档</td></tr><tr><td>回收站</td><td>「删除」的订单暂存于此，可恢复；彻底删除后不可恢复</td></tr></table></div><div class="warn">涉及金额时请留意「口径」：报价、净额、到账为三个不同数值。数值不一致可先查看「统计口径对照总览」确认是否为口径差异。</div></div>
+  </div>
+  <aside class="toc" id="toc"><div class="tt">本篇目录</div><div class="toc-item"><a class="lvl2" href="#sec-0">第一步：新增客户</a></div><div class="toc-item"><a class="lvl2" href="#sec-1">第二步：新建订单</a></div><div class="toc-item"><a class="lvl2" href="#sec-2">第三步：安排排期、完成</a></div><div class="toc-item"><a class="lvl2" href="#sec-3">第四步：记录收款</a></div><div class="toc-item"><a class="lvl2" href="#sec-4">需先了解的三个概念</a></div></aside>
+</div>
+<script src="pagefind/pagefind-ui.js"></script>
+<script>
+window.addEventListener('DOMContentLoaded', function(){
+  if(window.PagefindUI){
+    var ui = new PagefindUI({
+      element: "#search",
+      baseUrl: "/oimimo-scheduler/",
+      showSubResults: false,
+      showImages: false,
+      translations: { placeholder: "搜索使用说明…（/ 或 Ctrl+K）" }
+    });
+    // 键盘快捷键：/ 或 Ctrl+K 唤起
+    document.addEventListener('keydown', function(e){
+      var inInput = e.target && (e.target.tagName==='INPUT' || e.target.tagName==='TEXTAREA');
+      if((e.key==='/' && !inInput) || (e.key==='k' && (e.ctrlKey||e.metaKey))){
+        e.preventDefault();
+        var pf = document.querySelector('.pagefind-ui__search-input');
+        if(pf){ pf.focus(); pf.scrollIntoView({behavior:'smooth',block:'center'}); }
+      }
+    });
+  }
+});
+// 目录当前位置高亮（scrollspy）+ h3 子级折叠
+(function(){
+  var main = document.querySelector('.main');
+  var toc = document.getElementById('toc');
+  if(!main || !toc) return;
+  var items = [].slice.call(toc.querySelectorAll('.toc-item'));   // 一级节
+  if(!items.length) return;
+  var lvl2 = items.map(function(it){ return it.querySelector('a.lvl2'); }); // 一级链接
+  var subs = items.map(function(it){ return it.querySelector('.toc-sub'); }); // 子级容器
+  function activate(idx){
+    items.forEach(function(it, i){
+      var open = (i === idx);
+      it.classList.toggle('active', open);
+      if(subs[i]) subs[i].classList.toggle('open', open);
+    });
+  }
+  // 点击一级链接：切换展开（滚动定位由浏览器锚点完成）
+  items.forEach(function(it, i){
+    var a = it.querySelector('a.lvl2');
+    if(!a) return;
+    a.addEventListener('click', function(){
+      var willOpen = !it.classList.contains('active');
+      it.classList.toggle('active', willOpen);
+      if(subs[i]) subs[i].classList.toggle('open', willOpen);
+    });
+  });
+  var ticking = false;
+  function update(){
+    ticking = false;
+    var top = main.getBoundingClientRect().top + Math.round(main.clientHeight * 0.25);
+    var idx = 0;
+    for(var i = 0; i < lvl2.length; i++){
+      var a = lvl2[i];
+      var el = a ? document.getElementById(a.getAttribute('href').slice(1)) : null;
+      if(el && el.getBoundingClientRect().top <= top) idx = i;
+    }
+    var lastEl = lvl2[lvl2.length-1] ? document.getElementById(lvl2[lvl2.length-1].getAttribute('href').slice(1)) : null;
+    if(lastEl && main.scrollTop + main.clientHeight >= main.scrollHeight - 4 && lastEl.getBoundingClientRect().top < main.getBoundingClientRect().top + main.clientHeight){
+      idx = lvl2.length - 1;
+    }
+    activate(idx);
+  }
+  main.addEventListener('scroll', function(){
+    if(!ticking){ ticking = true; requestAnimationFrame(update); }
+  }, {passive:true});
+  update();
+})();
+</script>
+</body>
+</html>

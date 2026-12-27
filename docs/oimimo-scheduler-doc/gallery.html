@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>画廊 · oimimo scheduler</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="pagefind/pagefind-ui.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">oimimo scheduler<small>使用说明</small></div>
+    <nav class="nav"><a class="home" href="index.html">首页</a><a class="home" href="overview.html">统计口径对照总览</a><a class="home" href="quick.html">快速上手</a><div class="nav-group">按页面</div><a class="item" href="new-order.html">新建订单</a><a class="item" href="order-detail.html">订单详情</a><a class="item" href="order-edit.html">订单编辑</a><a class="item" href="order-quickview.html">订单速览</a><a class="item" href="order-list.html">排单列表</a><a class="item" href="kanban.html">看板视图</a><a class="item" href="calendar.html">日历视图</a><a class="item" href="income.html">收入看板</a><a class="item" href="dashboard.html">主页</a><a class="item" href="customers.html">客户管理</a><a class="item" href="templates.html">模板管理</a><a class="item class="active"" href="gallery.html">画廊</a><a class="item" href="trash.html">回收站</a><a class="item" href="tools.html">小工具平台</a><a class="item" href="settings.html">设置页面</a></nav>
+  </aside>
+  <div class="main">
+    <div class="search-wrap">
+      <div class="searchbox" id="search" data-pagefind-ui></div>
+    </div>
+    <div class="content"><div class="breadcrumb"><a href="index.html">首页</a> › 画廊</div><h1>画廊</h1><p class="lead">画廊集中展示所有订单的作品图。图片由<strong>订单</strong>中上传——画廊本身不提供上传功能，仅汇总各订单图片供查看。</p><div class="fig"><div class="fig-head">界面图示 · 总览</div><img src="assets/images/画廊-使用图示-总览.png" alt="总览" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>①</td><td>画廊（标题）</td></tr><tr><td>②</td><td>筛选·阶段</td></tr><tr><td>③</td><td>筛选·来源</td></tr><tr><td>④</td><td>筛选·客户</td></tr><tr><td>⑤</td><td>筛选·类别</td></tr><tr><td>⑥</td><td>图片网格</td></tr></table></div></div>
+<h2 id="sec-0">图片来源</h2>
+<ul>
+<li>仅在<strong>订单编辑页</strong>「作品图片」中上传的图片，才会显示于画廊（新建订单无上传入口，详情页只读）。</li>
+<li>一单多图时每张各为一张卡片显示；每张图在编辑页含「画廊」勾选框，<strong>默认勾选</strong>，取消勾选后该图不再在画廊显示（订单内仍保留）。</li>
+<li>已归档、已完成订单照常显示；订单进入回收站则图片不显示（恢复后复现），彻底删除后图片一并删除。</li>
+</ul>
+
+<h2 id="sec-1">筛选说明</h2>
+<p>顶部 4 个下拉（阶段 / 来源 / 客户 / 类别）任意叠加即同时满足。筛选作用于<strong>订单</strong>（图片归属订单，依订单属性筛选），非按图片内容筛选。切换筛选后重新加载。</p>
+<p><strong>筛选不持久化</strong>：筛选状态不写入网址、不记录本地，刷新页面或离开再进入即回到「全部」（与排单列表筛选写进网址不同）。清除筛选只需把下拉选回第一项。</p>
+
+<h2 id="sec-2">图片存储（三档图）</h2>
+<p>每张图片上传时自动生成三份：<strong>原图</strong>（≤10MB，超限自动压缩至 10MB 内）、<strong>预览</strong>（宽 800px，供卡片显示）、<strong>缩略</strong>（200×200）。单张最大 10MB，超限即时提示「文件过大」。可在编辑页 <strong>Ctrl+V 粘贴截图</strong>上传。支持 PNG / JPG / GIF / WebP / BMP 格式。</p>
+
+<h2 id="sec-3">大图查看（Lightbox）</h2>
+<p>点击任意图片弹出全屏大图（原图）+ 所属订单项目名 + 右下角「当前/总数」。← → 方向键切换图片（已加载图片内循环，接近末尾自动加载下一批）；Esc 或点击暗处关闭。</p>
+
+<h2 id="sec-4">常见疑问</h2>
+<ul>
+<li><strong>为何订单已传图但画廊不可见？</strong>依次检查：该图「画廊」勾选被取消 / 订单在回收站 / 图片未上传 / 筛选条件遮挡。</li>
+<li><strong>为何画廊与订单详情图片规则不同？</strong>详情页显示该订单<strong>全部图片</strong>（含隐藏图片，标注「已隐藏」角标），画廊仅显示勾选「画廊」的图片。</li>
+<li><strong>为何画廊无排序与翻页？</strong>向下滚动自动加载（每次 24 张），最新上传在前，加载完毕显示「已加载全部」。</li>
+<li><strong>为何画廊卡片金额与记录不一致？</strong>卡片 ¥ 为<strong>报价面额</strong>，非实收金额。</li>
+</ul>
+<p>空间清理方式：编辑页删除图片 / 彻底删除订单 / 设置→系统→「清理孤立图片文件」（扫描无订单使用的残留图片，回收站图片不删）。</p></div>
+  </div>
+  <aside class="toc" id="toc"><div class="tt">本篇目录</div><div class="toc-item"><a class="lvl2" href="#sec-0">图片来源</a></div><div class="toc-item"><a class="lvl2" href="#sec-1">筛选说明</a></div><div class="toc-item"><a class="lvl2" href="#sec-2">图片存储（三档图）</a></div><div class="toc-item"><a class="lvl2" href="#sec-3">大图查看（Lightbox）</a></div><div class="toc-item"><a class="lvl2" href="#sec-4">常见疑问</a></div></aside>
+</div>
+<script src="pagefind/pagefind-ui.js"></script>
+<script>
+window.addEventListener('DOMContentLoaded', function(){
+  if(window.PagefindUI){
+    var ui = new PagefindUI({
+      element: "#search",
+      baseUrl: "/oimimo-scheduler/",
+      showSubResults: false,
+      showImages: false,
+      translations: { placeholder: "搜索使用说明…（/ 或 Ctrl+K）" }
+    });
+    // 键盘快捷键：/ 或 Ctrl+K 唤起
+    document.addEventListener('keydown', function(e){
+      var inInput = e.target && (e.target.tagName==='INPUT' || e.target.tagName==='TEXTAREA');
+      if((e.key==='/' && !inInput) || (e.key==='k' && (e.ctrlKey||e.metaKey))){
+        e.preventDefault();
+        var pf = document.querySelector('.pagefind-ui__search-input');
+        if(pf){ pf.focus(); pf.scrollIntoView({behavior:'smooth',block:'center'}); }
+      }
+    });
+  }
+});
+// 目录当前位置高亮（scrollspy）+ h3 子级折叠
+(function(){
+  var main = document.querySelector('.main');
+  var toc = document.getElementById('toc');
+  if(!main || !toc) return;
+  var items = [].slice.call(toc.querySelectorAll('.toc-item'));   // 一级节
+  if(!items.length) return;
+  var lvl2 = items.map(function(it){ return it.querySelector('a.lvl2'); }); // 一级链接
+  var subs = items.map(function(it){ return it.querySelector('.toc-sub'); }); // 子级容器
+  function activate(idx){
+    items.forEach(function(it, i){
+      var open = (i === idx);
+      it.classList.toggle('active', open);
+      if(subs[i]) subs[i].classList.toggle('open', open);
+    });
+  }
+  // 点击一级链接：切换展开（滚动定位由浏览器锚点完成）
+  items.forEach(function(it, i){
+    var a = it.querySelector('a.lvl2');
+    if(!a) return;
+    a.addEventListener('click', function(){
+      var willOpen = !it.classList.contains('active');
+      it.classList.toggle('active', willOpen);
+      if(subs[i]) subs[i].classList.toggle('open', willOpen);
+    });
+  });
+  var ticking = false;
+  function update(){
+    ticking = false;
+    var top = main.getBoundingClientRect().top + Math.round(main.clientHeight * 0.25);
+    var idx = 0;
+    for(var i = 0; i < lvl2.length; i++){
+      var a = lvl2[i];
+      var el = a ? document.getElementById(a.getAttribute('href').slice(1)) : null;
+      if(el && el.getBoundingClientRect().top <= top) idx = i;
+    }
+    var lastEl = lvl2[lvl2.length-1] ? document.getElementById(lvl2[lvl2.length-1].getAttribute('href').slice(1)) : null;
+    if(lastEl && main.scrollTop + main.clientHeight >= main.scrollHeight - 4 && lastEl.getBoundingClientRect().top < main.getBoundingClientRect().top + main.clientHeight){
+      idx = lvl2.length - 1;
+    }
+    activate(idx);
+  }
+  main.addEventListener('scroll', function(){
+    if(!ticking){ ticking = true; requestAnimationFrame(update); }
+  }, {passive:true});
+  update();
+})();
+</script>
+</body>
+</html>

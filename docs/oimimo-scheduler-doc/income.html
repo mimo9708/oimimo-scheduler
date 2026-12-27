@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>收入看板 · oimimo scheduler</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="pagefind/pagefind-ui.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">oimimo scheduler<small>使用说明</small></div>
+    <nav class="nav"><a class="home" href="index.html">首页</a><a class="home" href="overview.html">统计口径对照总览</a><a class="home" href="quick.html">快速上手</a><div class="nav-group">按页面</div><a class="item" href="new-order.html">新建订单</a><a class="item" href="order-detail.html">订单详情</a><a class="item" href="order-edit.html">订单编辑</a><a class="item" href="order-quickview.html">订单速览</a><a class="item" href="order-list.html">排单列表</a><a class="item" href="kanban.html">看板视图</a><a class="item" href="calendar.html">日历视图</a><a class="item class="active"" href="income.html">收入看板</a><a class="item" href="dashboard.html">主页</a><a class="item" href="customers.html">客户管理</a><a class="item" href="templates.html">模板管理</a><a class="item" href="gallery.html">画廊</a><a class="item" href="trash.html">回收站</a><a class="item" href="tools.html">小工具平台</a><a class="item" href="settings.html">设置页面</a></nav>
+  </aside>
+  <div class="main">
+    <div class="search-wrap">
+      <div class="searchbox" id="search" data-pagefind-ui></div>
+    </div>
+    <div class="content"><div class="breadcrumb"><a href="index.html">首页</a> › 收入看板</div><h1>收入看板</h1><p class="lead">收入看板自上而下四块：月度收入统计、品类分布、每月预计收入、年收入累进，另设客户消费排名小表。各图独立计算，互不影响。</p><div class="fig"><div class="fig-head">界面图示 · 总览</div><img src="assets/images/收入看板-使用图示-总览.png" alt="总览" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>①</td><td>年度 ▾ 年份切换</td></tr><tr><td>②</td><td>布局</td></tr><tr><td>③</td><td>模块（自定义显示）</td></tr><tr><td>④</td><td>月度收入统计（已完成）折线</td></tr><tr><td>⑤</td><td>品类分布 圆环</td></tr><tr><td>⑥</td><td>每月预计收入（进行中）虚线</td></tr><tr><td>⑦</td><td>客户消费排名</td></tr><tr><td>⑧</td><td>品类分布月份下拉</td></tr></table></div></div>
+<h2 id="sec-0">说明：顶部无汇总卡</h2>
+<p>收入看板<strong>顶部不设</strong>「本月收入 / 年度收入 / 待收预估」汇总卡，页面上方直接展示四张图。</p>
+
+<h2 id="sec-1">四张图的说明</h2>
+<div class="table-scroll"><table>
+<tr><th>图</th><th>展示内容</th><th>计算方式</th></tr>
+<tr><td>月度收入统计（已完成）</td><td>各月实际到账金额（折线）</td><td>一次性收款：完成+归档+结算，按<strong>排期截止日</strong>归月；分期：每笔按<strong>实际到账日</strong>归月。退单/回收站过滤</td></tr>
+<tr><td>品类分布</td><td>各类稿件类型订单数与金额（圆环）</td><td>仅统计<strong>已完成且已填类型</strong>的订单；按<strong>排期开始月</strong>归类</td></tr>
+<tr><td>每月预计收入（进行中）</td><td>各月待收金额（虚线）</td><td>未完成、未归档订单，按排期截止日归月，采用<strong>净额（到账价）</strong></td></tr>
+<tr><td>年收入累进</td><td>收入累计走势（折线）</td><td>「月度收入」12 个月数值自 1 月逐月累加，全年合计与月度收入相等</td></tr>
+</table></div>
+<p>另设「客户消费排名」小表（位于「每月预计收入」右侧），列出消费额前 8 名客户，为<strong>全部年份累计</strong>（仅统计「已归档 + 已完成 + 已结算」订单的应收净额），不随年份切换变化，点击行跳转客户详情。</p>
+
+<h2 id="sec-2">时间范围的切换</h2>
+<ul>
+<li>年份选项来自数据中出现的年份，并向后补齐两年（空年份可选，选择后图为空）。</li>
+<li>默认<strong>今年</strong>；切换年份四图同步重算，客户消费排名<strong>不变</strong>。</li>
+<li>「品类分布」右上角设月份下拉（全年/1~12月），仅影响该图。</li>
+<li>点击「月度收入」或「每月预计收入」图上某月数据点，弹出该月<strong>明细小票</strong>；「年收入累进」「品类分布」均不可点击（品类分布悬停只显示提示）。</li>
+</ul>
+
+<h2 id="sec-3">布局与模块的调整</h2>
+<ul>
+<li><strong>「布局」按钮</strong>：进入编辑态后，可拖动卡片标题栏换位、拖动右下角缩放，改完停手自动保存；布局存于服务端，换设备仍生效。窄屏（已折单列）时点「布局」会提示先拉宽窗口。</li>
+<li><strong>「模块」按钮</strong>：勾选/取消各图表模块控制显示或隐藏，仅对本页生效。</li>
+<li><strong>时薪 / 工时区块</strong>：需在设置开启「时薪与工时统计」开关后才出现；时薪按<strong>排期月份</strong>归属、工时按<strong>完成月份</strong>归属，二者口径不同。</li>
+</ul>
+
+<h2 id="sec-4">明细小票（点图上的月份打开）</h2>
+<p>点击月度收入 / 每月预计收入的某月数据点，打开超市小票样式的明细弹窗，标题如「应收净额明细」，副标题为该年月，底部合计「共 N 单 · 合计 ¥X」，点小票内某行跳转订单详情。</p>
+<ul>
+<li>此小票弹窗<strong>是共用的</strong>：收入看板、主页统计卡、订单速览并排用的都是同一个弹窗。</li>
+<li>小票开着时再触发「订单速览」，会进入<strong>并排模式</strong>（小票贴左、速览贴右）；此时点小票行是<strong>切换</strong>右侧速览，而非跳详情；并排时按 Esc 先只关速览、小票保留，再按一次才关小票。</li>
+</ul>
+
+<h2 id="sec-5">常见疑问</h2>
+<ul>
+<li><strong>一次性收款订单，金额记于排期截止日所在月</strong>：例如一次收清订单 #436 于 12-22 到账，排期截止 12-25，记 12 月（截止日在 11 月则记 11 月）。</li>
+<li><strong>分期订单按每笔实际到账日记录</strong>：例如分期订单 #412 的 400 记 12-17；尾款 1 月到账则归 1 月。</li>
+<li><strong>「每月预计收入」的分期订单不扣已收金额</strong>，主页「待收金额」则扣除——两处口径不同。</li>
+<li><strong>品类分布依据「排期开始月」，收入依据「排期截止月」</strong>：例如排期 2/25 ~ 3/2 的跨月订单 #196，收入进 3 月、品类进 2 月，两处月份错位。</li>
+<li><strong>「每月预计收入」为净额而非报价</strong>：例如报价 1400 的订单 #342，预计中计净额 1288。</li>
+<li><strong>已完成与未完成订单分别计入不同图</strong>：完成结算进「月度收入」，未完成进「每月预计收入」，同月两图为不同订单。</li>
+<li><strong>点击图打开的明细与图采用同一算法</strong>：图值 = 小票合计，必然一致（例如 12 月月度收入 5330 = 4930 订单 #436 + 400 订单 #412）。</li>
+</ul></div>
+  </div>
+  <aside class="toc" id="toc"><div class="tt">本篇目录</div><div class="toc-item"><a class="lvl2" href="#sec-0">说明：顶部无汇总卡</a></div><div class="toc-item"><a class="lvl2" href="#sec-1">四张图的说明</a></div><div class="toc-item"><a class="lvl2" href="#sec-2">时间范围的切换</a></div><div class="toc-item"><a class="lvl2" href="#sec-3">布局与模块的调整</a></div><div class="toc-item"><a class="lvl2" href="#sec-4">明细小票（点图上的月份打开）</a></div><div class="toc-item"><a class="lvl2" href="#sec-5">常见疑问</a></div></aside>
+</div>
+<script src="pagefind/pagefind-ui.js"></script>
+<script>
+window.addEventListener('DOMContentLoaded', function(){
+  if(window.PagefindUI){
+    var ui = new PagefindUI({
+      element: "#search",
+      baseUrl: "/oimimo-scheduler/",
+      showSubResults: false,
+      showImages: false,
+      translations: { placeholder: "搜索使用说明…（/ 或 Ctrl+K）" }
+    });
+    // 键盘快捷键：/ 或 Ctrl+K 唤起
+    document.addEventListener('keydown', function(e){
+      var inInput = e.target && (e.target.tagName==='INPUT' || e.target.tagName==='TEXTAREA');
+      if((e.key==='/' && !inInput) || (e.key==='k' && (e.ctrlKey||e.metaKey))){
+        e.preventDefault();
+        var pf = document.querySelector('.pagefind-ui__search-input');
+        if(pf){ pf.focus(); pf.scrollIntoView({behavior:'smooth',block:'center'}); }
+      }
+    });
+  }
+});
+// 目录当前位置高亮（scrollspy）+ h3 子级折叠
+(function(){
+  var main = document.querySelector('.main');
+  var toc = document.getElementById('toc');
+  if(!main || !toc) return;
+  var items = [].slice.call(toc.querySelectorAll('.toc-item'));   // 一级节
+  if(!items.length) return;
+  var lvl2 = items.map(function(it){ return it.querySelector('a.lvl2'); }); // 一级链接
+  var subs = items.map(function(it){ return it.querySelector('.toc-sub'); }); // 子级容器
+  function activate(idx){
+    items.forEach(function(it, i){
+      var open = (i === idx);
+      it.classList.toggle('active', open);
+      if(subs[i]) subs[i].classList.toggle('open', open);
+    });
+  }
+  // 点击一级链接：切换展开（滚动定位由浏览器锚点完成）
+  items.forEach(function(it, i){
+    var a = it.querySelector('a.lvl2');
+    if(!a) return;
+    a.addEventListener('click', function(){
+      var willOpen = !it.classList.contains('active');
+      it.classList.toggle('active', willOpen);
+      if(subs[i]) subs[i].classList.toggle('open', willOpen);
+    });
+  });
+  var ticking = false;
+  function update(){
+    ticking = false;
+    var top = main.getBoundingClientRect().top + Math.round(main.clientHeight * 0.25);
+    var idx = 0;
+    for(var i = 0; i < lvl2.length; i++){
+      var a = lvl2[i];
+      var el = a ? document.getElementById(a.getAttribute('href').slice(1)) : null;
+      if(el && el.getBoundingClientRect().top <= top) idx = i;
+    }
+    var lastEl = lvl2[lvl2.length-1] ? document.getElementById(lvl2[lvl2.length-1].getAttribute('href').slice(1)) : null;
+    if(lastEl && main.scrollTop + main.clientHeight >= main.scrollHeight - 4 && lastEl.getBoundingClientRect().top < main.getBoundingClientRect().top + main.clientHeight){
+      idx = lvl2.length - 1;
+    }
+    activate(idx);
+  }
+  main.addEventListener('scroll', function(){
+    if(!ticking){ ticking = true; requestAnimationFrame(update); }
+  }, {passive:true});
+  update();
+})();
+</script>
+</body>
+</html>

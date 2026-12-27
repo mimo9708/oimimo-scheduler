@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>设置页面 · oimimo scheduler</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="pagefind/pagefind-ui.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">oimimo scheduler<small>使用说明</small></div>
+    <nav class="nav"><a class="home" href="index.html">首页</a><a class="home" href="overview.html">统计口径对照总览</a><a class="home" href="quick.html">快速上手</a><div class="nav-group">按页面</div><a class="item" href="new-order.html">新建订单</a><a class="item" href="order-detail.html">订单详情</a><a class="item" href="order-edit.html">订单编辑</a><a class="item" href="order-quickview.html">订单速览</a><a class="item" href="order-list.html">排单列表</a><a class="item" href="kanban.html">看板视图</a><a class="item" href="calendar.html">日历视图</a><a class="item" href="income.html">收入看板</a><a class="item" href="dashboard.html">主页</a><a class="item" href="customers.html">客户管理</a><a class="item" href="templates.html">模板管理</a><a class="item" href="gallery.html">画廊</a><a class="item" href="trash.html">回收站</a><a class="item" href="tools.html">小工具平台</a><a class="item class="active"" href="settings.html">设置页面</a></nav>
+  </aside>
+  <div class="main">
+    <div class="search-wrap">
+      <div class="searchbox" id="search" data-pagefind-ui></div>
+    </div>
+    <div class="content"><div class="breadcrumb"><a href="index.html">首页</a> › 设置页面</div><h1>设置页面</h1><p class="lead">设置页为软件所有可调项的「总控制台」——此处修改的几乎均为<strong>全局</strong>配置，将同步影响主页、排单列表、看板、日历、收入看板等多个页面。</p><div class="fig"><div class="fig-head">界面图示 · 主题设置</div><img src="assets/images/设置-使用图示-主题设置.png" alt="主题设置" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>①</td><td>6 个页签</td></tr><tr><td>②</td><td>预设主题（问号说明）</td></tr><tr><td>③</td><td>预设主题卡片网格（7套）</td></tr><tr><td>④</td><td>自定义 CSS 主题</td></tr><tr><td>⑤</td><td>着色模式总入口</td></tr><tr><td>⑥</td><td>5 个着色模式按钮</td></tr><tr><td>⑦</td><td>批量颜色 + 应用到选中</td></tr><tr><td>⑧</td><td>底部保存条</td></tr></table></div></div>
+<h2 id="sec-0">主题与外观</h2>
+<div class="table-scroll"><table>
+<tr><th>设置项</th><th>生效范围</th></tr>
+<tr><td>预设主题（7 套）</td><td>全部页面统一换色（Notion 默认 / Premium / Artistic / Codex Dark / Doodle / Dramatic / Vintage）</td></tr>
+<tr><td>自定义主题</td><td>叠加于预设之上，优先级最高，覆盖预设同名颜色</td></tr>
+<tr><td>11 个主题色</td><td>每个颜色单独调整（背景/卡片/侧边栏/文字/边框/强调色/链接色/成功/警告/危险）</td></tr>
+<tr><td>字号（9 档）/ 字体（3 档）</td><td>全站文字大小 / 字体同步变化</td></tr>
+<tr><td>快捷键</td><td>全站键盘快捷键</td></tr>
+</table></div>
+<p>点击预设主题仅为<strong>预览</strong>，需点击底部「保存设置」后生效。修改某颜色后，系统自动匹配对比字色（深色底配白字、浅色底配深字）。</p>
+
+<h2 id="sec-1">着色模式（5 种颜色维度）</h2>
+<p>作用于「订单在日历 / 看板 / 甘特图 / 徽章上的颜色」，与「主题」管理界面整体配色并非同一概念。一套颜色多处生效：</p>
+<ul>
+<li><strong>按来源</strong> → 日历订单条、收入看板「来源时薪」图；</li>
+<li><strong>按阶段</strong> → 日历、阶段徽章、甘特图、看板卡片；</li>
+<li><strong>按 DDL 状态 / 按收款</strong> → 日历订单条；</li>
+<li><strong>按类别</strong> → 日历 + 收入看板「品类分布」图。</li>
+</ul>
+<p>修改颜色仅影响上述视图，<strong>不影响任何金额与数字</strong>。保存后返回编辑前的着色模式（携带 <code>cal_mode</code> 回跳）。</p>
+
+<h2 id="sec-2">订单属性</h2>
+<ul>
+<li><strong>来源</strong>：勾选「平台」方有手续费栏；默认手续费率、计费规则<strong>仅影响之后新建的订单</strong>，已建订单下单时即已固定。</li>
+<li><strong>画加手续费</strong>含阶梯费率（前 500 按 5%、超出按 1%）；米画师企划类按「到手额·取整到元」、橱窗类按「总额」计算。</li>
+<li><strong>稿件类别</strong>：被订单占用的类别不可删除，提示「仍被 N 个订单使用」；合并类别即将旧类别自动改为新类别。</li>
+<li><strong>来源的删除规则与类别不同</strong>：来源被订单使用时仍可删除，删除时会提示「被 N 个订单使用，删除后来源将变空」，确认后这些订单的来源即被清空。</li>
+<li><strong>阶段流程</strong>：可自定义、拖拽排序；拖拽后各阶段进度百分比按新顺序重新平均分配。</li>
+<li><strong>时薪统计开关</strong>：关闭后整套「工时/时薪」显示消失（收入看板时薪区、订单表时薪列、表单工时框、客户详情平均时薪），<strong>已录工时不会删除</strong>，重新开启即恢复。注意此开关<strong>勾选时无即时提示</strong>，需保存后才见效果。</li>
+<li><strong>尾款台账卡开关</strong>：默认关闭，开启后主页方显示尾款台账卡。</li>
+</ul>
+
+<h2 id="sec-3">系统</h2>
+<ul>
+<li><strong>回收站保留天数</strong>（0 = 永久保留，N 天 = 下次启动自动清理）；<strong>备份位置</strong>（最多保留 10 份）；<strong>日历订阅开关+令牌</strong>；<strong>云端 AI 配置</strong>；<strong>更新检查</strong>；<strong>清理孤立图片</strong>。</li>
+<li><strong>恢复默认</strong>位于系统页底部红框「危险区」：将主题、颜色、外观、AI、订单属性全部恢复出厂（订单与客户数据不受影响，不可撤销）。<strong>注意：自建的主题、配色预设、自定义来源也一并清空</strong>（它们同样存于设置中）。</li>
+</ul>
+
+<h2 id="sec-4">保存的生效方式</h2>
+<ul>
+<li>修改后点击<strong>底部固定保存条</strong>的「保存设置」（或 Ctrl+S）方才保存；关闭页面不保存即放弃修改。</li>
+<li>有改动时页头显示「● 有未保存的改动」胶囊；点击「放弃改动」清除并复原。</li>
+<li>预设主题、配色预设、日历着色、备份恢复为「即时生效」；表单中的数值/颜色需统一保存。</li>
+<li>整页设置一次性提交；存在不合法项（如流程进度填 0）时整体取消，不写入任何一条。</li>
+</ul>
+
+<h2 id="sec-5">备份与恢复</h2>
+<ul>
+<li>备份<strong>仅含订单数据库文件</strong>（订单+客户+设置），<strong>不含图片</strong>（图片存于 uploads 文件夹，需单独复制）。</li>
+<li>换设备使用「完整数据迁移」：导出 <code>.oimimo</code> 单一文件（数据库 + 全部图片）。</li>
+<li><strong>恢复 = 以备份整体覆盖当前数据</strong>（非合并），备份后新增的订单将丢失。恢复前建议先「立即备份」。</li>
+</ul>
+
+<h2 id="sec-6">日历订阅</h2>
+<ul>
+<li>将排期同步至手机日历：勾选「启用」→ 保存 → 获取订阅地址（<code>http://电脑IP:1097/...</code>）→ 复制至日历 App。</li>
+<li>地址中的 <code>token=...</code> 为访问令牌，<strong>请勿外传</strong>；泄露后选「重新生成令牌」（旧地址作废）。</li>
+<li>首次开启将弹出 Windows 防火墙提示，选择<strong>允许</strong>；关闭需重启软件方停止。</li>
+</ul>
+
+<h2 id="sec-7">显示方案</h2>
+<p>该标签管理订单详情页、编辑页、新建弹窗、订单速览四处各显示哪些字段及顺序。<strong>仅「查看」类（详情、速览）可隐藏字段；「填写」类（编辑、新建）仅调整三大块顺序，不隐藏输入框</strong>。</p>
+<p>操作方式：选择「正在设置」中的一处 → 左侧字段清单勾选显示/取消勾选隐藏、↑↓ 调整顺序 → 右侧真实订单预览可点击字段反选 → 底部「保存设置」生效。内置「完整」「简洁」两套方案；「简洁」仅保留客户/DDL/剩余天数/总价/收款等项。仅改显示、不改数字。</p></div>
+  </div>
+  <aside class="toc" id="toc"><div class="tt">本篇目录</div><div class="toc-item"><a class="lvl2" href="#sec-0">主题与外观</a></div><div class="toc-item"><a class="lvl2" href="#sec-1">着色模式（5 种颜色维度）</a></div><div class="toc-item"><a class="lvl2" href="#sec-2">订单属性</a></div><div class="toc-item"><a class="lvl2" href="#sec-3">系统</a></div><div class="toc-item"><a class="lvl2" href="#sec-4">保存的生效方式</a></div><div class="toc-item"><a class="lvl2" href="#sec-5">备份与恢复</a></div><div class="toc-item"><a class="lvl2" href="#sec-6">日历订阅</a></div><div class="toc-item"><a class="lvl2" href="#sec-7">显示方案</a></div></aside>
+</div>
+<script src="pagefind/pagefind-ui.js"></script>
+<script>
+window.addEventListener('DOMContentLoaded', function(){
+  if(window.PagefindUI){
+    var ui = new PagefindUI({
+      element: "#search",
+      baseUrl: "/oimimo-scheduler/",
+      showSubResults: false,
+      showImages: false,
+      translations: { placeholder: "搜索使用说明…（/ 或 Ctrl+K）" }
+    });
+    // 键盘快捷键：/ 或 Ctrl+K 唤起
+    document.addEventListener('keydown', function(e){
+      var inInput = e.target && (e.target.tagName==='INPUT' || e.target.tagName==='TEXTAREA');
+      if((e.key==='/' && !inInput) || (e.key==='k' && (e.ctrlKey||e.metaKey))){
+        e.preventDefault();
+        var pf = document.querySelector('.pagefind-ui__search-input');
+        if(pf){ pf.focus(); pf.scrollIntoView({behavior:'smooth',block:'center'}); }
+      }
+    });
+  }
+});
+// 目录当前位置高亮（scrollspy）+ h3 子级折叠
+(function(){
+  var main = document.querySelector('.main');
+  var toc = document.getElementById('toc');
+  if(!main || !toc) return;
+  var items = [].slice.call(toc.querySelectorAll('.toc-item'));   // 一级节
+  if(!items.length) return;
+  var lvl2 = items.map(function(it){ return it.querySelector('a.lvl2'); }); // 一级链接
+  var subs = items.map(function(it){ return it.querySelector('.toc-sub'); }); // 子级容器
+  function activate(idx){
+    items.forEach(function(it, i){
+      var open = (i === idx);
+      it.classList.toggle('active', open);
+      if(subs[i]) subs[i].classList.toggle('open', open);
+    });
+  }
+  // 点击一级链接：切换展开（滚动定位由浏览器锚点完成）
+  items.forEach(function(it, i){
+    var a = it.querySelector('a.lvl2');
+    if(!a) return;
+    a.addEventListener('click', function(){
+      var willOpen = !it.classList.contains('active');
+      it.classList.toggle('active', willOpen);
+      if(subs[i]) subs[i].classList.toggle('open', willOpen);
+    });
+  });
+  var ticking = false;
+  function update(){
+    ticking = false;
+    var top = main.getBoundingClientRect().top + Math.round(main.clientHeight * 0.25);
+    var idx = 0;
+    for(var i = 0; i < lvl2.length; i++){
+      var a = lvl2[i];
+      var el = a ? document.getElementById(a.getAttribute('href').slice(1)) : null;
+      if(el && el.getBoundingClientRect().top <= top) idx = i;
+    }
+    var lastEl = lvl2[lvl2.length-1] ? document.getElementById(lvl2[lvl2.length-1].getAttribute('href').slice(1)) : null;
+    if(lastEl && main.scrollTop + main.clientHeight >= main.scrollHeight - 4 && lastEl.getBoundingClientRect().top < main.getBoundingClientRect().top + main.clientHeight){
+      idx = lvl2.length - 1;
+    }
+    activate(idx);
+  }
+  main.addEventListener('scroll', function(){
+    if(!ticking){ ticking = true; requestAnimationFrame(update); }
+  }, {passive:true});
+  update();
+})();
+</script>
+</body>
+</html>

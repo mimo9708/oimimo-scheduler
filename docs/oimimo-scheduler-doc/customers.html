@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>客户管理 · oimimo scheduler</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="pagefind/pagefind-ui.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">oimimo scheduler<small>使用说明</small></div>
+    <nav class="nav"><a class="home" href="index.html">首页</a><a class="home" href="overview.html">统计口径对照总览</a><a class="home" href="quick.html">快速上手</a><div class="nav-group">按页面</div><a class="item" href="new-order.html">新建订单</a><a class="item" href="order-detail.html">订单详情</a><a class="item" href="order-edit.html">订单编辑</a><a class="item" href="order-quickview.html">订单速览</a><a class="item" href="order-list.html">排单列表</a><a class="item" href="kanban.html">看板视图</a><a class="item" href="calendar.html">日历视图</a><a class="item" href="income.html">收入看板</a><a class="item" href="dashboard.html">主页</a><a class="item class="active"" href="customers.html">客户管理</a><a class="item" href="templates.html">模板管理</a><a class="item" href="gallery.html">画廊</a><a class="item" href="trash.html">回收站</a><a class="item" href="tools.html">小工具平台</a><a class="item" href="settings.html">设置页面</a></nav>
+  </aside>
+  <div class="main">
+    <div class="search-wrap">
+      <div class="searchbox" id="search" data-pagefind-ui></div>
+    </div>
+    <div class="content"><div class="breadcrumb"><a href="index.html">首页</a> › 客户管理</div><h1>客户管理</h1><p class="lead">客户管理是记录每位客户信息、消费情况和优惠设置的地方：一边是客户列表（名字、标签、消费总额、下单次数），点进去是详情页（信息、历史订单、作品图），再往里能设 VIP 和默认折扣。</p><div class="fig"><div class="fig-head">界面图示 · 客户列表</div><img src="assets/images/客户管理-使用图示-列表.png" alt="客户列表" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>①</td><td>+ 新建客户</td></tr><tr><td>②</td><td>搜索（名/备注）</td></tr><tr><td>③</td><td>表头</td></tr><tr><td>④</td><td>表格区（每行一客户）</td></tr><tr><td>⑤</td><td>复选框</td></tr><tr><td>⑥</td><td>客户名称（带 VIP/新客/回头客徽标）</td></tr><tr><td>⑦</td><td>累计消费</td></tr><tr><td>⑧</td><td>操作（查看/编辑）</td></tr></table></div></div>
+<h2 id="sec-0">客户列表</h2>
+<ul>
+<li>列表默认按「累计消费」<strong>从高到低</strong>排序；点击表头（ID / 客户名称 / 累计消费 / 购买次数）三态循环切换升序/降序/默认。</li>
+<li><strong>搜索仅匹配客户名称与备注</strong>，不匹配标签、平台链接、曾用名；需点「搜索」按钮或按回车提交（非即时过滤），有结果时出现「清除」按钮。</li>
+<li>勾选客户后出现批量操作栏，仅提供「批量删除」一项；<strong>名下有订单的客户批量删除会被跳过</strong>（提示「跳过 N 位（有关联订单）」）。</li>
+<li>点客户名进详情，行尾「查看」「编辑」分别进详情/编辑页（整页跳转，非弹窗）。</li>
+</ul>
+
+<h2 id="sec-1">消费总额、下单次数、平均时薪的计算</h2>
+<div class="table-scroll"><table>
+<tr><th>数字</th><th>含义</th><th>怎么算</th></tr>
+<tr><td>消费总额</td><td>该客户累计消费金额</td><td>仅统计「<strong>已归档 + 已完成 + 已收款</strong>」的订单，金额取<strong>实收</strong>（扣除折扣与手续费后的到账金额），非报价面额。覆盖全历史，不分年份</td></tr>
+<tr><td>下单次数</td><td>该客户订单数量</td><td>与消费总额<strong>同一批订单</strong>的数量（进行中、未收齐的均不计），非全部订单数</td></tr>
+<tr><td>平均时薪</td><td>平均每小时收益</td><td>总实收 ÷ 总工时（加权平均），仅统计「已完成 + 填工时 + 未标不参与时薪」的订单；<strong>不看归档状态、不看收款状态</strong>；无工时显示「—」；需设置开启「时薪统计」后显示</td></tr>
+</table></div>
+<p>示例：已结算完成的订单 <strong>#327</strong> 报价 880、实收 836（扣除 44 手续费），客户统计计 <strong>836</strong> 而非 880；进行中未收款的订单 <strong>#355</strong>，其实收不计入客户消费。</p>
+
+<h3 id="sec-1-0">数字的刷新时机</h3>
+<p>这些数字在下单时自动重算并记录，非每次打开页面现算。<strong>会刷新</strong>的操作：</p>
+<ul>
+<li>新建订单（选择该客户，建单后自动重算）</li>
+<li>修改订单（改金额、换客户、改收款状态，旧新两位客户均刷新）</li>
+<li>删除订单进回收站 / 回收站恢复 / 彻底删除</li>
+<li>批量修改字段（批量改收款状态、改来源、改阶段类型等）</li>
+<li>来源改名的批量刷新、导入订单（CSV/浏览器插件）</li>
+</ul>
+<p><strong>不会刷新</strong>的操作（数字可能滞后）：</p>
+<ul>
+<li>一次性「批量改阶段」</li>
+<li>看板拖动卡片、点击 ◀ ▶ 改阶段（仅改阶段，不计客户统计）</li>
+<li>直接点击「归档 / 取消归档」按钮</li>
+<li>直接通过数据库工具修改数据</li>
+</ul>
+<p>若数字存在差异，多为上述「不会刷新」操作所致——订单状态已变，客户统计仍停留在修改前。</p>
+
+<h2 id="sec-2">VIP 与默认折扣</h2>
+<ul>
+<li><strong>VIP</strong>：勾选后客户名旁显示「VIP」徽标，可按 VIP 客户筛选。<strong>VIP 仅为标记，不自动打折</strong>。</li>
+<li><strong>默认折扣</strong>：所填「折扣」为<strong>折后百分比</strong>——填 88 = 按 88 折计费（收取 88% 金额），留空 = 不打折，与是否勾选 VIP 无关。</li>
+<li><strong>折扣带入订单的方式</strong>：仅在「新建订单」选择该客户时，折扣框自动带入默认折扣（可手动修改、可清空）。<strong>选择无折扣客户或清空客户，折扣框会被清空</strong>；再次切换客户才会重新带入。订单表单「客户」旁有「+ 新建」可快速建客户（仅存名称、无折扣）。</li>
+<li><strong>修改客户默认折扣不影响历史订单</strong>：每张订单创建时已将当时折扣<strong>复制</strong>存入自身，之后修改客户折扣，历史订单仍沿用旧值。</li>
+</ul>
+
+<h2 id="sec-3">客户详情页</h2>
+<p>点击客户名进入，分三块：</p>
+<ul>
+<li><strong>信息卡</strong>：客户名（带 VIP）、累计消费、购买次数、平均时薪、平台链接、偏好、默认折扣（只有填了折扣才显示这一行）、曾用名、备注。</li>
+<li><strong>历史订单</strong>：该客户<strong>所有留存订单</strong>（含已归档旧单与进行中），按创建时间倒序；点整行打开速览弹窗。</li>
+<li><strong>作品画廊</strong>：该客户所有订单上传的<strong>全部作品图</strong>（无论是否勾选「画廊」，作品集展示勾选不参与过滤），点击放大查看。</li>
+</ul>
+<p>详情页顶部「编辑」进编辑页、「删除」弹确认后删除客户（<strong>删除不检查是否有关联订单</strong>，删除后其订单保留、客户栏变为「无客户」显示「-」）。</p>
+<p>注意：详情页历史订单表行数多于「购买次数」，因进行中订单尚未计入统计。</p>
+
+<h2 id="sec-4">常见疑问</h2>
+<ul>
+<li><strong>为何客户消费总额与主页「本月到账」不一致？</strong>客户统计全部历史的「已结算实收」，主页仅统计本月——口径不同。</li>
+<li><strong>为何列表、收入看板排名、客户详情三处消费数字一致？</strong>读取同一份统计。</li>
+<li><strong>为何订单列表为 880、客户统计为 836？</strong>列表「收入」为报价，客户统计取「实收」。</li>
+<li><strong>为何无法删除客户 / 删除后订单仍在？</strong>含订单的客户批量删除将被跳过；单删时订单不删，仅变为「无客户」订单。</li>
+<li><strong>为何 VIP 折扣未生效？</strong>可能仅勾 VIP 未填折扣、或该订单建单时尚未设 VIP、或新建时手动修改/清空了折扣。</li>
+<li><strong>为何搜索「回头客」无结果？</strong>搜索仅匹配名称与备注，不匹配标签。</li>
+</ul></div>
+  </div>
+  <aside class="toc" id="toc"><div class="tt">本篇目录</div><div class="toc-item"><a class="lvl2" href="#sec-0">客户列表</a></div><div class="toc-item"><a class="lvl2" href="#sec-1">消费总额、下单次数、平均时薪的计算</a><div class="toc-sub"><a class="lvl3" href="#sec-1-0">数字的刷新时机</a></div></div><div class="toc-item"><a class="lvl2" href="#sec-2">VIP 与默认折扣</a></div><div class="toc-item"><a class="lvl2" href="#sec-3">客户详情页</a></div><div class="toc-item"><a class="lvl2" href="#sec-4">常见疑问</a></div></aside>
+</div>
+<script src="pagefind/pagefind-ui.js"></script>
+<script>
+window.addEventListener('DOMContentLoaded', function(){
+  if(window.PagefindUI){
+    var ui = new PagefindUI({
+      element: "#search",
+      baseUrl: "/oimimo-scheduler/",
+      showSubResults: false,
+      showImages: false,
+      translations: { placeholder: "搜索使用说明…（/ 或 Ctrl+K）" }
+    });
+    // 键盘快捷键：/ 或 Ctrl+K 唤起
+    document.addEventListener('keydown', function(e){
+      var inInput = e.target && (e.target.tagName==='INPUT' || e.target.tagName==='TEXTAREA');
+      if((e.key==='/' && !inInput) || (e.key==='k' && (e.ctrlKey||e.metaKey))){
+        e.preventDefault();
+        var pf = document.querySelector('.pagefind-ui__search-input');
+        if(pf){ pf.focus(); pf.scrollIntoView({behavior:'smooth',block:'center'}); }
+      }
+    });
+  }
+});
+// 目录当前位置高亮（scrollspy）+ h3 子级折叠
+(function(){
+  var main = document.querySelector('.main');
+  var toc = document.getElementById('toc');
+  if(!main || !toc) return;
+  var items = [].slice.call(toc.querySelectorAll('.toc-item'));   // 一级节
+  if(!items.length) return;
+  var lvl2 = items.map(function(it){ return it.querySelector('a.lvl2'); }); // 一级链接
+  var subs = items.map(function(it){ return it.querySelector('.toc-sub'); }); // 子级容器
+  function activate(idx){
+    items.forEach(function(it, i){
+      var open = (i === idx);
+      it.classList.toggle('active', open);
+      if(subs[i]) subs[i].classList.toggle('open', open);
+    });
+  }
+  // 点击一级链接：切换展开（滚动定位由浏览器锚点完成）
+  items.forEach(function(it, i){
+    var a = it.querySelector('a.lvl2');
+    if(!a) return;
+    a.addEventListener('click', function(){
+      var willOpen = !it.classList.contains('active');
+      it.classList.toggle('active', willOpen);
+      if(subs[i]) subs[i].classList.toggle('open', willOpen);
+    });
+  });
+  var ticking = false;
+  function update(){
+    ticking = false;
+    var top = main.getBoundingClientRect().top + Math.round(main.clientHeight * 0.25);
+    var idx = 0;
+    for(var i = 0; i < lvl2.length; i++){
+      var a = lvl2[i];
+      var el = a ? document.getElementById(a.getAttribute('href').slice(1)) : null;
+      if(el && el.getBoundingClientRect().top <= top) idx = i;
+    }
+    var lastEl = lvl2[lvl2.length-1] ? document.getElementById(lvl2[lvl2.length-1].getAttribute('href').slice(1)) : null;
+    if(lastEl && main.scrollTop + main.clientHeight >= main.scrollHeight - 4 && lastEl.getBoundingClientRect().top < main.getBoundingClientRect().top + main.clientHeight){
+      idx = lvl2.length - 1;
+    }
+    activate(idx);
+  }
+  main.addEventListener('scroll', function(){
+    if(!ticking){ ticking = true; requestAnimationFrame(update); }
+  }, {passive:true});
+  update();
+})();
+</script>
+</body>
+</html>

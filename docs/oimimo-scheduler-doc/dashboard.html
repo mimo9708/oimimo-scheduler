@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>主页 · oimimo scheduler</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="pagefind/pagefind-ui.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">oimimo scheduler<small>使用说明</small></div>
+    <nav class="nav"><a class="home" href="index.html">首页</a><a class="home" href="overview.html">统计口径对照总览</a><a class="home" href="quick.html">快速上手</a><div class="nav-group">按页面</div><a class="item" href="new-order.html">新建订单</a><a class="item" href="order-detail.html">订单详情</a><a class="item" href="order-edit.html">订单编辑</a><a class="item" href="order-quickview.html">订单速览</a><a class="item" href="order-list.html">排单列表</a><a class="item" href="kanban.html">看板视图</a><a class="item" href="calendar.html">日历视图</a><a class="item" href="income.html">收入看板</a><a class="item class="active"" href="dashboard.html">主页</a><a class="item" href="customers.html">客户管理</a><a class="item" href="templates.html">模板管理</a><a class="item" href="gallery.html">画廊</a><a class="item" href="trash.html">回收站</a><a class="item" href="tools.html">小工具平台</a><a class="item" href="settings.html">设置页面</a></nav>
+  </aside>
+  <div class="main">
+    <div class="search-wrap">
+      <div class="searchbox" id="search" data-pagefind-ui></div>
+    </div>
+    <div class="content"><div class="breadcrumb"><a href="index.html">首页</a> › 主页</div><h1>主页</h1><p class="lead">软件启动后的首页。自上而下四块：统计卡片（5 个关键数字）、项目时间线（甘特图）、本周排单与逾期订单、尾款台账。四块各自独立计算、互不影响，同一订单出现在多处属正常。</p><div class="fig"><div class="fig-head">界面图示 · 主页顶部</div><img src="assets/images/主页-使用图示-顶部.png" alt="主页顶部" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>①</td><td>本月 ▾ 时间范围按钮</td></tr><tr><td>②</td><td>模块：自定义显示哪些区块</td></tr><tr><td>③</td><td>+ 新建订单</td></tr><tr><td>④</td><td>五张统计卡（进行中/本月到账/逾期/已完成/待收）</td></tr><tr><td>⑤</td><td>项目时间线（甘特条）</td></tr><tr><td>⑥</td><td>显示全部 开关</td></tr><tr><td>⑦</td><td>共 N 条排期（只读）</td></tr><tr><td>⑧</td><td>日/周/月/年 时间粒度</td></tr><tr><td>⑨</td><td>定位今天</td></tr><tr><td>⑩</td><td>甘特区（每行一单，红框=逾期）</td></tr></table></div></div><div class="fig"><div class="fig-head">界面图示 · 主页中段</div><img src="assets/images/主页-使用图示-中段.png" alt="主页中段" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>⑪</td><td>本周排单</td></tr><tr><td>⑫</td><td>逾期订单</td></tr><tr><td>⑬</td><td>本周排单表头</td></tr><tr><td>⑭</td><td>逾期订单表头</td></tr></table></div></div><div class="fig"><div class="fig-head">界面图示 · 主页底部</div><img src="assets/images/主页-使用图示-底部.png" alt="主页底部" loading="lazy"><div class="fig-body"><table><tr><th>编号</th><th>这是什么</th></tr><tr><td>⑮</td><td>尾款台账标题（共 N 笔 · ¥X）</td></tr><tr><td>⑯</td><td>查看全部（展开完整清单）</td></tr><tr><td>⑰</td><td>台账表（只显示挂得最久的 5 条）</td></tr></table></div></div>
+<h2 id="sec-0">统计卡片：5 个数字的含义</h2>
+<p>顶部 5 张卡片展示「本月」范围内的 5 个数字。默认「本月」= 本月 1 日至<strong>月末</strong>（整个自然月，而非截至今日）。点击任意卡片打开该指标的明细清单，卡片数值 = 明细条数/合计，二者必然一致。</p>
+<div class="table-scroll"><table>
+<tr><th>卡片</th><th>含义</th><th>计算方式</th></tr>
+<tr><td>进行中</td><td>当前活跃订单数</td><td>未完成、未退单、未删除，且排期与本月有重叠。<strong>未填排期的订单不计入</strong></td></tr>
+<tr><td>本月到账</td><td>本月实际到账金额（净额）</td><td>一次性收款：完成后按<strong>排期截止日</strong>归月（非实际到账日）；分期：按每笔<strong>实际到账日</strong>记月</td></tr>
+<tr><td>逾期</td><td>超过截止日仍未完成的订单数</td><td><strong>全部历史</strong>，不随「本月/本季」切换变化</td></tr>
+<tr><td>已完成</td><td>本月完成的订单数</td><td>已完成并归档、且排期截止日在本月的订单</td></tr>
+<tr><td>待收金额</td><td>本月活跃订单尚未收到的金额</td><td>范围同「进行中」；一次性收款按<strong>整单应收</strong>计算（不扣已收定金），分期订单按「应收 − 已到账」计算</td></tr>
+</table></div>
+
+<h3 id="sec-0-0">几处数据不一致但均正常的示例</h3>
+<ul>
+<li><strong>一次性收款订单，金额记于排期截止日所在月</strong>：例如一次收清订单 #436 于 12-22 到账 4930，排期截止日为 12-25，故记 12 月（截止日在 11 月则记 11 月）。</li>
+<li><strong>分期订单不按排期截止日、而按每笔实际到账日记月</strong>：例如分期订单 #412 的 400 于 12-17 到账、记 12 月；另有订单 #425 的 260 于 10-22 到账、记 10 月。</li>
+<li><strong>未填排期的订单不计「进行中」、不进「待收」</strong>，即便已到账。</li>
+<li><strong>跨月排期只要与本月有重叠即计入</strong>：例如排期 12-30 ~ 01-04 的订单 #437 横跨两月，计入 12 月的「进行中」与「待收」。</li>
+<li><strong>超过截止日仍未完成的订单，同时计入「进行中」「逾期」「待收」</strong>——各指标独立计算，重叠属正常。</li>
+<li><strong>待收不扣已收定金</strong>（一次性收款订单）：例如已收定金但未收尾款的订单 #344，待收仍按全款 629 计算。</li>
+</ul>
+
+<h2 id="sec-1">时间范围的切换</h2>
+<div class="table-scroll"><table>
+<tr><th>选项</th><th>范围</th><th>对比对象</th></tr>
+<tr><td>本月（默认）</td><td>本月 1 日 ~ 月末</td><td>与上月对比</td></tr>
+<tr><td>本季</td><td>季初 ~ 季末</td><td>与上季度对比</td></tr>
+<tr><td>本年</td><td>1 月 1 日 ~ 12 月 31 日</td><td>与去年对比</td></tr>
+<tr><td>全部</td><td>不限时间</td><td>无对比</td></tr>
+<tr><td>自定义</td><td>自选起止日期</td><td>无对比</td></tr>
+</table></div>
+<p>点击右上角「本月 ▾」展开面板切换。选择「自定义」需填写起止日期后点击「应用」。<strong>范围选择会记录，刷新/换页保留</strong>。环比百分比规则：上月为 0、本月有数 → 显示 100%；上月本月均 0 → 显示 0%。<strong>上涨为红、下跌为绿</strong>。</p>
+<div class="warn">「逾期」卡不受范围切换影响，始终为全部历史数字；其余 4 张卡随之变化。</div>
+<p>页面右上角「模块」按钮可勾选控制各模块（统计卡片、甘特图、本周排单/逾期订单）的显示或隐藏；统计卡上的小问号（到账 / 待收金额 / 已完成）悬停有口径说明。点击任意卡片打开的明细小票与收入看板共用一个弹窗，小票开着时再触发「订单速览」会进入并排模式（小票贴左、速览贴右，Esc 先关速览）。</p>
+
+<h2 id="sec-2">项目时间线（甘特图）</h2>
+<p>将所有订单排期绘制为甘特条，直观呈现各订单的排期位置。顶部工具条含以下控件：</p>
+<ul>
+<li><strong>显示全部 / 仅进行中</strong>：切换是否显示已完成/已退单订单，默认「仅进行中」。</li>
+<li><strong>共 N 条排期</strong>：只读计数。</li>
+<li><strong>日 / 周 / 月 / 年</strong>：切换时间刻度。</li>
+<li><strong>定位今天</strong>：将时间线滚动至「今天」居中。</li>
+</ul>
+<p>甘特条交互：<strong>单击</strong>弹出气泡（标题、起止日期、进度 + 「速览 / 编辑订单 / 查看订单」）；<strong>双击</strong>打开订单速览；<strong>拖动</strong>直接调整排期，松手即保存。逾期订单的条标记为红色。</p>
+
+<h2 id="sec-3">本周排单</h2>
+<p>排期与本周（周一 ~ 周日）有重叠的<strong>活跃</strong>订单，按截止日升序排列；与统计卡的「本月」范围互不影响。<strong>点击整行打开编辑订单弹窗</strong>（区别于排单列表的「点行跳详情页」），点行内「速览」打开只读速览。</p>
+<div class="table-scroll"><table>
+<tr><th>列</th><th>说明</th></tr>
+<tr><td>客户 / 项目</td><td>订单所属客户与项目名，未填客户显示 -</td></tr>
+<tr><td>阶段</td><td>当前进度（阶段徽标）</td></tr>
+<tr><td>DDL（截止日）</td><td>排期截止日，附「剩余N天 / 今日到期 / 逾期N天」；剩余 3 天内为橙色</td></tr>
+<tr><td>金额</td><td>订单<strong>报价面额（毛额）</strong>，可能与统计卡所用净额不同</td></tr>
+<tr><td>状态</td><td>逾期 / 即将到期（3 天内含今天）/ 正常——<strong>打开页面时实时计算</strong></td></tr>
+</table></div>
+<p>说明：已完成（自动归档）的订单不出现；开始于上周、结束于本周的订单计入本周（如排期 12-01 ~ 12-22 的订单 #341）；下周才开始的订单不计入本周（如 #437 排期 12-30 ~ 01-04，但计入「本月」统计）。今日到期不算逾期，显示「今日到期」。</p>
+
+<h2 id="sec-4">逾期订单</h2>
+<p>所有超过截止日仍未完成、未删除的订单，按截止日升序排列；<strong>不随统计范围切换变化</strong>，与顶部「逾期」卡为同一数值（卡数 = 明细行数）。列含义与「本周排单」相同，金额同为报价面额，截止日红色加粗并附「逾期 N 天」。</p>
+<ul>
+<li>今日到期的订单不算逾期（须严格早于今日）；</li>
+<li>只要未完成、未退单、未删除，无论逾期多久均保留于表中；</li>
+<li>已归档订单不计，即使阶段仍显示进行中；</li>
+<li>同一订单可同时出现于「本周排单」与「逾期表」（如排期在上周、截止日已过的订单 #341），两表各按自身范围展示。</li>
+</ul>
+
+<h2 id="sec-5">尾款台账（默认不显示，需在设置开启）</h2>
+<p>一行 = <strong>一笔尚未收到的收款约定</strong>（一张订单可能有「定金」「尾款」多行，故「笔」数 ≠ 订单数）。覆盖全时间范围，不随统计范围变化。在「设置 → 主页相关开关」开启「尾款台账卡」后显示。</p>
+<div class="table-scroll"><table>
+<tr><th>列</th><th>说明</th></tr>
+<tr><td>客户</td><td>订单客户，未填显示 -</td></tr>
+<tr><td>约定</td><td>该笔款项名称（定金 / 尾款 / 阶段款…）</td></tr>
+<tr><td>金额</td><td>该笔约定金额</td></tr>
+<tr><td>预计回款月</td><td>约定到账时间（如 2026-10），未填显示「未定」</td></tr>
+<tr><td>已挂</td><td>该笔约定挂账时长：自订单完成日（缺省则用截止日，再缺省用创建日）至今天的天数；未来日期显示 0 天</td></tr>
+</table></div>
+<p>表头「共 N 笔 · ¥X」= 未核销约定的总笔数与总额；首页仅显示挂账最久的 5 条，点击「查看全部」跳转订单列表并带「未核销」筛选查看完整清单。点击某行打开该订单速览。要点：已收到的约定不显示；完成或退单订单不再催收；已归档但未完成订单仍显示（如已归档、阶段未到「完成」的订单 #331）。</p>
+
+<h2 id="sec-6">主页四块对照</h2>
+<div class="table-scroll"><table>
+<tr><th>块</th><th>统计对象</th><th>时间范围</th><th>随「本月/本季」切换</th></tr>
+<tr><td>5 张统计卡</td><td>订单 / 收款记录</td><td>默认本月（整月）</td><td>是（逾期卡除外）</td></tr>
+<tr><td>本周排单</td><td>订单</td><td>本周一 ~ 周日</td><td>否</td></tr>
+<tr><td>逾期订单</td><td>订单</td><td>全部历史（截止日已过）</td><td>否</td></tr>
+<tr><td>尾款台账</td><td>收款约定（每行一笔）</td><td>全部未核销</td><td>否</td></tr>
+</table></div></div>
+  </div>
+  <aside class="toc" id="toc"><div class="tt">本篇目录</div><div class="toc-item"><a class="lvl2" href="#sec-0">统计卡片：5 个数字的含义</a><div class="toc-sub"><a class="lvl3" href="#sec-0-0">几处数据不一致但均正常的示例</a></div></div><div class="toc-item"><a class="lvl2" href="#sec-1">时间范围的切换</a></div><div class="toc-item"><a class="lvl2" href="#sec-2">项目时间线（甘特图）</a></div><div class="toc-item"><a class="lvl2" href="#sec-3">本周排单</a></div><div class="toc-item"><a class="lvl2" href="#sec-4">逾期订单</a></div><div class="toc-item"><a class="lvl2" href="#sec-5">尾款台账（默认不显示，需在设置开启）</a></div><div class="toc-item"><a class="lvl2" href="#sec-6">主页四块对照</a></div></aside>
+</div>
+<script src="pagefind/pagefind-ui.js"></script>
+<script>
+window.addEventListener('DOMContentLoaded', function(){
+  if(window.PagefindUI){
+    var ui = new PagefindUI({
+      element: "#search",
+      baseUrl: "/oimimo-scheduler/",
+      showSubResults: false,
+      showImages: false,
+      translations: { placeholder: "搜索使用说明…（/ 或 Ctrl+K）" }
+    });
+    // 键盘快捷键：/ 或 Ctrl+K 唤起
+    document.addEventListener('keydown', function(e){
+      var inInput = e.target && (e.target.tagName==='INPUT' || e.target.tagName==='TEXTAREA');
+      if((e.key==='/' && !inInput) || (e.key==='k' && (e.ctrlKey||e.metaKey))){
+        e.preventDefault();
+        var pf = document.querySelector('.pagefind-ui__search-input');
+        if(pf){ pf.focus(); pf.scrollIntoView({behavior:'smooth',block:'center'}); }
+      }
+    });
+  }
+});
+// 目录当前位置高亮（scrollspy）+ h3 子级折叠
+(function(){
+  var main = document.querySelector('.main');
+  var toc = document.getElementById('toc');
+  if(!main || !toc) return;
+  var items = [].slice.call(toc.querySelectorAll('.toc-item'));   // 一级节
+  if(!items.length) return;
+  var lvl2 = items.map(function(it){ return it.querySelector('a.lvl2'); }); // 一级链接
+  var subs = items.map(function(it){ return it.querySelector('.toc-sub'); }); // 子级容器
+  function activate(idx){
+    items.forEach(function(it, i){
+      var open = (i === idx);
+      it.classList.toggle('active', open);
+      if(subs[i]) subs[i].classList.toggle('open', open);
+    });
+  }
+  // 点击一级链接：切换展开（滚动定位由浏览器锚点完成）
+  items.forEach(function(it, i){
+    var a = it.querySelector('a.lvl2');
+    if(!a) return;
+    a.addEventListener('click', function(){
+      var willOpen = !it.classList.contains('active');
+      it.classList.toggle('active', willOpen);
+      if(subs[i]) subs[i].classList.toggle('open', willOpen);
+    });
+  });
+  var ticking = false;
+  function update(){
+    ticking = false;
+    var top = main.getBoundingClientRect().top + Math.round(main.clientHeight * 0.25);
+    var idx = 0;
+    for(var i = 0; i < lvl2.length; i++){
+      var a = lvl2[i];
+      var el = a ? document.getElementById(a.getAttribute('href').slice(1)) : null;
+      if(el && el.getBoundingClientRect().top <= top) idx = i;
+    }
+    var lastEl = lvl2[lvl2.length-1] ? document.getElementById(lvl2[lvl2.length-1].getAttribute('href').slice(1)) : null;
+    if(lastEl && main.scrollTop + main.clientHeight >= main.scrollHeight - 4 && lastEl.getBoundingClientRect().top < main.getBoundingClientRect().top + main.clientHeight){
+      idx = lvl2.length - 1;
+    }
+    activate(idx);
+  }
+  main.addEventListener('scroll', function(){
+    if(!ticking){ ticking = true; requestAnimationFrame(update); }
+  }, {passive:true});
+  update();
+})();
+</script>
+</body>
+</html>
