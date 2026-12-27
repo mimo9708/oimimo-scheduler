@@ -13,39 +13,63 @@
                     title="筛选" onclick="toggleKanbanFilter()">
                 <i data-lucide="sliders-horizontal" class="nav-icon" style="width:16px;height:16px;"></i>
             </button>
-            <div class="kanban-filter-panel hidden" id="kanban-filter-panel" role="menu" aria-label="看板筛选">
-                <div class="kanban-filter-section">
-                    <div class="kanban-filter-title">显示阶段</div>
-                    {% for stage in columns.keys() %}
-                    <label class="kanban-filter-item">
-                        <input type="checkbox" class="kanban-filter-stage" value="{{ stage }}" checked>
-                        <span>{{ stage|stage_label }}</span>
+            <div class="kanban-filter-panel hidden" id="kanban-filter-panel" role="dialog" aria-label="看板筛选">
+                {# 卡 269：流程为行、阶段双列展开——一眼定位「某流程的某阶段是否显示」 #}
+                <div class="kanban-filter-head">
+                    <span class="kanban-filter-title">显示流程与阶段</span>
+                    <label class="kanban-filter-show-empty">
+                        <input type="checkbox" id="kanban-filter-show-empty">
+                        <span>显示空流程</span>
                     </label>
+                </div>
+                <div class="kanban-filter-flows">
+                    {% for f in filter_flows %}
+                    <div class="kanban-filter-flow-row" data-flow-id="{{ f.flow_id }}"
+                         data-empty="{{ '1' if f.empty else '0' }}">
+                        <label class="kanban-filter-flow-head" title="{{ f.flow_name }}{% if f.empty %}（暂无订单）{% endif %}">
+                            <input type="checkbox" class="kanban-filter-flow" value="{{ f.flow_id }}" checked>
+                            <span class="kanban-filter-flow-name">{{ f.flow_name }}</span>
+                            {% if f.is_default %}<span class="kanban-filter-flow-default" title="默认流程">默认</span>{% endif %}
+                            <span class="kanban-filter-flow-count">{{ f.total }}</span>
+                        </label>
+                        <div class="kanban-filter-stages">
+                            {% for st in f.stages %}
+                            <label class="kanban-filter-stage-item">
+                                <input type="checkbox" class="kanban-filter-stage"
+                                       data-flow-id="{{ f.flow_id }}" value="{{ st.stage_id }}" checked>
+                                <span class="kanban-stage-dot"
+                                      style="background:var(--stage-{{ st.slug }}, var(--color-text-tertiary));"></span>
+                                <span class="kanban-filter-stage-label">{{ st.label }}</span>
+                            </label>
+                            {% endfor %}
+                        </div>
+                    </div>
                     {% endfor %}
                 </div>
-                <div class="kanban-filter-section">
-                    <div class="kanban-filter-title">类型</div>
-                    <label class="kanban-filter-item">
-                        <input type="radio" name="kanban-type" class="kanban-filter-type" value="all" checked>
-                        <span>全部</span>
-                    </label>
-                    <label class="kanban-filter-item">
-                        <input type="radio" name="kanban-type" class="kanban-filter-type" value="commercial">
-                        <span>仅商稿</span>
-                    </label>
-                    <label class="kanban-filter-item">
-                        <input type="radio" name="kanban-type" class="kanban-filter-type" value="personal">
-                        <span>仅个人</span>
-                    </label>
-                </div>
-                <div class="kanban-filter-section">
-                    <label class="kanban-filter-item">
-                        <input type="checkbox" id="kanban-filter-overdue">
-                        <span>仅逾期</span>
-                    </label>
-                </div>
-                <div class="kanban-filter-actions">
-                    <button type="button" class="btn btn-ghost btn-sm" onclick="resetKanbanFilter()">重置</button>
+                <div class="kanban-filter-foot">
+                    <div class="kanban-filter-inline">
+                        <span class="kanban-filter-title">类型</span>
+                        <label class="kanban-filter-item">
+                            <input type="radio" name="kanban-type" class="kanban-filter-type" value="all" checked>
+                            <span>全部</span>
+                        </label>
+                        <label class="kanban-filter-item">
+                            <input type="radio" name="kanban-type" class="kanban-filter-type" value="commercial">
+                            <span>仅商稿</span>
+                        </label>
+                        <label class="kanban-filter-item">
+                            <input type="radio" name="kanban-type" class="kanban-filter-type" value="personal">
+                            <span>仅个人</span>
+                        </label>
+                        <label class="kanban-filter-item">
+                            <input type="checkbox" id="kanban-filter-overdue">
+                            <span>仅逾期</span>
+                        </label>
+                    </div>
+                    <div class="kanban-filter-actions">
+                        <button type="button" class="btn btn-ghost btn-sm" onclick="showAllKanbanStages()">全部显示</button>
+                        <button type="button" class="btn btn-ghost btn-sm" onclick="resetKanbanFilter()">重置</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -53,175 +77,76 @@
     </div>
 </div>
 
+{# Spec 62 卡 268 F1：全部流程被筛掉时的空态提示（由 applyKanbanFilters 控制显隐） #}
+<div id="kanban-empty-tip" class="kanban-empty-tip hidden">
+    当前筛选下没有可显示的流程。可在右上角筛选面板中勾选流程，或打开「显示无订单流程」。
+</div>
+
+{# Spec 62 卡 266：单一「按流程分区」看板。每条泳道只含本流程阶段列，
+   跨泳道不可拖拽（Sortable group 按 flow_id 隔离 + 服务端二次校验）。 #}
 <div class="kanban-board" id="kanban-board">
-    {% for stage, orders in columns.items() %}
-    {% set stage_key = stage %}
-    <div class="kanban-column" data-stage="{{ stage }}" id="col-{{ loop.index }}"{% if not orders %} style="display:none;"{% endif %}>
-        <div class="kanban-column-header">
-            <span class="kanban-column-title">
-                {# Spec12：通用圆点着色，自定义阶段无 emoji 时回退 #}
-                <span class="kanban-stage-dot" style="background:var(--stage-{{ stage|stage_class }}, var(--color-text-tertiary));"></span>
-                {{ stage|stage_label }}
-            </span>
-            <div>
-                <span class="kanban-column-count">{{ orders|length }}</span>
-                <span class="kanban-column-total">
-                    {% set total = orders|sum(attribute='income') %}
-                    {% if total > 0 %}¥{{ "%.0f"|format(total) }}{% endif %}
-                </span>
-            </div>
+    {% for lane in lanes %}
+    <section class="kanban-lane" data-flow-id="{{ lane.flow_id }}" data-flow-name="{{ lane.flow_name }}"
+             data-empty="{{ '1' if lane.total == 0 else '0' }}">
+        <div class="kanban-lane-header">
+            {# 卡 275：折叠按钮——点击只折叠，不触发泳道拖动（Sortable filter） #}
+            <button type="button" class="kanban-lane-toggle" data-flow-id="{{ lane.flow_id }}"
+                    title="折叠/展开此流程" aria-label="折叠/展开此流程"
+                    onclick="event.stopPropagation(); toggleLaneCollapse(this)">
+                <i data-lucide="chevron-down"></i>
+            </button>
+            <span class="kanban-lane-title">{{ lane.flow_name }}</span>
+            {# 卡 269：默认流程徽标——无阶段快照的订单会归入此泳道 #}
+            {% if lane.is_default %}<span class="kanban-lane-default" title="默认流程：无流程快照的订单归入此处">默认</span>{% endif %}
+            {# Spec 62 卡 267：同名流程以阶段路径摘要区分 #}
+            {% if lane.stage_path %}<span class="kanban-lane-path" title="阶段路径">{{ lane.stage_path }}</span>{% endif %}
+            <span class="kanban-lane-count">{{ lane.total }} 单</span>
         </div>
-        {% for order in orders %}
-        {% include "partials/kanban_card.html" %}
-        {% endfor %}
-    </div>
+        <div class="kanban-lane-columns">
+            {% for col in lane.stages %}
+            <div class="kanban-column" data-stage="{{ col.stage_id }}" data-flow-id="{{ lane.flow_id }}"
+                 id="col-{{ lane.flow_id }}-{{ loop.index }}">
+                <div class="kanban-column-header">
+                    <span class="kanban-column-title">
+                        <span class="kanban-stage-dot" style="background:var(--stage-{{ col.slug }}, var(--color-text-tertiary));"></span>
+                        {{ col.label }}
+                    </span>
+                    <div>
+                        <span class="kanban-column-count">{{ col.orders|length }}</span>
+                        <span class="kanban-column-total">
+                            {% set total = col.orders|sum(attribute='income') %}
+                            {% if total > 0 %}¥{{ "%.0f"|format(total) }}{% endif %}
+                        </span>
+                    </div>
+                </div>
+                {% for order in col.orders %}
+                {% include "partials/kanban_card.html" %}
+                {% endfor %}
+            </div>
+            {% endfor %}
+            {% if lane.orphans %}
+            <div class="kanban-column kanban-column-orphan" data-stage="__orphan__" data-flow-id="{{ lane.flow_id }}"
+                 id="col-{{ lane.flow_id }}-orphan">
+                <div class="kanban-column-header">
+                    <span class="kanban-column-title">
+                        <span class="kanban-stage-dot" style="background:var(--color-warning);"></span>
+                        阶段需核对
+                    </span>
+                    <div><span class="kanban-column-count">{{ lane.orphans|length }}</span></div>
+                </div>
+                {% for order in lane.orphans %}
+                {% include "partials/kanban_card.html" %}
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+    </section>
     {% endfor %}
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-// ── 快速阶段切换 ──
-function quickStageSwitch(orderId, newStage) {
-    dirtyFetch('/orders/' + orderId + '/stage', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: 'stage=' + encodeURIComponent(newStage)
-    }).then(function(res) { handleWorkHoursTrigger(res); return res.text(); })
-      .then(function(html) {
-        var oldCard = document.querySelector('.kanban-card[data-order-id="' + orderId + '"]');
-        // 找到目标列
-        var targetCol = document.querySelector('.kanban-column[data-stage="' + newStage + '"]');
-        if (!targetCol) { window.location.reload(); return; }
-        // 插入新卡片到目标列
-        var temp = document.createElement('div');
-        temp.innerHTML = html;
-        var newCard = temp.firstElementChild;
-        targetCol.appendChild(newCard);
-        // 删除旧卡片
-        if (oldCard) oldCard.remove();
-        // 重新初始化拖拽 + 更新统计
-        initKanban();
-        updateKanbanStats();
-        // 移动后的卡片沿用当前筛选
-        if (typeof applyKanbanFilters === 'function') applyKanbanFilters();
-        // 滚动到新卡片
-        newCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        showToast('→ ' + newStage, 'success');
-    }).catch(function() {
-        showToast('更新失败', 'error');
-    });
-}
-
-// 卡 156：DOMContentLoaded → __pageInit，两路径由 app.js runPageInit 统一触发
-window.__pageInit = function() {
-    initKanban();
-    initKanbanFilter();
-};
-
-// ── P18-F5 看板内容筛选（纯客户端显隐 + localStorage 持久） ──
-var KANBAN_FILTER_KEY = 'kanban_filters';
-
-function readKanbanFilters() {
-    try {
-        var raw = localStorage.getItem(KANBAN_FILTER_KEY);
-        if (raw) return JSON.parse(raw);
-    } catch (e) {}
-    return { hiddenStages: [], type: 'all', overdue: false };
-}
-
-function writeKanbanFilters(f) {
-    try { localStorage.setItem(KANBAN_FILTER_KEY, JSON.stringify(f)); } catch (e) {}
-}
-
-// 依据当前筛选对 DOM 增删 .hidden（不请求后端）
-function applyKanbanFilters() {
-    var f = readKanbanFilters();
-    document.querySelectorAll('.kanban-column').forEach(function(col) {
-        var stage = col.getAttribute('data-stage');
-        col.classList.toggle('hidden', f.hiddenStages.indexOf(stage) !== -1);
-    });
-    document.querySelectorAll('.kanban-card').forEach(function(card) {
-        var isCommercial = card.getAttribute('data-commercial') === '1';
-        var isOverdue = card.getAttribute('data-overdue') === '1';
-        var show = true;
-        if (f.type === 'commercial' && !isCommercial) show = false;
-        if (f.type === 'personal' && isCommercial) show = false;
-        if (f.overdue && !isOverdue) show = false;
-        card.classList.toggle('hidden', !show);
-    });
-}
-
-// 用当前筛选状态回填面板控件（加载/重置时调用）
-function syncKanbanFilterUI() {
-    var f = readKanbanFilters();
-    document.querySelectorAll('.kanban-filter-stage').forEach(function(cb) {
-        cb.checked = f.hiddenStages.indexOf(cb.value) === -1;
-    });
-    document.querySelectorAll('.kanban-filter-type').forEach(function(rb) {
-        rb.checked = (rb.value === f.type);
-    });
-    var od = document.getElementById('kanban-filter-overdue');
-    if (od) od.checked = !!f.overdue;
-}
-
-// 面板控件变化 → 收集 → 落库 → 应用
-function onKanbanFilterChange() {
-    var f = { hiddenStages: [], type: 'all', overdue: false };
-    document.querySelectorAll('.kanban-filter-stage').forEach(function(cb) {
-        if (!cb.checked) f.hiddenStages.push(cb.value);
-    });
-    var t = document.querySelector('.kanban-filter-type:checked');
-    if (t) f.type = t.value;
-    var od = document.getElementById('kanban-filter-overdue');
-    if (od) f.overdue = od.checked;
-    writeKanbanFilters(f);
-    applyKanbanFilters();
-}
-
-function toggleKanbanFilter() {
-    var panel = document.getElementById('kanban-filter-panel');
-    var btn = document.getElementById('kanban-filter-btn');
-    if (!panel) return;
-    var willShow = panel.classList.contains('hidden');
-    panel.classList.toggle('hidden', !willShow);
-    btn.setAttribute('aria-expanded', willShow ? 'true' : 'false');
-}
-
-function resetKanbanFilter() {
-    writeKanbanFilters({ hiddenStages: [], type: 'all', overdue: false });
-    syncKanbanFilterUI();
-    applyKanbanFilters();
-}
-
-function initKanbanFilter() {
-    syncKanbanFilterUI();
-    applyKanbanFilters();
-    // 绑定控件变化
-    document.querySelectorAll('.kanban-filter-stage, .kanban-filter-type, #kanban-filter-overdue')
-        .forEach(function(el) { el.addEventListener('change', onKanbanFilterChange); });
-    // 点击面板外区域收起（onceBind：boosted 导航重执行本脚本时防重复挂载）
-    onceBind(document, 'click', 'kanban-filter-outside', function(e) {
-        var wrap = document.getElementById('kanban-filter');
-        var panel = document.getElementById('kanban-filter-panel');
-        if (wrap && panel && !panel.classList.contains('hidden') && !wrap.contains(e.target)) {
-            panel.classList.add('hidden');
-            document.getElementById('kanban-filter-btn').setAttribute('aria-expanded', 'false');
-        }
-    });
-    // Escape 收起面板
-    onceBind(document, 'keydown', 'kanban-filter-esc', function(e) {
-        if (e.key !== 'Escape') return;
-        var panel = document.getElementById('kanban-filter-panel');
-        if (panel && !panel.classList.contains('hidden')) {
-            panel.classList.add('hidden');
-            document.getElementById('kanban-filter-btn').setAttribute('aria-expanded', 'false');
-        }
-    });
-}
-
-// ── 阶段列固定顺序：不提供列拖拽排序 ──
-// 「待开始 → 色稿 → 线稿 → 细化 → 收尾 → 完成 → 退单」为固定工作流，
-// 列头（.kanban-column-header）不作为拖拽手柄，仅卡片可在列间拖拽。
+window.__pageInit = function () { kanbanPageInit(); };
 </script>
 {% endblock %}

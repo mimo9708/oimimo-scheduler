@@ -20,7 +20,7 @@ var RC_PRESETS = {
              paper: '#ffffff', ink: '#111111', titleSize: '1.2rem',  weight: '400',
              letterSpacing: '0.34em', sep: 'dotted', pad: '26px', width: '420px' }
 };
-var DEFAULT_BG = '/static/paper-texture.png';  // D10：无自定义背景时的默认纸纹理
+var DEFAULT_BG = '/static/paper-texture.jpg';  // D10：无自定义背景时的默认纸纹理（JPEG 压缩版 34KB）
 
 // ── 金额格式化（对齐 price_fmt 口径：¥ + 去尾零；小票 0 元显示 ¥0，不转「面议」）──
 function rcFmt(n) {
@@ -134,7 +134,11 @@ var RC_CSS = [
 '    gap: 3px 10px; font-size: 0.85rem; line-height: 1.5; align-items: baseline;',
 '}',
 '.rc-table-head { font-size: 0.74rem; opacity: 0.7; margin-bottom: 7px; letter-spacing: 0.08em; }',
-'.rc-table-head span:nth-child(2), .rc-cell-num { text-align: right; white-space: nowrap; }',
+/* 2026-12-26 修：表头「数量」「小计」折行 —— 原来只给 nth-child(2) 加 nowrap，3/4 列在 auto 列宽下
+   导出快照（computed letter-spacing 内联后字体度量有 1px 差异）会折成两行（数/量、小/计）。
+   整行 nowrap（4 个 span 一字排开）→ 导出与页面观感一致。 */
+'.rc-table-head span { white-space: nowrap; }',
+'.rc-table-head span:nth-child(2), .rc-table-head span:nth-child(3), .rc-table-head span:nth-child(4), .rc-cell-num { text-align: right; white-space: nowrap; }',
 '.rc-row { padding: 3px 0; }',
 '.rc-name { overflow-wrap: anywhere; }',
 '.rc-badge { display: inline-block; margin-left: 6px; padding: 0 4px; border: 1px solid currentColor;',
@@ -236,12 +240,15 @@ function rcRender(host, draft) {
 
     html += '<hr class="rc-sep ' + preset.sep + '">';
 
+    // Spec 40（R15）：「制品」名称可自定义（表头列名/空态/倍率行后缀三处客户可见输出）
+    var itemLabel = String(meta.item_label == null ? '制品' : meta.item_label).trim() || '制品';
+
     var visible = items.filter(filled);
     if (!visible.length) {
-        html += '<div class="rc-empty">— 暂无制品 —</div>';
+        html += '<div class="rc-empty">— 暂无' + esc(itemLabel) + ' —</div>';
     } else {
         html += '<div class="rc-table">' +
-                '<div class="rc-table-head"><span>制品</span><span>单价</span><span>数量</span><span>小计</span></div>';
+                '<div class="rc-table-head"><span>' + esc(itemLabel) + '</span><span>单价</span><span>数量</span><span>小计</span></div>';
         visible.forEach(function(it) {
             var gift = !!it.is_gift;
             var sub = rcItemSub(it);  // Spec 24：含单品倍率与折扣的小计
@@ -283,7 +290,7 @@ function rcRender(host, draft) {
         var mLabel = String(meta.mult_label == null ? '倍率' : meta.mult_label).trim() || '倍率';
         var mExprRaw = meta.mult_expr == null ? '×{n}' : String(meta.mult_expr);
         var mExpr = mExprRaw.split('{n}').join(String(calc.multiplier)).trim();
-        var mText = (mExpr ? mLabel + ' ' + mExpr : mLabel) + '（全部制品）';
+        var mText = (mExpr ? mLabel + ' ' + mExpr : mLabel) + '（全部' + itemLabel + '）';
         html += '<div class="rc-stat-row"><span>' + esc(mText) + '</span><b>' + rcFmt(calc.multed) + '</b></div>';
     }
     if (calc.has_discount) {
@@ -349,6 +356,54 @@ function rcRender(host, draft) {
 
 var EXPORT_SCALE = 2;
 var exporting = false;
+
+// Spec 98 卡 416：导出尺寸档位表（与 tools.js PL_EXPORT_SIZES 同值，5 档）
+var RC_EXPORT_SIZES = [
+    { key: '320',  label: '迷你',     width: 320, scale: 1, est: '约 20–40 KB',   note: '微信小图 / 群聊直发' },
+    { key: '480',  label: '小',       width: 480, scale: 1, est: '约 40–80 KB',   note: '社交平台配图' },
+    { key: '640',  label: '中',       width: 640, scale: 2, est: '约 120–200 KB', note: '浏览、转发（现默认）' },
+    { key: '960',  label: '大',       width: 960, scale: 1, est: '约 180–320 KB', note: '放大看细节（1× 高清）' },
+    { key: '1280', label: '原尺寸 2×', width: 640, scale: 2, est: '约 400–700 KB', note: '打印 / 高清存档' }
+];
+var RC_EXPORT_SIZE_KEY = 'rc_export_size';
+var RC_EXPORT_FMT_KEY = 'rc_export_fmt';
+var RC_EXPORT_WAY_KEY = 'rc_export_way';
+
+function rc_exportOpts(opt) {
+    opt = opt || {};
+    var key = String(opt.sizeKey || '').replace(/[^0-9]/g, '') || '640';
+    var sz = null;
+    for (var i = 0; i < RC_EXPORT_SIZES.length; i++) {
+        if (RC_EXPORT_SIZES[i].key === key) { sz = RC_EXPORT_SIZES[i]; break; }
+    }
+    if (!sz) sz = RC_EXPORT_SIZES[2];
+    var fmt = (opt.fmt || 'png').toLowerCase() === 'jpg' ? 'jpg' : 'png';
+    var scale = opt.scale ? Number(opt.scale) : sz.scale;
+    return {
+        sizeKey: sz.key, width: sz.width, scale: scale, fmt: fmt,
+        mime: fmt === 'jpg' ? 'image/jpeg' : 'image/png',
+        quality: fmt === 'jpg' ? 0.82 : undefined,
+        label: sz.label, way: opt.way || 'dl'
+    };
+}
+function rc_exportExt(o) { return '.' + (o.fmt === 'jpg' ? 'jpg' : 'png'); }
+function rc_exportFileBase(o) { return '小票-' + dateStamp() + '-' + o.sizeKey + '-' + o.label; }
+function rc_exportReadPrefs() {
+    var sizeKey = '640', fmt = 'png', way = 'dl';
+    try {
+        if (localStorage.getItem(RC_EXPORT_SIZE_KEY)) sizeKey = String(localStorage.getItem(RC_EXPORT_SIZE_KEY));
+        if (localStorage.getItem(RC_EXPORT_FMT_KEY) === 'jpg') fmt = 'jpg';
+        if (localStorage.getItem(RC_EXPORT_WAY_KEY) === 'print') way = 'print';
+    } catch (e) {}
+    return { sizeKey: sizeKey, fmt: fmt, way: way };
+}
+function rc_exportWritePrefs(o) {
+    try {
+        if (o && o.sizeKey) localStorage.setItem(RC_EXPORT_SIZE_KEY, o.sizeKey);
+        if (o && o.fmt) localStorage.setItem(RC_EXPORT_FMT_KEY, o.fmt);
+        if (o && o.way) localStorage.setItem(RC_EXPORT_WAY_KEY, o.way);
+    } catch (e) {}
+}
 
 /* 跳过属性黑名单（2026-08-13 导出 PNG 错位修复）：
    1) 尺寸快照类：width/height（原有）+ inline-size/block-size + min-/max- 逻辑尺寸 + flex-basis。
@@ -423,8 +478,13 @@ function buildStyledClone(src) {
 }
 
 // 任意外部图片 → data-URI（同源 fetch，防 foreignObject 画布污染）
+// Spec 36 卡 191：fetch 对 404 不 reject，必须显式校验 r.ok，否则 404 页 text/html
+// 会被转成 data:text/html 写入 img.src，导出 PNG 渲染破图图标（.catch 永不触发）
 function fetchAsDataUri(url) {
-    return fetch(url).then(function(r) { return r.blob(); })
+    return fetch(url).then(function(r) {
+        if (!r.ok) return Promise.reject(new Error('HTTP ' + r.status));
+        return r.blob();
+    })
         .then(function(blob) {
             return new Promise(function(resolve, reject) {
                 var fr = new FileReader();
@@ -485,7 +545,12 @@ function _drawZigzagEdge(ctx, width, height, scale) {
     ctx.restore();
 }
 
-function rcRenderToBlob() {
+// Spec 98 卡 416：rcRenderToBlob(opt) —— opt 可传 {sizeKey,width,scale,fmt,quality}；
+// 不传 = 旧行为（2× PNG，版式宽 = 纸张原宽）。
+// 版式宽固定 = 纸张原宽（小票等宽字体不做窄档重排，重排会挤爆）；档位只改输出像素
+// 输出宽 = width * scale；用 drawImage(image,0,0,outW,outH) 目标矩形直画（避免 ctx.scale 空白）。
+function rcRenderToBlob(opt) {
+    var o = rc_exportOpts(opt || {});
     var src = document.querySelector('#rc-app .rc-paper');
     if (!src) return Promise.reject(new Error('小票未渲染'));
     var bgSrcUrl = window.getComputedStyle(src).backgroundImage;
@@ -493,6 +558,7 @@ function rcRenderToBlob() {
     var clone = buildStyledClone(src);
     var w = src.clientWidth;
     var h = src.clientHeight;
+    if (!w || !h) return Promise.reject(new Error('小票尺寸为 0'));
     return inlineBackground(clone, m ? m[1] : null)
         .then(function() { return inlineImages(clone); })
         .then(function() {
@@ -504,18 +570,28 @@ function rcRenderToBlob() {
             return new Promise(function(resolve, reject) {
                 var image = new Image();
                 image.onload = function() {
-                    var canvas = document.createElement('canvas');
-                    canvas.width = w * EXPORT_SCALE;
-                    canvas.height = h * EXPORT_SCALE;
-                    var ctx = canvas.getContext('2d');
-                    ctx.scale(EXPORT_SCALE, EXPORT_SCALE);
-                    ctx.drawImage(image, 0, 0);
-                    // Spec 28 D6（Task 128）：zigzag 启用时 canvas 层补绘锯齿；
-                    // ctx 已按 EXPORT_SCALE 缩放，以 CSS 像素坐标（scale=1）绘制即等效参数同步放大
-                    if (src.classList.contains('rc-zigzag')) _drawZigzagEdge(ctx, w, h, 1);
-                    canvas.toBlob(function(blob) {
-                        if (blob) resolve(blob); else reject(new Error('toBlob failed'));
-                    }, 'image/png');
+                    var outW = Math.max(1, Math.round(o.width * o.scale));
+                    var outH = Math.max(1, Math.round(h * outW / w));
+                    requestAnimationFrame(function() {
+                        var canvas = document.createElement('canvas');
+                        canvas.width = outW;
+                        canvas.height = outH;
+                        var ctx = canvas.getContext('2d');
+                        if (o.fmt === 'jpg') { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, outW, outH); }
+                        ctx.drawImage(image, 0, 0, outW, outH);
+                        // Spec 28 D6（Task 128）：zigzag 启用时 canvas 层补绘锯齿；
+                        // 以 CSS 像素坐标（scale=1）按输出宽比例缩放绘制
+                        if (src.classList.contains('rc-zigzag')) {
+                            ctx.save();
+                            ctx.scale(outW / w, outW / w);
+                            _drawZigzagEdge(ctx, w, h, 1);
+                            ctx.restore();
+                        }
+                        canvas.toBlob(function(blob) {
+                            if (blob && blob.size > 0) resolve(blob);
+                            else reject(new Error('toBlob failed'));
+                        }, o.mime, o.quality);
+                    });
                 };
                 image.onerror = function() { reject(new Error('svg render failed')); };
                 image.src = dataUrl;
@@ -530,64 +606,258 @@ function dateStamp() {
 }
 
 function withBusy(btn, fn) {
-    if (exporting) return;
+    if (exporting) { showToast('正在导出中，请稍候…', 'info'); return Promise.resolve(); }
     exporting = true;
     if (btn) btn.disabled = true;
-    fn().catch(function(err) {
-        console.error('[receipt export]', err);
-        showToast('导出失败：' + (err && err.message ? err.message : '未知错误'), 'error');
-    }).then(function() {
+    var finish = function() {
         exporting = false;
         if (btn) btn.disabled = false;
+    };
+    var p;
+    try {
+        p = fn();
+    } catch (err) {
+        finish();
+        console.error('[receipt export]', err);
+        showToast('导出失败：' + (err && err.message ? err.message : '未知错误'), 'error');
+        return Promise.resolve();
+    }
+    return Promise.resolve(p).then(function(v) {
+        finish();
+        return v;
+    }, function(err) {
+        finish();
+        console.error('[receipt export]', err);
+        showToast('导出失败：' + (err && err.message ? err.message : '未知错误'), 'error');
+        throw err;
     });
 }
 
-function downloadBlob(blob) {
+function downloadBlob(blob, name) {
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = '小票-' + dateStamp() + '.png';
+    a.download = name || ('小票-' + dateStamp() + '.png');
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(function() { URL.revokeObjectURL(a.href); }, 3000);
 }
 
-window.rc_downloadPng = function(btn) {
+window.rc_downloadPng = function(btn, opt) {
     withBusy(btn, function() {
-        return rcRenderToBlob().then(function(blob) {
-            downloadBlob(blob);
-            showToast('PNG 已下载', 'success');
+        var o = rc_exportOpts(opt || rc_exportReadPrefs());
+        return rcRenderToBlob(o).then(function(blob) {
+            downloadBlob(blob, rc_exportFileBase(o) + rc_exportExt(o));
+            showToast((o.fmt === 'jpg' ? 'JPG' : 'PNG') + ' 已下载（' + o.label + '）', 'success');
         });
     });
 };
 
-window.rc_copyImage = function(btn) {
+// Spec 98 卡 416：复制图片 —— opt 可传档位；失败给提示，不再静默改成下载（对齐价目表）
+window.rc_copyImage = function(btn, opt) {
     withBusy(btn, function() {
+        var o = rc_exportOpts(opt || rc_exportReadPrefs());
         if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
-            // 浏览器不支持图片剪贴板 → 回退下载（价目表同款处理）
-            return rcRenderToBlob().then(function(blob) {
-                downloadBlob(blob);
-                showToast('当前浏览器不支持复制图片，已改为下载', 'info');
-            });
+            showToast('当前浏览器不支持复制图片，请使用「导出」下载', 'error');
+            return Promise.resolve();
         }
-        return rcRenderToBlob().then(function(blob) {
+        return rcRenderToBlob(o).then(function(blob) {
             return navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
         }).then(function() {
-            showToast('图片已复制到剪贴板', 'success');
-        }).catch(function() {
-            // 剪贴板权限失败 → 回退下载
-            return rcRenderToBlob().then(function(blob) {
-                downloadBlob(blob);
-                showToast('复制失败，已改为下载', 'info');
-            });
+            showToast('小票已复制到剪贴板（' + o.label + ' · ' + Math.round(o.width * o.scale) + 'px 宽）', 'success');
+        }).catch(function(err) {
+            var msg = (err && err.message) ? err.message : '';
+            if (/not focused|not allowed|denied/i.test(msg)) {
+                showToast('复制失败：请先点一下页面任意处（让窗口获得焦点）后重试', 'error');
+            } else {
+                showToast('复制失败：' + (msg || '请重试或改用「导出」'), 'error');
+            }
+            throw err;
         });
     });
 };
+
+// Spec 98 卡 416：打印方式（@media print 样式不动；走 window.print()）
+window.rc_printReceipt = function(btn, opt) {
+    withBusy(btn, function() {
+        window.print();
+        showToast('已打开打印面板', 'info');
+        return Promise.resolve();
+    });
+};
+
+/* ══════════════════════════════════════════════════════════
+   Spec 98 卡 418：导出弹窗交互 + 「导出 ?」问号说明卡
+   - 工具栏按钮 → rc_openExportDialog(mode) → openCenterModal(服务端片段)
+   - 弹窗内选尺寸/导出方式/格式/倍率 → 确认调 rc_downloadPng / rc_printReceipt / rc_copyImage
+   - 说明文字统一收进 <template id="rc-export-tips">（整组只放一个问号）
+   ══════════════════════════════════════════════════════════ */
+var _rcExportMode = 'dl';
+var _rcExportBusy = false;
+
+function rc_exportDialogPick() {
+    var dlg = document.getElementById('rc-export-dialog');
+    if (!dlg) return null;
+    var sizeOn = dlg.querySelector('.rc-exp-size.on');
+    var fmtOn = dlg.querySelector('#rc-export-fmt button.on');
+    var scaleOn = dlg.querySelector('#rc-export-scale button.on');
+    var wayOn = dlg.querySelector('#rc-export-way button.on');
+    return {
+        sizeKey: sizeOn ? sizeOn.getAttribute('data-size-key') : '640',
+        sizeLabel: sizeOn ? sizeOn.getAttribute('data-size-label') : '中',
+        fmt: fmtOn ? fmtOn.getAttribute('data-fmt') : 'png',
+        scale: scaleOn ? scaleOn.getAttribute('data-scale') : '',
+        way: wayOn ? wayOn.getAttribute('data-way') : 'dl'
+    };
+}
+
+window.rc_exportSyncConfirm = function() {
+    var dlg = document.getElementById('rc-export-dialog');
+    if (!dlg) return;
+    var pick = rc_exportDialogPick();
+    if (!pick) return;
+    var o = rc_exportOpts({ sizeKey: pick.sizeKey, fmt: pick.fmt, scale: pick.scale, way: pick.way });
+    var cap = document.getElementById('rc-export-cap');
+    if (cap) cap.textContent = o.label + ' · ' + o.width + ' 宽 · ' + Math.round(o.width * o.scale) + 'px@' + o.scale + '× · ' + (o.fmt === 'jpg' ? 'JPG' : 'PNG');
+    var est = document.getElementById('rc-export-est');
+    if (est) {
+        var sz = null;
+        for (var i = 0; i < RC_EXPORT_SIZES.length; i++) if (RC_EXPORT_SIZES[i].key === o.sizeKey) { sz = RC_EXPORT_SIZES[i]; break; }
+        est.textContent = sz ? ('预估：' + sz.est + '（仅示意，实际以导出为准）') : '';
+    }
+    var hintEl = document.getElementById('rc-export-scale-hint');
+    if (hintEl) hintEl.textContent = pick.scale ? ('手动 ' + pick.scale + '×（像素 ' + Math.round(o.width * o.scale) + 'px 宽）') : '按档位：迷你/小/大 1×，中/原尺寸 2×';
+    var wayHint = document.getElementById('rc-export-way-hint');
+    if (wayHint) wayHint.textContent = (pick.way === 'print')
+        ? '调起浏览器打印面板（只打小票区，白底黑字省墨）'
+        : '生成图片文件存到本地（文件名带档位）';
+    // 复制模式：剪贴板只接受 PNG → 隐藏高级区；尺寸仍可选
+    var advBlk = document.getElementById('rc-export-adv-blk');
+    if (advBlk) advBlk.hidden = (_rcExportMode === 'copy');
+    var btn = document.getElementById('rc-export-confirm');
+    if (btn && !_rcExportBusy) {
+        if (_rcExportMode === 'copy') btn.textContent = '复制到剪贴板（' + o.label + '）';
+        else if (pick.way === 'print') btn.textContent = '打印（' + o.label + '）';
+        else btn.textContent = '下载（' + o.label + '）';
+    }
+};
+
+window.rc_exportPickSize = function(el) {
+    var box = el.closest('#rc-export-sizes');
+    if (!box) return;
+    box.querySelectorAll('.rc-exp-size').forEach(function(b) { b.classList.toggle('on', b === el); });
+    window.rc_exportSyncConfirm();
+};
+window.rc_exportPickWay = function(way) {
+    var box = document.getElementById('rc-export-way');
+    if (!box) return;
+    box.querySelectorAll('button').forEach(function(b) { b.classList.toggle('on', b.getAttribute('data-way') === way); });
+    window.rc_exportSyncConfirm();
+};
+window.rc_exportPickFmt = function(fmt) {
+    var box = document.getElementById('rc-export-fmt');
+    if (!box) return;
+    box.querySelectorAll('button').forEach(function(b) { b.classList.toggle('on', b.getAttribute('data-fmt') === fmt); });
+    window.rc_exportSyncConfirm();
+};
+window.rc_exportPickScale = function(scale) {
+    var box = document.getElementById('rc-export-scale');
+    if (!box) return;
+    box.querySelectorAll('button').forEach(function(b) { b.classList.toggle('on', b.getAttribute('data-scale') === scale); });
+    window.rc_exportSyncConfirm();
+};
+
+// 打开导出弹窗：mode = dl | copy（print 走弹窗内「导出方式」；标题按模式）
+window.rc_openExportDialog = function(mode) {
+    mode = (mode === 'copy') ? 'copy' : 'dl';
+    _rcExportMode = mode;
+    var prefs = rc_exportReadPrefs();
+    var url = '/tools/receipt/export-dialog?mode=' + encodeURIComponent(mode)
+        + '&size=' + encodeURIComponent(prefs.sizeKey)
+        + '&fmt=' + encodeURIComponent(prefs.fmt)
+        + '&way=' + encodeURIComponent(prefs.way);
+    openCenterModal(url, mode === 'copy' ? '复制图片' : '导出小票');
+};
+
+// 弹窗就绪后（htmx 注入 #center-modal-body）初始化标签/主按钮（以服务端 data-mode 为准）
+document.addEventListener('htmx:afterSwap', function(e) {
+    var t = e.detail && e.detail.target;
+    if (t && t.id === 'center-modal-body' && document.getElementById('rc-export-dialog')) {
+        var dlg = document.getElementById('rc-export-dialog');
+        var dm = dlg.getAttribute('data-mode');
+        _rcExportMode = (dm === 'copy') ? 'copy' : 'dl';
+        window.rc_exportSyncConfirm();
+    }
+});
+
+window.rc_exportConfirm = function() {
+    var dlg = document.getElementById('rc-export-dialog');
+    if (!dlg || _rcExportBusy) return;
+    var pick = rc_exportDialogPick();
+    if (!pick) return;
+    var effFmt = (_rcExportMode === 'copy') ? 'png' : pick.fmt;
+    var o = rc_exportOpts({ sizeKey: pick.sizeKey, fmt: effFmt, scale: pick.scale, way: pick.way });
+    _rcExportBusy = true;
+    var btn = document.getElementById('rc-export-confirm');
+    var oldText = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = (_rcExportMode === 'copy') ? '复制中…' : '导出中…'; }
+    var finish = function(ok) {
+        _rcExportBusy = false;
+        if (btn) { btn.disabled = false; btn.textContent = oldText; }
+        if (ok && typeof closeCenterModal === 'function') closeCenterModal();
+    };
+    rc_exportWritePrefs(o);
+    var p;
+    if (_rcExportMode === 'copy') p = window.rc_copyImage(null, o);
+    else if (pick.way === 'print') p = window.rc_printReceipt(null, o);
+    else p = window.rc_downloadPng(null, o);
+    if (p && typeof p.then === 'function') {
+        p.then(function() { finish(true); }, function() { finish(false); });
+    } else {
+        setTimeout(function() { finish(true); }, 600);
+    }
+};
+
+// 「导出 ?」说明卡：统一从 <template id="rc-export-tips"> 取文案（key: export/way/size/fmt/copy）
+window.rc_exportShowTip = function(anchor, key) {
+    var tpl = document.getElementById('rc-export-tips');
+    var pop = document.getElementById('rc-export-tip-pop');
+    if (!tpl || !pop) return;
+    var frag = null;
+    var nodes = tpl.content ? tpl.content.querySelectorAll('[data-tip-key]') : tpl.querySelectorAll('[data-tip-key]');
+    for (var i = 0; i < nodes.length; i++) {
+        if (nodes[i].getAttribute('data-tip-key') === key) { frag = nodes[i]; break; }
+    }
+    if (!frag) return;
+    pop.innerHTML = frag.innerHTML || '导出说明';
+    pop.hidden = false;
+    var r = anchor.getBoundingClientRect();
+    var w = Math.min(340, window.innerWidth - 24);
+    var left = Math.max(12, Math.min(window.innerWidth - w - 12, r.left - 8));
+    pop.style.left = left + 'px';
+    pop.style.top = (r.bottom + 8) + 'px';
+    var h = pop.offsetHeight || 120;
+    if (r.bottom + 8 + h > window.innerHeight - 10) pop.style.top = (r.top - h - 8) + 'px';
+    pop.style.maxWidth = w + 'px';
+};
+window.rc_exportHideTip = function() {
+    var pop = document.getElementById('rc-export-tip-pop');
+    if (pop) pop.hidden = true;
+};
+document.addEventListener('click', function(e) {
+    var pop = document.getElementById('rc-export-tip-pop');
+    if (pop && !pop.hidden && !(e.target.closest && e.target.closest('.rc-export-tip'))) pop.hidden = true;
+});
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') window.rc_exportHideTip();
+});
 
 window.rcCalc = rcCalc;
 window.rcFmt = rcFmt;
 window.rcRender = rcRender;
 window.RC_PRESETS = RC_PRESETS;
+window.RC_EXPORT_SIZES = RC_EXPORT_SIZES;
+window.rc_exportOpts = rc_exportOpts;
 })();
 
 /* ═══ 编辑模式（卡 96 T23.12-14）：左栏全控件 + 右栏实时预览 + 草稿整体保存（D4）═══ */
@@ -794,7 +1064,8 @@ window.rcEditorInit = function() {
     // 2026-08-13 用户需求 2b：mult_label/mult_expr 整单倍率行文案（空串 expr=不显示乘数）
     [['rc-f-shop', 'shop_name'], ['rc-f-sub', 'subtitle'], ['rc-f-no', 'order_no'],
      ['rc-f-date', 'order_date'], ['rc-f-contact', 'contact'], ['rc-f-footer', 'footer'],
-     ['rc-f-multlabel', 'mult_label'], ['rc-f-multexpr', 'mult_expr']]
+     ['rc-f-multlabel', 'mult_label'], ['rc-f-multexpr', 'mult_expr'],
+     ['rc-f-itemlabel', 'item_label']]
         .forEach(function(pair) {
             var el = $(pair[0]);
             if (!el) return;  // 防 DOM 缺失时整个编辑器初始化崩（控件可选）
@@ -904,7 +1175,7 @@ window.rcEditorInit = function() {
         } else {
             thumb.hidden = true; $('rc-img-del').hidden = true;
         }
-        $('rc-bg-img').src = state.style.bg_path ? '/uploads/' + state.style.bg_path : '/static/paper-texture.png';
+        $('rc-bg-img').src = state.style.bg_path ? '/uploads/' + state.style.bg_path : '/static/paper-texture.jpg';
         // 2026-08-13 用户需求 3：footer 插图缩略图 + 模式 radio 同步
         var fthumb = $('rc-fimg-thumb');
         if (fthumb) {
@@ -1066,7 +1337,8 @@ window.rcEditorInit = function() {
             // 深拷贝：存引用会被后续编辑污染（实测：改墨色后应用模板无法还原）
             style: JSON.parse(JSON.stringify(state.style)),
             texts: { shop_name: state.meta.shop_name || '', subtitle: state.meta.subtitle || '',
-                     contact: state.meta.contact || '', footer: state.meta.footer || '' }
+                     contact: state.meta.contact || '', footer: state.meta.footer || '',
+                     item_label: state.meta.item_label || '' }
         };
         dirtyFetch('/tools/receipt/templates', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1108,7 +1380,7 @@ window.rcEditorInit = function() {
                     }
                     if (d.bg_fallback) state.style.bg_path = '';
                     var texts = cfg.texts || {};
-                    ['shop_name', 'subtitle', 'contact', 'footer'].forEach(function(k) {
+                    ['shop_name', 'subtitle', 'contact', 'footer', 'item_label'].forEach(function(k) {
                         if (texts[k] != null) state.meta[k] = texts[k];
                     });
                     fillMetaControls(); syncStyleControls(); preview(); setDirty();
@@ -1151,6 +1423,9 @@ window.rcEditorInit = function() {
         // 2026-08-13 用户需求 2b：整单倍率行文案回写（null → 默认值，与渲染/后端口径一致）
         $('rc-f-multlabel').value = state.meta.mult_label == null ? '倍率' : state.meta.mult_label;
         $('rc-f-multexpr').value = state.meta.mult_expr == null ? '×{n}' : state.meta.mult_expr;
+        // Spec 40（R15）：「制品」名称回写（null → 默认「制品」，与渲染/后端口径一致）
+        var _il = $('rc-f-itemlabel');
+        if (_il) _il.value = state.meta.item_label == null ? '制品' : state.meta.item_label;
         $('rc-f-mult').value = state.meta.multiplier == null ? 1 : state.meta.multiplier;
         syncMetaDiscControls();  // Spec 24：折扣形态下拉 + 折扣值（含 disabled/placeholder）
         $('rc-f-dep').value = state.meta.deposit || 0;
@@ -1203,7 +1478,7 @@ window.rcPreviewSidebarInit = function() {
                 }
                 if (d.bg_fallback) window.RC_DRAFT.style.bg_path = '';
                 var texts = cfg.texts || {};
-                ['shop_name', 'subtitle', 'contact', 'footer'].forEach(function(k) {
+                ['shop_name', 'subtitle', 'contact', 'footer', 'item_label'].forEach(function(k) {
                     if (texts[k] != null) window.RC_DRAFT.meta[k] = texts[k];
                 });
                 rcRender(appHost, window.RC_DRAFT);

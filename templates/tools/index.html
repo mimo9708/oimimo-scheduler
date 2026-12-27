@@ -40,12 +40,12 @@
     {% endfor %}
 </div>
 <div class="empty-state hidden" id="tool-search-empty" style="padding:48px 16px;">
-    <div class="empty-state-icon">🔍</div>
+    <div class="empty-state-icon"><i data-lucide="search"></i></div>
     <div class="empty-state-text">没有匹配的工具</div>
 </div>
 {% else %}
 <div class="empty-state" style="padding:64px 16px;">
-    <div class="empty-state-icon">🧩</div>
+    <div class="empty-state-icon"><i data-lucide="puzzle"></i></div>
     <div class="empty-state-text">还没有安装任何小工具</div>
     <div style="font-size:0.8rem;color:var(--color-text-tertiary);margin-top:6px;max-width:420px;line-height:1.6;">
         内置工具会随版本更新逐步加入；也欢迎自制小工具——第三方开发规范见
@@ -185,88 +185,6 @@
     }
 </style>
 <script>
-(function() {
-    // ── 最近使用横条（D3）──
-    function renderRecentTools() {
-        var wrap = document.getElementById('recent-tools');
-        var listEl = document.getElementById('recent-tools-list');
-        if (!wrap || !listEl) return;
-        var list = [];
-        try { list = JSON.parse(localStorage.getItem('recent_tools') || '[]'); } catch (e) {}
-        if (!Array.isArray(list) || !list.length) { wrap.classList.add('hidden'); return; }
-        listEl.innerHTML = '';
-        list.forEach(function(t) {
-            if (!t || !t.slug) return;
-            var a = document.createElement('a');
-            a.className = 'recent-tool-link';
-            a.href = t.url || ('/tools/' + t.slug + '/');
-            var icon = document.createElement('i');
-            icon.setAttribute('data-lucide', t.icon || 'puzzle');
-            a.appendChild(icon);
-            a.appendChild(document.createTextNode(t.name || t.slug));
-            listEl.appendChild(a);
-        });
-        wrap.classList.remove('hidden');
-        if (window.lucide) lucide.createIcons();
-    }
-    renderRecentTools();
-
-    // ── 搜索（防抖 200ms，前端过滤 name/desc，D2）+ 分组 chip ──
-    var kw = '', group = '';
-    var timer = null;
-
-    function applyFilter() {
-        var cards = document.querySelectorAll('#tool-grid .tool-card');
-        var visible = 0;
-        cards.forEach(function(card) {
-            var name = card.dataset.name || '';
-            var desc = card.dataset.desc || '';
-            var okKw = !kw || name.toLowerCase().indexOf(kw) !== -1 || desc.toLowerCase().indexOf(kw) !== -1;
-            var okGroup = !group || card.dataset.group === group;
-            var show = okKw && okGroup;
-            card.classList.toggle('hidden', !show);
-            if (show) visible++;
-            // 命中高亮（先 textContent 再构造，禁 innerHTML 拼接）
-            highlightNode(card.querySelector('.tool-card-name'), name, kw);
-            highlightNode(card.querySelector('.tool-card-desc'), desc, kw);
-        });
-        var empty = document.getElementById('tool-search-empty');
-        if (empty) empty.classList.toggle('hidden', visible > 0 || !cards.length);
-    }
-
-    function highlightNode(el, text, keyword) {
-        if (!el) return;
-        el.textContent = '';
-        if (!keyword) { el.textContent = text; return; }
-        var lower = text.toLowerCase(), k = keyword.toLowerCase(), idx = 0, pos;
-        while ((pos = lower.indexOf(k, idx)) !== -1) {
-            el.appendChild(document.createTextNode(text.slice(idx, pos)));
-            var m = document.createElement('mark');
-            m.textContent = text.slice(pos, pos + k.length);
-            el.appendChild(m);
-            idx = pos + k.length;
-        }
-        el.appendChild(document.createTextNode(text.slice(idx)));
-    }
-
-    var searchInput = document.getElementById('tool-search');
-    if (searchInput) {
-        searchInput.addEventListener('input', function() {
-            clearTimeout(timer);
-            timer = setTimeout(function() {
-                kw = searchInput.value.trim().toLowerCase();
-                applyFilter();
-            }, 200);
-        });
-    }
-    document.querySelectorAll('#tool-chips .tool-chip').forEach(function(chip) {
-        chip.addEventListener('click', function() {
-            document.querySelectorAll('#tool-chips .tool-chip').forEach(function(c) { c.classList.remove('active'); });
-            chip.classList.add('active');
-            group = chip.dataset.group || '';
-            applyFilter();
-        });
-    });
-})();
+window.__pageInit = function () { toolsIndexPageInit(); };
 </script>
 {% endblock %}

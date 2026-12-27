@@ -1,0 +1,59 @@
+{# 2026-12-23：编辑弹窗顶部订单状态条（阶段 / 收款 / 到账摘要 / 完成态）——抽出供
+   /orders/<id>/structure/panel 局部刷新复用（约定增删后「定金已收/尾款已收」双勾选
+   要随结构推导结果切换）。
+   依赖上下文：order、wf_calc、plan_structure、dep_plan_state、bal_plan_state、PAYMENT_CHOICES。 #}
+{% set _ps = order.payment_status %}
+{% set _done = (order.current_stage|stage_code) == 'completed' or _ps == 'settled' %}
+{% set _wc = wf_calc|default(none) %}
+{% from "partials/_wf_macros.html" import money %}
+<div class="edit-status-bar" aria-label="订单状态总览" data-display-view-only>
+    <div class="edit-status-field">
+        <label class="edit-status-label" for="status-stage">当前阶段</label>
+        <select id="status-stage" data-status-stage aria-label="当前阶段">
+            {% for s in order._stage_flow_parsed %}
+            <option value="{{ s.name }}" {% if (order.current_stage|stage_code) == (s.name|stage_code) %}selected{% endif %}>{{ s.name|stage_label }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="edit-status-field">
+        <label class="edit-status-label" for="status-payment">收款</label>
+        {% if plan_structure and plan_structure.kind == 'deposit' %}
+        {# Spec 87：定金模式 → 定金/尾款双勾选（勾=确认到账，到账金额自动算） #}
+        <div class="edit-status-checks" data-dep-checks data-order-id="{{ order.id }}">
+            <label class="edit-status-check">
+                <input type="checkbox" data-check-kind="deposit"
+                       {% if dep_plan_state == 'settled' %}checked{% endif %}>
+                <span>定金已收</span>
+            </label>
+            <label class="edit-status-check">
+                <input type="checkbox" data-check-kind="balance"
+                       {% if bal_plan_state == 'settled' %}checked{% endif %}>
+                <span>尾款已收</span>
+            </label>
+        </div>
+        <select id="status-payment" data-status-payment aria-label="收款状态" hidden>
+            {% for s in PAYMENT_CHOICES %}
+            <option value="{{ s.code }}" {% if _ps == s.code %}selected{% endif %}>{{ s.label }}</option>
+            {% endfor %}
+        </select>
+        {% else %}
+        <select id="status-payment" data-status-payment aria-label="收款状态">
+            {% for s in PAYMENT_CHOICES %}
+            <option value="{{ s.code }}" {% if _ps == s.code %}selected{% endif %}>{{ s.label }}</option>
+            {% endfor %}
+        </select>
+        {% endif %}
+    </div>
+    <div class="edit-status-field edit-status-field--amount">
+        <span class="edit-status-label">到账 <span class="edit-status-num"><strong>{{ money(_wc.received) }}</strong> / {{ money(_wc.net) }}</span></span>
+        <div class="edit-status-progress">
+            <div class="ledger-track"><div class="ledger-fill" style="width:{{ [(_wc.received / _wc.net * 100) if _wc.net else 0, 100]|min }}%;"></div></div>
+            {% if _wc.pending > 0 %}<span class="edit-status-due">还差 {{ money(_wc.pending) }}</span>{% else %}<span class="edit-status-due edit-status-due--ok">已收清</span>{% endif %}
+        </div>
+        {# Spec 85（卡 365）：已结算但无到账流水 —— 把矛盾显性化（不改数据） #}
+        {% if _ps == 'settled' and _wc.received < _wc.net - 0.01 %}
+        <span class="edit-status-warn">⚠ 已结算但无到账流水（到账 {{ money(_wc.received) }} / 应收 {{ money(_wc.net) }}）——请核对收款记录</span>
+        {% endif %}
+    </div>
+    <span class="complete-pill {{ 'done' if _done else 'todo' }}" data-status-complete>{{ '✓ 已完成' if _done else '○ 未完成' }}</span>
+</div>

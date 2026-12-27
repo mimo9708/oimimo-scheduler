@@ -1,0 +1,45 @@
+{# 价目分类表单（新建 / 重命名复用）— 2026-12-23
+   mode='new' 显示「分类名」；mode='rename' 预填原名并说明会同步改名项目。 #}
+{% set is_rename = (mode == 'rename') %}
+{% set action_url = ('/tools/pricelist/categories/' ~ (cat.name|e|urlencode) ~ '/rename') if is_rename else '/tools/pricelist/categories/new' %}
+<form class="pl-cat-form" method="post" action="{{ action_url }}" hx-post="{{ action_url }}"
+      hx-target="#center-modal-body" hx-swap="innerHTML"
+      onsubmit="event.preventDefault(); pl_submitCategoryForm(this);">
+    <input type="hidden" name="preset_id" value="{{ preset_id|default('') }}">
+    {% if error_text %}
+    <div class="pl-form-error">{{ error_text|e }}</div>
+    {% endif %}
+    <div class="pl-form-row">
+        <label class="pl-form-label" for="pl-cat-name-input">{{ '新分类名' if is_rename else '分类名' }}</label>
+        <input id="pl-cat-name-input" type="text" name="name" class="pl-form-input" maxlength="50"
+               required value="{{ ((cat.new_name if (cat and cat.new_name) else (cat.name if cat else '')))|e }}"
+               placeholder="例如：头像 / 半身 / 插画">
+        {% if is_rename %}
+        <div class="pl-form-hint">重命名后，这个分类下的项目会一并改到新名字下。</div>
+        {% else %}
+        <div class="pl-form-hint">先建分类，再往里面加项目；空分类也会留在编辑列表里，可随时添加。</div>
+        {% endif %}
+    </div>
+    <div class="pl-form-actions">
+        <button type="button" class="btn btn-ghost" onclick="closeCenterModal()">取消</button>
+        <button type="submit" class="btn btn-primary">{{ '重命名' if is_rename else '创建分类' }}</button>
+    </div>
+</form>
+<style>
+    .pl-cat-form { display: flex; flex-direction: column; gap: var(--space-md); }
+    .pl-form-error {
+        padding: 8px 12px; border-radius: var(--radius-sm);
+        background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+        color: var(--color-danger); font-size: 0.8rem;
+    }
+    .pl-form-row { display: flex; flex-direction: column; gap: 5px; }
+    .pl-form-label { font-size: 0.8rem; font-weight: 600; color: var(--color-text-secondary); }
+    .pl-form-input {
+        padding: 8px 12px; border: 1px solid var(--color-border);
+        border-radius: var(--radius-md); background: var(--color-bg);
+        color: var(--color-text); font-size: 0.86rem; font-family: inherit;
+    }
+    .pl-form-input:focus { outline: none; border-color: var(--color-border-strong); }
+    .pl-form-hint { font-size: 0.74rem; color: var(--color-text-tertiary); }
+    .pl-form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: var(--space-xs); }
+</style>

@@ -1,0 +1,61 @@
+{# Spec 44 阶段 2：阶段流程分区公共片段（五套订单/模板表单共用，A02）。
+   入参：
+     F              — 值来源（None/dict/Row；时间轴渲染用）
+     PFX            — 元素 id 前缀（page/inline/modal/modal-edit/tpl）
+     TIMELINE       — 是否渲染阶段时间轴（编辑态三套；新建无快照不显示）
+     PRESET_EMPTY   — 预设空选项三态：keep（编辑态「保持当前流程」）/ none（模板「不指定」）/
+                      未传（新建态无空选项，首流程默认选中）
+     PRESET_LABEL   — 预设标签文案（默认「阶段流程」；编辑态传「切换阶段流程」）
+     COMPACT        — 紧凑样式（编辑弹窗：小号 tertiary 标签 + 0.85rem 下拉）
+     STAGE_SELECT   — 是否渲染阶段下拉（默认 true；form.html 传 false——
+                      其阶段格在 form-row-3 内与 DDL/收款同行，另行 include 叶子片段）
+     FLOW_STAGES    — 编辑态流程快照（order._stage_flow_parsed）；choices 模式未传
+     STAGE_SEL      — choices 模式选中 code
+     STAGE_LABEL    — 阶段下拉标签（默认「阶段」）
+     ORIGINAL_FLOW  — 隐藏字段原始快照 JSON 文本（编辑态 tojson / 模板 d.stage_flow / 新建 ''）；
+                      同时写入 value 与 data-original-flow（供 JS「保持当前流程」恢复）
+     AUTOMATCH      — 编辑态自动匹配预设（仅 templates_form）
+   预设切换由 app.js stageFlowPresetChange 统一处理（change on [data-stage-flow-preset]）：
+   重建阶段选项、保留当前阶段、退单项 value 取配置 refund code（D9，替代陈旧 '退单' 字面量）。 #}
+{% set _compact = COMPACT is defined and COMPACT %}
+{% set _lbl_style = 'font-size:0.78rem;color:var(--color-text-tertiary);' if _compact else '' %}
+{% set _sel_style = 'font-size:0.85rem;' if _compact else '' %}
+{% set _mb = '8px' if _compact else 'var(--space-sm)' %}
+{% set _of = ORIGINAL_FLOW|default('') %}
+{% if TIMELINE is defined and TIMELINE %}
+{% from "partials/_stage_timeline.html" import stage_timeline %}
+<div class="stage-timeline-compact" style="margin-bottom:8px;">
+    {{ stage_timeline(F) }}
+</div>
+{% endif %}
+{% if PRESET_EMPTY is defined and PRESET_EMPTY %}
+{# 空选项态：keep = 保持当前流程；none = 不指定 #}
+<div class="form-group" style="margin-bottom:{{ _mb }};">
+    <label style="{{ _lbl_style }}">{{ PRESET_LABEL|default('切换阶段流程') }}</label>
+    <select data-stage-flow-preset data-preset-empty="{{ PRESET_EMPTY }}"
+            id="{{ PFX }}-stage-flow-preset" style="{{ _sel_style }}">
+        <option value="" selected>{% if PRESET_EMPTY == 'keep' %}— 保持当前流程 —{% else %}— 不指定 —{% endif %}</option>
+        {% for f in STAGE_FLOWS %}
+        <option value="{{ loop.index0 }}">{{ f.name|e }}</option>
+        {% endfor %}
+    </select>
+</div>
+{% else %}
+{# 新建态：无空选项，首流程默认选中（初始化时由 JS 同步 hidden + 阶段选项） #}
+<div class="form-group" style="margin-bottom:{{ _mb }};">
+    <label for="{{ PFX }}-stage-flow-preset" style="{{ _lbl_style }}">{{ PRESET_LABEL|default('阶段流程') }}</label>
+    <select data-stage-flow-preset id="{{ PFX }}-stage-flow-preset" style="{{ _sel_style }}">
+        {% for f in STAGE_FLOWS %}
+        <option value="{{ loop.index0 }}" {% if loop.first %}selected{% endif %}>{{ f.name|e }}</option>
+        {% endfor %}
+    </select>
+</div>
+{% endif %}
+{# value 与 data-original-flow 同文：前者随单提交，后者供「保持当前流程」恢复。
+   |e 对 tojson 产物（Markup）是恒等操作，对模板原始 JSON 串转义单引号防属性截断。 #}
+<input type="hidden" name="stage_flow" data-stage-flow-hidden id="{{ PFX }}-stage-flow-hidden"
+       data-original-flow='{{ _of|e }}' value='{{ _of|e }}'
+       {% if AUTOMATCH is defined and AUTOMATCH %}data-stage-flow-automatch{% endif %}>
+{% if STAGE_SELECT is not defined or STAGE_SELECT %}
+{% include "orders/partials/_stage_select.html" %}
+{% endif %}

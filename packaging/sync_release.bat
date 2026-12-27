@@ -22,23 +22,26 @@ if not exist "%SRC%\launcher.py" (
 )
 
 echo.
-echo [1/4] 同步核心代码文件...
+echo [1/5] 同步核心代码文件...
 robocopy "%SRC%" "%DST%" app.py db.py models.py image_processor.py launcher.py requirements.txt run.bat /NJH /NJS /NDL /NP
 
-echo [2/4] 同步 templates\ （镜像模式，自动删除已废弃文件）...
+echo [2/5] 同步 services\ 业务逻辑层（镜像模式，v1.5.1 起 app.py/db.py 依赖）...
+robocopy "%SRC%\services" "%DST%\services" /MIR /XD __pycache__ /NJH /NJS /NDL /NP
+
+echo [3/5] 同步 templates\ （镜像模式，自动删除已废弃文件）...
 robocopy "%SRC%\templates" "%DST%\templates" /MIR /XF stats_lab.html /NJH /NJS /NDL /NP
 
-echo [3/4] 同步 static\ （镜像模式，排除调试截图）...
+echo [4/5] 同步 static\ （镜像模式，排除调试截图）...
 robocopy "%SRC%\static" "%DST%\static" /MIR /XF receipt_*.png tooltip_test.png _verify_*.png /NJH /NJS /NDL /NP
 
-echo [4/4] 同步 docs\ 三份架构文档...
+echo [5/5] 同步 docs\ 三份架构文档...
 robocopy "%SRC%" "%DST%\docs" ARCHITECTURE.md DESIGN.md PROJECT.md /NJH /NJS /NDL /NP
 
 echo.
 echo ============================================================
 echo  同步完成。以下内容【不会】被同步（按设计排除）：
 echo    - orders.db / *.db.bak_* / oimimo.db（数据库，含隐私）
-echo    - uploads\ exports\ logs\ __pycache__\
+echo    - uploads\ exports\ logs\ data\ tests\ backups\ __pycache__\（白名单拷贝，天然排除）
 echo    - 开发版 CHANGELOG.md（上传版单独维护面向用户的版本记录）
 echo    - templates\stats_lab.html（开发版专用功能，不进入上传版）
 echo    - _verify_*.png / receipt_*.png 等调试截图

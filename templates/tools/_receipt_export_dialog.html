@@ -1,0 +1,140 @@
+{# Spec 98 卡 417：小票打印机导出弹窗（服务端片段，openCenterModal 注入 #center-modal-body）
+   形态对齐价目表 Spec 97 弹窗：左选右看（导出方式 / 尺寸 5 档 / 高级（格式+倍率）/ 右侧成品预览 / 底栏）。
+   交互归 receipt.js：rc_openExportDialog / rc_exportPickSize|Way|Fmt|Scale / rc_exportSyncConfirm / rc_exportConfirm。
+   问号弹窗内用就地小气泡（.rc-exp-tip），文案统一取页面内 <template id="rc-export-tips"> 的 key。
+   自带 .rc-exp-* 样式（自包含：不依赖价目表页面已加载的 .pl-exp-* 样式）。 #}
+<div id="rc-export-dialog" data-mode="{{ mode }}"
+
+     data-default-size="{{ default_size }}"
+     data-default-fmt="{{ default_fmt }}"
+     data-default-way="{{ default_way }}">
+  <div class="rc-exp-pane">
+    <div class="rc-exp-left">
+      {% if mode != 'copy' %}
+      <div class="rc-exp-blk">
+        <div class="rc-exp-blk-t">导出方式
+          <span class="tip-trigger rc-exp-tip" data-tip-key="way"
+                onmouseenter="rc_exportShowTip(this,'way')" onmouseleave="rc_exportHideTip()"
+                onclick="event.stopPropagation();rc_exportShowTip(this,'way')">?</span>
+        </div>
+        <div class="rc-exp-seg rc-exp-way" id="rc-export-way">
+          <button type="button" class="{{ 'on' if default_way != 'print' else '' }}" data-way="dl" onclick="rc_exportPickWay('dl')">下载 PNG</button>
+          <button type="button" class="{{ 'on' if default_way == 'print' else '' }}" data-way="print" onclick="rc_exportPickWay('print')">打印</button>
+        </div>
+        <div class="rc-exp-way-hint" id="rc-export-way-hint"></div>
+      </div>
+      {% endif %}
+
+      <div class="rc-exp-blk">
+        <div class="rc-exp-blk-t">尺寸
+          <span class="tip-trigger rc-exp-tip" data-tip-key="size"
+                onmouseenter="rc_exportShowTip(this,'size')" onmouseleave="rc_exportHideTip()"
+                onclick="event.stopPropagation();rc_exportShowTip(this,'size')">?</span>
+        </div>
+        <div class="rc-exp-sizes" id="rc-export-sizes">
+          {% for s in sizes %}
+          <button type="button" class="rc-exp-size{{ ' on' if s.key == default_size else '' }}"
+                  data-size-key="{{ s.key }}" data-size-label="{{ s.label }}"
+                  data-size-note="{{ s.note }}"
+                  onclick="rc_exportPickSize(this)">
+            <div class="t">{{ s.label }} <span class="px">{{ s.out }}px 宽</span></div>
+            <div class="d">{{ s.note }}</div>
+            <div class="est">{{ s.est }}</div>
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="rc-exp-blk" id="rc-export-adv-blk">
+        <div class="rc-exp-blk-t">高级
+          <span class="tip-trigger rc-exp-tip" data-tip-key="fmt"
+                onmouseenter="rc_exportShowTip(this,'fmt')" onmouseleave="rc_exportHideTip()"
+                onclick="event.stopPropagation();rc_exportShowTip(this,'fmt')">?</span>
+        </div>
+        <div class="rc-exp-row"><span class="lab">格式</span>
+          <div class="rc-exp-seg" id="rc-export-fmt">
+            <button type="button" class="{{ 'on' if default_fmt == 'png' else '' }}" data-fmt="png" onclick="rc_exportPickFmt('png')">PNG（无损）</button>
+            <button type="button" class="{{ 'on' if default_fmt == 'jpg' else '' }}" data-fmt="jpg" onclick="rc_exportPickFmt('jpg')">JPG（更小）</button>
+          </div>
+        </div>
+        <div class="rc-exp-row"><span class="lab">倍率</span>
+          <div class="rc-exp-seg" id="rc-export-scale">
+            <button type="button" data-scale="1" onclick="rc_exportPickScale('1')">1×</button>
+            <button type="button" class="on" data-scale="" onclick="rc_exportPickScale('')">按档位</button>
+          </div>
+          <span class="rc-exp-scale-hint" id="rc-export-scale-hint">按档位：迷你/小/大 1×，中/原尺寸 2×</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="rc-exp-right">
+      <div class="rc-exp-blk-t">成品预览</div>
+      <div class="rc-exp-preview">
+        <div class="rc-exp-frame">
+          <div class="rc-exp-doc">
+            <div class="m-title">{{ (meta.shop_name or '— 未命名小店 —')|e }}</div>
+            <div class="m-sub">COMMISSION · RECEIPT</div>
+            {% if preview_items %}
+            {% for it in preview_items %}
+            <div class="m-item">
+              <div class="m-item-head"><span class="m-item-name">{{ it.name|e }}</span><span class="m-price">×{{ it.qty }}</span></div>
+            </div>
+            {% endfor %}
+            {% else %}
+            <div class="m-item"><div class="m-item-head"><span class="m-item-name">还没有小票项目</span></div></div>
+            {% endif %}
+            <div class="m-note">{{ (meta.footer or '')|e }}</div>
+          </div>
+        </div>
+        <div class="rc-exp-cap" id="rc-export-cap"></div>
+        <div class="rc-exp-est" id="rc-export-est"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="rc-exp-actions">
+    <button type="button" class="btn btn-ghost" onclick="closeCenterModal()">取消</button>
+    <button type="button" class="btn btn-primary" id="rc-export-confirm" onclick="rc_exportConfirm()">下载</button>
+  </div>
+</div>
+<div class="rc-exp-tip-pop" id="rc-export-tip-pop" hidden></div>
+
+{# 弹窗内就地小气泡：从页面 <template id="rc-export-tips"> 取 HTML（缺省时给兜底句） #}
+<style>
+    #rc-export-dialog { display: flex; flex-direction: column; gap: var(--space-md); }
+    #rc-export-dialog .rc-exp-pane { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); gap: var(--space-lg); align-items: start; }
+    @media (max-width: 860px) { #rc-export-dialog .rc-exp-pane { grid-template-columns: 1fr; } }
+    #rc-export-dialog .rc-exp-blk + .rc-exp-blk { margin-top: var(--space-md); }
+    #rc-export-dialog .rc-exp-blk-t { font-size: .78rem; font-weight: 700; color: var(--color-text-secondary); letter-spacing: .04em; margin-bottom: 7px; display: flex; align-items: center; gap: 4px; }
+    #rc-export-dialog .rc-exp-sizes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    #rc-export-dialog .rc-exp-size { position: relative; text-align: left; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); padding: 8px 10px 9px; cursor: pointer; transition: border-color .12s, box-shadow .12s; }
+    #rc-export-dialog .rc-exp-size:hover { border-color: var(--color-border-strong); }
+    #rc-export-dialog .rc-exp-size.on { border-color: var(--color-text); box-shadow: 0 0 0 1px var(--color-text); }
+    #rc-export-dialog .rc-exp-size .t { display: flex; align-items: center; gap: 6px; font-size: .84rem; font-weight: 700; }
+    #rc-export-dialog .rc-exp-size .px { font-size: .68rem; font-weight: 500; color: var(--color-text-tertiary); font-family: var(--font-mono); }
+    #rc-export-dialog .rc-exp-size .d { font-size: .7rem; color: var(--color-text-tertiary); margin-top: 1px; }
+    #rc-export-dialog .rc-exp-size .est { font-size: .66rem; color: var(--color-text-secondary); margin-top: 4px; font-family: var(--font-mono); }
+    #rc-export-dialog .rc-exp-seg { display: inline-flex; align-items: stretch; border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; background: var(--color-surface); }
+    #rc-export-dialog .rc-exp-seg button { border: 0; background: transparent; padding: 5px 12px; font-size: .78rem; color: var(--color-text-secondary); cursor: pointer; }
+    #rc-export-dialog .rc-exp-seg button + button { border-left: 1px solid var(--color-border); }
+    #rc-export-dialog .rc-exp-seg button:hover { background: var(--color-hover); color: var(--color-text); }
+    #rc-export-dialog .rc-exp-seg button.on { background: var(--color-text); color: #fff; }
+    #rc-export-dialog .rc-exp-row { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
+    #rc-export-dialog .rc-exp-row .lab { font-size: .72rem; color: var(--color-text-tertiary); width: 34px; flex: none; }
+    #rc-export-dialog .rc-exp-scale-hint { font-size: .68rem; color: var(--color-text-tertiary); }
+    #rc-export-dialog .rc-exp-way-hint { font-size: .7rem; color: var(--color-text-tertiary); margin-top: 5px; }
+    #rc-export-dialog .rc-exp-right .rc-exp-preview { background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 220px; }
+    #rc-export-dialog .rc-exp-frame { width: 100%; display: flex; justify-content: center; }
+    #rc-export-dialog .rc-exp-doc { width: 190px; background: #fff; border: 1px solid var(--color-border); border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.08); padding: 10px 12px; font-size: 10px; color: #222; }
+    #rc-export-dialog .rc-exp-doc .m-title { text-align: center; font-weight: 700; font-size: 11px; letter-spacing: .06em; }
+    #rc-export-dialog .rc-exp-doc .m-sub { text-align: center; font-size: 8px; color: #888; letter-spacing: .1em; margin: 2px 0 6px; }
+    #rc-export-dialog .rc-exp-doc .m-item { border-top: 1px dashed #ddd; padding: 3px 0; }
+    #rc-export-dialog .rc-exp-doc .m-item-head { display: flex; justify-content: space-between; gap: 6px; }
+    #rc-export-dialog .rc-exp-doc .m-price { color: #666; font-family: var(--font-mono); }
+    #rc-export-dialog .rc-exp-doc .m-note { border-top: 1px dashed #ddd; margin-top: 6px; padding-top: 4px; text-align: center; font-size: 8px; color: #777; }
+    #rc-export-dialog .rc-exp-cap { font-size: .74rem; color: var(--color-text-secondary); font-family: var(--font-mono); }
+    #rc-export-dialog .rc-exp-est { font-size: .68rem; color: var(--color-text-tertiary); }
+    #rc-export-dialog .rc-exp-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    .rc-exp-tip-pop { position: fixed; z-index: 99999; background: var(--color-text); color: var(--color-surface); font-size: .74rem; line-height: 1.55; padding: 8px 10px; border-radius: var(--radius-md); max-width: 340px; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+    .rc-exp-tip-pop b { color: var(--color-surface); }
+</style>

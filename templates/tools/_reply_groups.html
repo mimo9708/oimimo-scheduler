@@ -16,7 +16,7 @@
               hx-target="#center-modal-body" hx-swap="innerHTML"
               onsubmit="return confirm('删除分组「{{ g.name|e }}」？组内模板将归入「未分组」。');">
             <input type="hidden" name="group_name" value="{{ g.name|e }}">
-            <button type="submit" class="btn btn-ghost btn-sm" style="color:var(--color-danger);">删除分组</button>
+            <button type="submit" class="btn btn-ghost btn-sm c-danger">删除分组</button>
         </form>
         {% endif %}
     </div>

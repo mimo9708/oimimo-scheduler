@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{# Spec 53 卡 241：CSV 规则型导入向导（上传解析 → 字段映射 → 预览确认 → 完成）。
+   四步中后三步由 HTMX 局部替换 #import-panel；端点无 HX-Request 时退化为 JSON。 #}
+{% block title %}导入订单 — oimimo scheduler{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">导入订单</h1>
+        <p style="color:var(--color-text-tertiary);font-size:0.85rem;margin-top:4px;">
+            从 CSV 或 Excel（.xlsx）文件批量创建订单。支持本软件「导出」生成的文件（列名自动匹配），
+            也支持自行整理的表格（另存为 CSV 或 .xlsx）。预览阶段<strong>不会写入任何数据</strong>，
+            确认后才会真正创建订单。本页导入的订单<strong>不含图片</strong>；恢复整机数据请到
+            <a href="/settings#system">设置页导入迁移包</a>。
+        </p>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        {# 步骤条 #}
+        <ol id="import-steps" style="display:flex;gap:var(--space-sm);list-style:none;padding:0;margin:0 0 var(--space-md);flex-wrap:wrap;">
+            <li id="import-step-1" class="import-step is-active"><span class="import-step-num">1</span> 选择文件</li>
+            <li id="import-step-2" class="import-step"><span class="import-step-num">2</span> 字段映射</li>
+            <li id="import-step-3" class="import-step"><span class="import-step-num">3</span> 预览确认</li>
+            <li id="import-step-4" class="import-step"><span class="import-step-num">4</span> 完成</li>
+        </ol>
+
+        {# 第 1 步：上传（初始可见） #}
+        <div id="import-upload">
+            <form hx-post="/import/orders/parse"
+                  hx-encoding="multipart/form-data"
+                  hx-target="#import-panel"
+                  hx-swap="innerHTML"
+                  style="display:flex;flex-direction:column;gap:var(--space-md);">
+                <div style="border:2px dashed var(--color-border);border-radius:var(--radius-md);padding:32px;text-align:center;">
+                    <p style="margin:0 0 12px;font-weight:600;">选择 CSV 或 Excel（.xlsx）文件</p>
+                    <input type="file" name="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required
+                           style="font-size:0.9rem;">
+                    <p style="margin:12px 0 0;font-size:0.78rem;color:var(--color-text-tertiary);">
+                        支持 CSV 与 Excel（.xlsx）；编码自动识别（UTF-8 / 带 BOM / GBK）；数据行上限 {{ max_rows }} 行，超出将提示拆分而非静默截断。
+                    </p>
+                </div>
+                <div style="display:flex;justify-content:flex-end;">
+                    <button type="submit" class="btn btn-primary btn-sm">解析文件</button>
+                </div>
+            </form>
+        </div>
+
+        {# 第 2-4 步：由 HTMX 替换 #}
+        <div id="import-panel"></div>
+    </div>
+</div>
+
+<style>
+.import-step { display:flex;align-items:center;gap:6px;font-size:0.85rem;color:var(--color-text-tertiary); }
+.import-step-num { display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--color-border);font-size:0.75rem; }
+.import-step.is-active { color:var(--color-text);font-weight:600; }
+.import-step.is-active .import-step-num { background:var(--color-primary,#4a6cf7);border-color:var(--color-primary,#4a6cf7);color:#fff; }
+.import-step.is-done { color:var(--color-text-secondary); }
+.import-step.is-done .import-step-num { background:var(--color-border); }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Spec 68 卡 290：页面初始化经 __pageInit 转调（app.js runPageInit 统一入口）；
+// 向导步骤状态切换逻辑在 orders.js importPageInit 内，此处仅单薄调用（Spec 54）。
+window.__pageInit = function () { importPageInit(); };
+</script>
+{% endblock %}

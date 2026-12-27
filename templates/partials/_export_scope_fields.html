@@ -1,0 +1,77 @@
+{# Spec 68 卡 294（模块 D）：三种导出（Markdown/CSV/Excel）共用的导出范围字段。
+   由 _export_csv_modal.html / _export_xlsx_modal.html / _export_md_modal.html include。
+   范围三选一 + 自定义日期区间 + 包含回收站勾选——选项只在此一份定义（单一真源）。 #}
+
+<div>
+    <div class="section-label-mb">导出范围</div>
+    <label style="display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border:1px solid var(--color-border);border-radius:var(--radius-sm);cursor:pointer;margin-bottom:8px;">
+        <input type="radio" name="scope" value="filtered" checked style="margin-top:3px;">
+        <span>
+            <span class="fw-600">当前筛选</span>
+            <span class="hint-block">
+                导出列表页当前筛选结果（含「活跃 / 已归档」视图），与屏幕上看到的订单一致。
+            </span>
+        </span>
+    </label>
+    <label style="display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border:1px solid var(--color-border);border-radius:var(--radius-sm);cursor:pointer;margin-bottom:8px;">
+        <input type="radio" name="scope" value="all" style="margin-top:3px;">
+        <span>
+            <span class="fw-600">全部订单</span>
+            <span class="hint-block">
+                忽略全部筛选条件，导出所有订单（<strong>含已归档</strong>）。
+            </span>
+        </span>
+    </label>
+    <label style="display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border:1px solid var(--color-border);border-radius:var(--radius-sm);cursor:pointer;">
+        <input type="radio" name="scope" value="custom" style="margin-top:3px;">
+        <span>
+            <span class="fw-600">自定义日期区间</span>
+            <span class="hint-block">
+                在当前筛选基础上，再限定下方日期区间（起止可只填一项）。
+            </span>
+        </span>
+    </label>
+</div>
+
+<div style="padding:12px;border:1px dashed var(--color-border);border-radius:var(--radius-sm);">
+    <div style="font-size:0.82rem;color:var(--color-text-tertiary);margin-bottom:8px;">
+        仅在「自定义日期区间」时生效
+    </div>
+    <div style="display:flex;gap:var(--space-sm);flex-wrap:wrap;align-items:center;">
+        <select name="date_field" style="padding:8px 10px;border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:0.88rem;background:var(--color-surface);color:var(--color-text);">
+            <option value="created">按创建日期</option>
+            <option value="completed">按完成日期</option>
+            <option value="scheduled_end">按排单截止</option>
+        </select>
+        <input type="date" name="date_from" aria-label="起始日期"
+               style="padding:7px 10px;border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:0.88rem;background:var(--color-surface);color:var(--color-text);">
+        <span class="c-tertiary">至</span>
+        <input type="date" name="date_to" aria-label="结束日期"
+               style="padding:7px 10px;border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:0.88rem;background:var(--color-surface);color:var(--color-text);">
+    </div>
+</div>
+
+{# Spec 58 阶段 3（口径 4）：「包含回收站订单」勾选，默认不勾选 #}
+<label style="display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border:1px solid var(--color-border);border-radius:var(--radius-sm);cursor:pointer;">
+    <input type="checkbox" id="include-deleted" style="margin-top:3px;">
+    <span>
+        <span class="fw-600">包含回收站订单</span>
+        <span class="hint-block">
+            默认<strong>不含</strong>已删除（回收站）订单；勾选后一并导出，其余筛选与范围条件照常生效。
+        </span>
+    </span>
+</label>
+
+{# Spec 68 卡 295（D9）：附加可选列（仅 CSV / Excel 弹窗显示，默认不勾选） #}
+{% if show_extra_cols %}
+<div style="padding:12px;border:1px dashed var(--color-border);border-radius:var(--radius-sm);">
+    <div style="font-size:0.82rem;color:var(--color-text-tertiary);margin-bottom:8px;">
+        附加列（默认不导出，勾选后在订单表中追加）
+    </div>
+    <label style="display:flex;align-items:center;gap:6px;margin-right:16px;">
+        <input type="checkbox" name="extra" value="1" style="margin-top:0;">
+        <span>手续费率、收款方式、预估工时</span>
+    </label>
+</div>
+{% endif %}
+

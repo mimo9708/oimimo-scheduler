@@ -3,7 +3,7 @@
     {% for o in unscheduled %}
     <div class="pool-card {{ o.current_stage|stage_class }}"
          data-order-id="{{ o.id }}"
-         onclick="openEditDrawer({{ o.id }})">
+         onclick="if(event.detail===1)openQuickView({{ o.id }})">
         <div class="pool-card-title">{{ o.project_name }}</div>
         <div class="pool-card-meta">
             <span>
@@ -13,9 +13,10 @@
             </span>
             <span class="amount">¥{{ "%.0f"|format(o.income) }}</span>
         </div>
-        <div style="font-size:0.72rem;color:var(--color-text-tertiary);margin-top:2px;">
+        <div class="hint-xs">
             {{ o.customer_name or '未分配' }} · {{ o.source|source_label }}
         </div>
+        <button type="button" class="btn-link quickview-btn" onclick="event.stopPropagation(); openQuickView({{ o.id }})">速览</button>
     </div>
     {% endfor %}
 {% else %}
@@ -23,4 +24,8 @@
         <div class="empty-state-icon" style="font-size:2rem;">🎉</div>
         <div class="empty-state-text" style="font-size:0.82rem;">所有订单已排期！</div>
     </div>
+{% endif %}
+{# Spec 50 卡 234：HTMX 局部刷新时同步 chips（单一真源 = filters，服务端派生） #}
+{% if is_htmx %}
+<div id="filter-chips" hx-swap-oob="true">{% include "partials/filter_chips.html" %}</div>
 {% endif %}

@@ -1,0 +1,37 @@
+{# 筛选面板共享宏（Spec 50 卡 234）：列表页与日历页共用，避免两处各写一份。
+   用法：{% from "partials/_filter_macros.html" import date_range, bool_select %}
+   宏不继承外层变量，filters 由调用方显式传入。 #}
+
+{% macro date_range(prefix, label, filters) %}
+<div class="af-field af-field-wide">
+    <label>{{ label }}</label>
+    <span class="af-date-pair">
+        <input type="date" name="{{ prefix }}_from" value="{{ filters.get(prefix ~ '_from', '') }}" title="{{ label }}≥">
+        <span>–</span>
+        <input type="date" name="{{ prefix }}_to" value="{{ filters.get(prefix ~ '_to', '') }}" title="{{ label }}≤">
+    </span>
+</div>
+{% endmacro %}
+
+{% macro bool_select(name, label, filters) %}
+<div class="af-field">
+    <label>{{ label }}</label>
+    <select name="{{ name }}">
+        <option value="">不限</option>
+        <option value="1" {% if filters.get(name) == '1' %}selected{% endif %}>是</option>
+        <option value="0" {% if filters.get(name) == '0' %}selected{% endif %}>否</option>
+    </select>
+</div>
+{% endmacro %}
+
+{% macro enum_select(name, label, options, filters, blank='不限') %}
+<div class="af-field">
+    <label>{{ label }}</label>
+    <select name="{{ name }}">
+        <option value="">{{ blank }}</option>
+        {% for o in options %}
+        <option value="{{ o.code }}" {% if filters.get(name) == o.code|string %}selected{% endif %}>{{ o.label }}</option>
+        {% endfor %}
+    </select>
+</div>
+{% endmacro %}

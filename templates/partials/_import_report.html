@@ -1,0 +1,59 @@
+{# Spec 53 卡 241：第 4 步「导入报告」局部。
+   入参：summary {imported, skipped, failed} / imported [{n,id,name}] / skipped [{n,reason}] /
+   failed [{n,reason}]（payload 与 JSON 响应同构）。 #}
+<div id="import-step4">
+    <h3 style="margin:0 0 var(--space-md);font-size:1rem;">导入结果</h3>
+
+    <div style="display:flex;gap:var(--space-md);flex-wrap:wrap;margin-bottom:var(--space-md);">
+        <div style="flex:1;min-width:140px;padding:12px 16px;border:1px solid var(--color-border);border-radius:var(--radius-md);">
+            <div class="hint">成功导入</div>
+            <div style="font-size:1.5rem;font-weight:700;color:var(--color-success,#2da44e);">{{ summary.imported }}</div>
+        </div>
+        <div style="flex:1;min-width:140px;padding:12px 16px;border:1px solid var(--color-border);border-radius:var(--radius-md);">
+            <div class="hint">跳过</div>
+            <div style="font-size:1.5rem;font-weight:700;color:#b8860b;">{{ summary.skipped }}</div>
+        </div>
+        <div style="flex:1;min-width:140px;padding:12px 16px;border:1px solid var(--color-border);border-radius:var(--radius-md);">
+            <div class="hint">失败</div>
+            <div style="font-size:1.5rem;font-weight:700;color:var(--color-danger,#cf222e);">{{ summary.failed }}</div>
+        </div>
+    </div>
+
+    {% if imported %}
+    <details open class="mb-sm">
+        <summary style="cursor:pointer;font-size:0.88rem;font-weight:600;">已创建的订单（{{ imported | length }}）</summary>
+        <ul style="font-size:0.82rem;line-height:1.8;margin:8px 0 0;padding-left:20px;">
+            {% for r in imported %}
+            <li>第 {{ r.n }} 行 → <a href="/orders/{{ r.id }}" target="_blank">#{{ r.id }}</a> {{ r.name }}</li>
+            {% endfor %}
+        </ul>
+    </details>
+    {% endif %}
+
+    {% if skipped %}
+    <details class="mb-sm">
+        <summary style="cursor:pointer;font-size:0.88rem;font-weight:600;">跳过的行（{{ skipped | length }}）</summary>
+        <ul style="font-size:0.82rem;line-height:1.8;margin:8px 0 0;padding-left:20px;">
+            {% for r in skipped %}
+            <li>第 {{ r.n }} 行：{{ r.reason }}</li>
+            {% endfor %}
+        </ul>
+    </details>
+    {% endif %}
+
+    {% if failed %}
+    <details open class="mb-sm">
+        <summary style="cursor:pointer;font-size:0.88rem;font-weight:600;color:var(--color-danger,#cf222e);">失败的行（{{ failed | length }}）</summary>
+        <ul style="font-size:0.82rem;line-height:1.8;margin:8px 0 0;padding-left:20px;">
+            {% for r in failed %}
+            <li>第 {{ r.n }} 行：{{ r.reason }}</li>
+            {% endfor %}
+        </ul>
+    </details>
+    {% endif %}
+
+    <div style="display:flex;gap:var(--space-sm);margin-top:var(--space-md);">
+        <a href="/orders" class="btn btn-primary btn-sm">返回排单列表查看</a>
+        <a href="/import/orders" class="btn btn-secondary btn-sm">再导入一个文件</a>
+    </div>
+</div>

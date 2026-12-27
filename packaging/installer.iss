@@ -7,7 +7,7 @@
 #define MyAppName "oimimo"
 #define MyAppDisplayName "oimimo scheduler"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.5.0"
+  #define MyAppVersion "1.5.1"
 #endif
 #define MyAppPublisher "oimimo"
 #define MyAppExeName "oimimo.exe"

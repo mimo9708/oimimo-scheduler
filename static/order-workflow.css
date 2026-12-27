@@ -1,0 +1,1706 @@
+/* ═══════════════════════════════════════════════════════════
+   order-workflow.css — Spec 69 卡 308：订单工作流页面视觉 1:1 复刻原型
+   design-prototypes/order-workflow-prototype.html
+
+   - 全部规则限定在 .wf 作用域内（订单详情页 / 订单编辑页根节点），不影响其他页面
+   - 颜色一律走语义变量（兼容多主题）；字号/间距用 rem，默认字号 16px 时与原型 px 值相等
+   - 类名与原型保持一致：section-card / section-heading / section-body / kv-grid / kv-row /
+     subsection / payment-block / record-row / adj-record / form-grid / mode-switch …
+   ═══════════════════════════════════════════════════════════ */
+
+/* ── 作用域根 ─────────────────────────────────────────────── */
+.wf {
+    --wf-radius: var(--radius-lg);        /* 原型 --radius: 8px */
+    --wf-link: var(--color-link);
+    --wf-hover: var(--color-hover);
+    --wf-active: var(--color-active);
+    width: min(1080px, 100%);             /* 原型 .workspace 宽度 */
+    font-size: 0.875rem;                  /* 原型 body 14px */
+    line-height: 1.6;
+    color: var(--color-text);
+}
+.wf,
+.wf * { box-sizing: border-box; }
+.wf .push { margin-left: auto; }
+
+/* ── 文字色工具类（原型 .muted/.secondary/.success/.warning/.danger/.strong/.mono）── */
+.wf .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: inherit; }
+.wf .muted { color: var(--color-text-tertiary); }
+.wf .secondary { color: var(--color-text-secondary); }
+.wf .success { color: var(--color-success); }
+.wf .warning { color: var(--color-warning); }
+.wf .danger { color: var(--color-danger); }
+.wf .strong { font-weight: 650; }
+
+/* ── 页头（原型 .page-header / .eyebrow / h1 / .subtitle / .actions）── */
+.wf .page-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1.25rem;
+    margin-bottom: 1.25rem;
+    flex-wrap: nowrap;
+}
+.wf .eyebrow { margin-bottom: 0.25rem; color: var(--color-text-tertiary); font-size: 0.75rem; }
+.wf h1 {
+    font-size: 1.5rem;
+    line-height: 1.35;
+    font-weight: 650;
+    letter-spacing: -0.025em;
+    color: var(--color-text);
+    margin: 0;
+}
+.wf .subtitle { margin-top: 0.3125rem; color: var(--color-text-secondary); font-size: 0.8125rem; }
+.wf .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; flex-shrink: 0; }
+
+/* 2026-12-24 用户反馈：详情页右上角「编辑订单 / 删除」滚动时一直可见（同编辑页 .form-actions 吸顶）。
+   整条页头（标题 + 按钮）吸顶：只给 .actions 设 sticky 会受 .page-header 自身高度约束而失效。
+   背景用 --color-bg 盖住滚过去的内容；z-index 20 与编辑页 .form-actions 同级。
+   上下 padding 同编辑页 .form-actions 的 0.625rem 0 —— 吸顶时内容不贴视口顶边。 */
+.wf[data-wf-page="detail"] > .page-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--color-bg);
+    padding: 0.625rem 0;
+}
+
+/* ── 按钮（原型 .btn 体系；覆盖 components.css 的同名全局样式）── */
+.wf .btn,
+.wf .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.125rem;                 /* 34px */
+    padding: 0.375rem 0.8125rem;         /* 6px 13px */
+    border: 1px solid var(--color-border-strong);
+    border-radius: 0.3125rem;             /* 5px */
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: 0.8125rem;
+    font-weight: 400;
+    white-space: nowrap;
+    letter-spacing: normal;
+    text-transform: none;
+    box-shadow: none;
+    transform: none;
+    transition: background var(--transition-fast);
+}
+.wf .btn:hover,
+.wf .btn-secondary:hover {
+    background: var(--wf-hover);
+    border-color: var(--color-border-strong);
+    transform: none;
+    box-shadow: none;
+    text-decoration: none;
+}
+.wf .btn-primary,
+.wf .btn-primary:hover {
+    border-color: var(--color-text);
+    background: var(--color-text);
+    color: var(--color-surface);
+}
+.wf .btn-primary:hover { background: var(--color-accent-hover, #2b2b29); transform: none; }
+.wf .btn-quiet,
+.wf .btn-quiet:hover {
+    border-color: transparent;
+    background: transparent;
+    color: var(--color-text-secondary);
+}
+.wf .btn-quiet.btn-danger,
+.wf .btn-quiet.btn-danger:hover { color: var(--color-danger); background: transparent; box-shadow: none; }
+.wf .btn-small,
+.wf .btn-sm {
+    min-height: 1.75rem;                  /* 28px */
+    padding: 0.1875rem 0.5625rem;         /* 3px 9px */
+    font-size: 0.75rem;
+}
+.wf .btn-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--wf-link);
+    font-size: 0.75rem;
+    line-height: 1.5;
+    text-decoration: none;
+}
+.wf .btn-link:hover { text-decoration: underline; }
+.wf .btn-link.btn-payments-del,
+.wf .btn-link.btn-plans-del,
+.wf .btn-link.btn-fee-adj-del { color: var(--wf-link); }
+
+/* ── 分区卡（原型 .section-card / .section-heading / .section-body）── */
+.wf .section-card {
+    margin-bottom: 1rem;
+    /* 不能用 overflow:hidden——原生 <select> 的下拉 popup 会被裁切（Chrome 里下拉列表跟着
+       卡片的裁剪边界走，表单里客户/阶段/折扣取整/收款状态等下拉全部显示不全）。
+       卡片内没有贴圆角的内容，去掉裁剪不影响观感（.section-heading 自带 border-bottom，
+       .section-body 有内边距）。 */
+    overflow: visible;
+    border: 1px solid var(--color-border);
+    border-radius: var(--wf-radius);
+    background: var(--color-surface);
+}
+.wf .section-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.875rem 1.125rem;           /* 14px 18px */
+    border-bottom: 1px solid var(--color-border);
+}
+.wf .section-heading h2 {
+    font-size: 0.875rem;
+    font-weight: 650;
+    color: var(--color-text);
+    letter-spacing: normal;
+    text-transform: none;
+    margin: 0;
+}
+.wf .section-heading p { color: var(--color-text-tertiary); font-size: 0.6875rem; margin: 0; }
+.wf .section-body { padding: 1rem 1.125rem; }
+
+/* ── 键值网格（原型 .kv-grid / .kv-row / .kv-key / .kv-value）── */
+.wf .kv-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 2.25rem;                  /* 36px */
+}
+.wf .kv-row {
+    display: grid;
+    /* Spec 76：键列宽度随字号缩放（rem），大字号下键名不再与值挤压 */
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    align-items: baseline;
+    min-height: 2.4375rem;                /* 39px */
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--color-border);
+    gap: 0 0.75rem;
+}
+/* Spec 91：字段顺序（fields→inline style order）生效；无 data-wf-field 兜底行（如创建时间）默认排后 */
+.wf .kv-grid > .kv-row { order: 100; }
+.wf .kv-grid > .kv-row:nth-last-child(-n+2) { border-bottom: 0; }
+.wf .kv-key {
+    flex: none;
+    width: auto;
+    color: var(--color-text-tertiary);
+    font-size: 0.75rem;
+    white-space: normal;
+}
+.wf .kv-value { min-width: 0; font-size: 0.8125rem; color: var(--color-text); overflow-wrap: anywhere; }
+/* Spec 78：「实收怎么算」成折叠块后横跨两列居中流（原先与实收行并排） */
+.wf .calc-breakdown { grid-column: 1 / -1; }
+.wf .kv-grid > .kv-row:last-child { grid-column: 1; }
+/* 价格区显式分列（对齐原型：总价|定金、尾款|折扣、费用调整|收款方式、实收|实收怎么算、收款）
+   ——平台单/直客单、有无折扣/手续费都不改变左右列归属 */
+.wf .kv-grid > .kv-c1 { grid-column: 1; }
+.wf .kv-grid > .kv-c2 { grid-column: 2; }
+
+/* ── 徽标（原型 .badge 系列）── */
+.wf .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.125rem 0.5rem;             /* 2px 8px */
+    border-radius: 0.25rem;
+    background: var(--color-info-bg);
+    color: var(--color-info);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1.6;
+}
+.wf .badge-neutral { background: var(--wf-hover); color: var(--color-text-secondary); }
+.wf .badge-success { background: var(--color-success-bg); color: var(--color-success); }
+.wf .badge-warning { background: var(--color-warning-bg); color: var(--color-warning); }
+
+/* ── 回收站提示条（原型 .recycle-banner）── */
+.wf .recycle-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.125rem;
+    padding: 0.625rem 0.875rem;           /* 10px 14px */
+    border: 1px solid var(--color-border-strong);
+    border-radius: 0.375rem;
+    background: var(--color-warning-bg);
+    color: var(--color-text);
+    font-size: 0.8125rem;
+}
+.wf .recycle-banner b { font-weight: 650; }
+.wf .recycle-actions { display: flex; gap: 0.5rem; flex-shrink: 0; }
+
+/* ── 阶段时间轴（复用 _stage_timeline 宏的既有 DOM，套原型 .timeline 外观）── */
+.wf .stage-timeline { padding: 0.125rem 0 0; margin: 0.125rem 0 1.25rem; position: relative; }
+.wf .stage-timeline-refund-mark { font-size: 0.6875rem; margin-bottom: 0.25rem; letter-spacing: 0.05em; }
+.wf .stage-timeline-stepper { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: start; }
+.wf .stage-timeline-step {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 0.375rem;                        /* 6px */
+    color: var(--color-text-tertiary);
+    font-size: 0.6875rem;
+    text-align: center;
+    min-width: 0;
+}
+.wf .stage-timeline-step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 6px;
+    left: calc(50% + 8px);
+    width: calc(100% - 16px);
+    height: 1px;
+    background: var(--color-border-strong);
+}
+.wf .stage-timeline-connector-left,
+.wf .stage-timeline-connector-right { display: none; }
+.wf .stage-timeline-dot,
+.wf .stage-timeline-compact .stage-timeline-dot,
+.wf .stage-timeline-step.is-future .stage-timeline-dot {
+    position: relative;
+    z-index: 1;
+    width: 13px;
+    height: 13px;
+    border: 2px solid var(--color-border-strong);
+    border-radius: 50%;
+    background: var(--color-surface);
+    display: block;
+    box-shadow: none;
+    flex-shrink: 0;
+}
+.wf .stage-timeline-dot svg { display: none; }
+.wf .stage-timeline-step.is-past .stage-timeline-dot,
+.wf .stage-timeline.is-done .stage-timeline-step.is-past .stage-timeline-dot {
+    border-color: var(--color-text-secondary);
+    background: var(--color-text-secondary);
+}
+.wf .stage-timeline-step.is-current .stage-timeline-dot,
+.wf .stage-timeline.is-done .stage-timeline-step.is-current .stage-timeline-dot {
+    border: 3px solid var(--color-info);
+    background: var(--color-surface);
+    box-shadow: 0 0 0 3px var(--color-info-bg);
+}
+.wf .stage-timeline-step.is-current .stage-timeline-dot::after,
+.wf .stage-timeline.is-done .stage-timeline-step.is-current .stage-timeline-dot::after,
+.wf .stage-timeline-compact .stage-timeline-step.is-current .stage-timeline-dot::after { content: none; }
+.wf .stage-timeline-step.is-past { color: var(--color-text-secondary); }
+.wf .stage-timeline-step.is-current { color: var(--color-text); font-weight: 600; }
+.wf .stage-timeline-label,
+.wf .stage-timeline-compact .stage-timeline-label {
+    font-size: 0.6875rem;
+    color: inherit;
+    font-weight: inherit;
+    margin-top: 0;
+    text-align: center;
+}
+.wf .stage-timeline-pct,
+.wf .stage-timeline-compact .stage-timeline-pct { display: none; }
+
+/* ── 子分区（原型 .subsection / .subsection-title）── */
+.wf .subsection {
+    margin-top: 1.125rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--color-border);
+}
+.wf .section-body > .subsection:first-child,
+.wf .subsection.is-first { margin-top: 0; padding-top: 0; border-top: 0; }
+.wf .subsection-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.625rem;
+}
+.wf .subsection-title h3 { font-size: 0.8125rem; font-weight: 600; color: var(--color-text); margin: 0; }
+.wf .subsection-title span { color: var(--color-text-tertiary); font-size: 0.6875rem; }
+
+/* ── 备注块（原型 .notes）── */
+.wf .notes {
+    padding: 0.6875rem 0.8125rem;        /* 11px 13px */
+    border-left: 2px solid var(--color-border-strong);
+    background: var(--color-bg);
+    color: var(--color-text-secondary);
+    font-size: 0.8125rem;
+    white-space: pre-wrap;
+    border-radius: 0;
+}
+
+/* ── 作品图片（原型 .gallery / .art / .art-label / .gallery-hidden-badge）── */
+.wf .gallery {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.625rem;                        /* 10px */
+}
+.wf .art,
+.wf .edit-image-thumb {
+    position: relative;
+    display: block;
+    aspect-ratio: 4 / 3;
+    width: auto;
+    height: auto;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 0.3125rem;
+    background: var(--color-bg);
+    color: var(--color-text-secondary);
+    break-inside: auto;
+    margin: 0;
+    transform: none;
+    transition: none;
+    line-height: normal;
+    cursor: pointer;
+}
+.wf .art:hover,
+.wf .edit-image-thumb:hover { transform: none; box-shadow: none; }
+.wf .art img,
+.wf .edit-image-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wf .art-media { display: block; width: 100%; height: 100%; }
+.wf .art-label { position: absolute; left: 8px; bottom: 6px; padding: 1px 5px; border-radius: 3px; font-size: 0.625rem; }
+.wf .gallery-hidden-badge {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    left: auto;
+    padding: 1px 6px;
+    background: color-mix(in srgb, var(--color-text) 72%, transparent);
+    color: var(--color-surface);
+    border-radius: 3px;
+    font-size: 0.625rem;
+    z-index: 2;
+}
+.wf .edit-image-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.625rem; margin-bottom: 0.625rem; }
+.wf .edit-image-list:empty { display: none; }
+.wf .img-gallery-toggle,
+.wf .edit-image-thumb .img-gallery-toggle {
+    position: absolute;
+    left: 8px;
+    bottom: 6px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--color-surface) 85%, transparent);
+    color: var(--color-text);
+    font-size: 0.625rem;
+    gap: 4px;
+    cursor: pointer;
+    user-select: none;
+}
+.wf .img-gallery-toggle input { margin: 0; width: auto; min-height: 0; cursor: pointer; }
+.wf .edit-image-del,
+.wf .edit-image-thumb .edit-image-del {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 18px;
+    height: 18px;
+    border: 0;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--color-text) 72%, transparent);
+    color: var(--color-surface);
+    font-size: 0.75rem;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 3;
+}
+.wf .edit-image-del:hover { background: var(--color-danger); }
+
+/* ── 上传区（原型 .upload-zone）── */
+.wf .image-upload-zone,
+.wf .image-upload-zone:hover {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 2px;
+    width: 100%;
+    min-height: 6.25rem;                 /* 100px */
+    padding: 1.125rem;
+    border: 1px dashed var(--color-border-strong);
+    border-radius: 0.375rem;
+    background: transparent;
+    color: var(--color-text-secondary);
+    text-align: center;
+}
+.wf .image-upload-zone:hover { background: var(--wf-hover); }
+.wf .image-upload-zone.drag-over { border-color: var(--color-accent); background: var(--wf-active); }
+.wf .image-upload-zone strong { font-size: 0.875rem; font-weight: 600; }
+.wf .image-upload-zone span { color: var(--color-text-tertiary); font-size: 0.6875rem; }
+
+/* ── 账本头条（Spec 78）：进入「价格与收款」第一眼看到「这单要收多少 / 还有多少没到账」 ──
+   三格并排：应收净额（大）· 已到账（中）· 待收（最大，警示色 + 浅黄底）+ 进度条。
+   尺寸用 rem 跟随 --font-size-base（大字号下同步放大，不挤压）。 */
+.wf .ledger-top {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr 1.25fr;
+    gap: 1px;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--wf-radius);
+    background: var(--color-border);
+    margin-bottom: 0.875rem;
+    grid-column: 1 / -1;
+}
+.wf .ledger-cell { padding: 0.875rem 1rem; background: var(--color-surface); min-width: 0; }
+.wf .ledger-cell.ledger-due { background: var(--color-warning-bg); }
+.wf .ledger-label { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; color: var(--color-text-tertiary); font-size: 0.75rem; margin-bottom: 0.25rem; }
+.wf .ledger-label .muted, .wf .ledger-label > span { color: var(--color-text-tertiary); font-size: 0.6875rem; }
+.wf .ledger-amount { font-family: var(--font-mono); font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; white-space: nowrap; }
+.wf .ledger-cell.ledger-net .ledger-amount { font-size: 1.4375rem; color: var(--color-text); }
+.wf .ledger-cell.ledger-received .ledger-amount { font-size: 1.1875rem; color: var(--color-success); }
+.wf .ledger-cell.ledger-due .ledger-amount { font-size: 1.6875rem; color: var(--color-warning); }
+.wf .ledger-progress { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.625rem; padding: 0.625rem 1rem; background: var(--color-surface); }
+.wf .ledger-track { flex: 1; height: 6px; border-radius: 999px; background: var(--color-border); overflow: hidden; }
+.wf .ledger-fill { height: 100%; width: 0; border-radius: 999px; background: var(--color-success); transition: width 0.3s ease; }
+.wf .ledger-progress-text { color: var(--color-text-secondary); font-size: 0.6875rem; white-space: nowrap; }
+.wf .ledger-progress-text strong { color: var(--color-text); font-family: var(--font-mono); }
+
+/* 「实收怎么算」折叠 details */
+.wf .calc-details > summary { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; list-style: none; color: var(--color-text-secondary); font-size: 0.75rem; margin: 0; }
+.wf .calc-details > summary::-webkit-details-marker { display: none; }
+.wf .calc-details > summary::after { content: "展开"; margin-left: auto; color: var(--color-link, var(--color-info)); font-size: 0.6875rem; }
+.wf .calc-details[open] > summary::after { content: "收起"; }
+.wf .calc-details > summary.calc-title { display: block; margin-bottom: 0; }
+.wf .calc-details > summary.calc-title { display: flex; }
+.wf .calc-details .calc-steps { margin-top: 0.5rem; }
+
+/* 窄容器降级：账本头条 -> 2 列（待收整行占满） */
+@container wf-body (max-width: 30em) {
+    .wf .ledger-top { grid-template-columns: 1fr 1fr; }
+    .wf .ledger-cell.ledger-due { grid-column: 1 / -1; }
+}
+
+.wf .calc-breakdown {
+    align-self: center;
+    margin: 0.5rem 0 0.75rem;              /* 8px 0 12px */
+    padding: 0.5rem 0.625rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--wf-radius);
+    background: var(--color-bg);
+}
+.wf .calc-title { display: block; margin-bottom: 0.4375rem; color: var(--color-text-tertiary); font-size: 0.625rem; }
+.wf .calc-steps { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; }
+.wf .calc-item {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    padding: 0.1875rem 0.5rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.3125rem;
+    background: var(--color-surface);
+}
+.wf .calc-item b { font-size: 0.75rem; font-weight: 600; }
+.wf .calc-item i { font-style: normal; color: var(--color-text-tertiary); font-size: 0.5625rem; }
+.wf .calc-item-result { border-color: var(--color-border-strong); background: var(--color-success-bg); }
+.wf .calc-item-result i { color: var(--color-success); }
+.wf .calc-op { color: var(--color-text-tertiary); font-size: 0.75rem; line-height: 1; }
+
+/* ── 字段说明（原型 .field-message）── */
+.wf .field-message { margin-top: 0.5rem; color: var(--color-text-tertiary); font-size: 0.6875rem; }
+
+/* ── 收款区块（原型 .payment-block / .record-row / .record-summary / .add-record）── */
+.wf .payment-block {
+    margin-top: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.375rem;
+    background: var(--color-surface);
+}
+.wf .payment-block-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.625rem;
+    padding: 0.625rem 0.75rem;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-size: 0.8125rem;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: normal;
+}
+.wf .payment-block-head strong { font-size: 0.8125rem; font-weight: 650; display: inline-flex; align-items: center; }
+.wf .payment-block-head > span { color: var(--color-text-tertiary); font-size: 0.6875rem; font-weight: 400; }
+.wf .record-list { padding: 0 0.75rem; }
+.wf .record-row,
+.wf .payment-row,
+.wf .payment-row.plan-row,
+.wf .payment-row.payment-row-editing,
+.wf .payment-row.plan-row.plan-row-editing {
+    display: grid;
+    /* Spec 76：列宽随字号缩放（rem）——大字号下约定/流水行不挤压、不截断 */
+    /* Spec 79：首列 = 拖动把手（⋮⋮），放在行首做拖拽排序 */
+    grid-template-columns: 1.25rem minmax(6.875rem, 1.2fr) 6.25rem 6.875rem 6.25rem auto;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 2.75rem;                 /* 44px */
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--color-border);
+    font-size: 0.75rem;
+    color: var(--color-text);
+}
+.wf .record-row:last-child { border-bottom: 0; }
+/* 2026-12-24：编辑态行（约定/流水）已带 record-row 且首列补了占位 span（把手列），
+   统一沿用上面 6 列模板——不再单独写 5 列（5 列会和列头 6 列错位一列）。 */
+
+/* 只读卡 / 编辑态行的「把手列占位」：与 .drag-handle 同列宽，只是不显示把手、不可拖。
+   目的：保证列头（6 格）与数据行（6 格）同列数，只读页不再整体左移一格。 */
+.wf .drag-handle-placeholder {
+    display: inline-block;
+    width: 100%;
+    height: 1rem;
+}
+
+/* Spec 79：收款约定 / 收款流水 / 费用调整 行拖动排序把手 */
+.wf .drag-handle {
+    display: inline-flex; align-items: center; justify-content: center;
+    color: var(--color-text-tertiary);
+    font-size: 0.75rem; line-height: 1;
+    cursor: grab; user-select: none; -webkit-user-select: none;
+    opacity: 0.7;
+}
+.wf .drag-handle:hover { opacity: 1; color: var(--color-text-secondary); }
+.wf .drag-handle:active { cursor: grabbing; }
+/* 拖动中的行视觉反馈 */
+.wf .record-row.sortable-ghost, .wf .adj-record.sortable-ghost { opacity: 0.35; }
+.wf .record-row.sortable-drag, .wf .adj-record.sortable-drag { opacity: 0.9; background: var(--color-surface); }
+/* 约定列表列头（与记录行同网格对齐，小号弱化） */
+.wf .record-row.plan-head {
+    min-height: 0;
+    padding: 0.375rem 0 0.25rem;
+    border-bottom: 1px solid var(--color-border);
+    color: var(--color-text-tertiary);
+    font-size: 0.625rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+}
+.wf .record-row .amount,
+.wf .payment-amount { font-family: var(--font-mono); font-weight: 600; font-size: 0.75rem; color: var(--color-success); }
+.wf .payment-row.plan-row .payment-amount { color: var(--color-text); }
+.wf .payment-date,
+.wf .payment-note,
+.wf .plan-month { color: var(--color-text-secondary); font-size: 0.75rem; }
+.wf .payment-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wf .plan-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.wf .plan-badge,
+.wf .payment-row.plan-row-editing .plan-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.125rem 0.5rem;
+    border: 0;
+    border-radius: 0.25rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    text-decoration: none;
+    background: var(--wf-hover);
+    color: var(--color-text-secondary);
+}
+.wf .plan-badge-settled { background: var(--color-success-bg); color: var(--color-success); }
+.wf .plan-badge-pending { background: var(--wf-hover); color: var(--color-text-secondary); }
+.wf .plan-partial { color: var(--color-text-tertiary); font-size: 0.6875rem; }
+.wf .plan-link-badge {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 0 0.375rem;
+    border: 1px dashed var(--color-border-strong);
+    border-radius: 0.1875rem;
+    background: var(--wf-hover);
+    color: var(--color-text-secondary);
+    font-size: 0.625rem;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: help;
+    vertical-align: middle;
+}
+/* 约定金额的算式小字（基础 + 加价）：与「价格与收款」的基础尾款区分，避免「1600 / 1900」打架 */
+.wf .plan-amount-calc {
+    display: block;
+    margin-top: 0.0625rem;
+    color: var(--color-text-tertiary);
+    font-size: 0.5938rem;
+    font-weight: 400;
+    font-family: var(--font-mono);
+    white-space: nowrap;
+    cursor: help;
+}
+.wf .payment-actions,
+.wf .adj-ops { display: inline-flex; gap: 0.25rem; align-items: center; white-space: nowrap; }
+.wf .record-summary,
+.wf .payments-summary {
+    display: flex;
+    gap: 1.375rem;                        /* 22px */
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 0.625rem 0.75rem;
+    margin-top: 0;
+    border-top: 1px solid var(--color-border);
+    border-radius: 0;
+    background: var(--color-bg);
+    color: var(--color-text-secondary);
+    font-size: 0.75rem;
+}
+.wf .record-summary strong,
+.wf .payments-summary strong { margin-left: 0.25rem; color: var(--color-text); font-family: var(--font-mono); }
+.wf .consistency,
+.wf .plan-gap { margin-left: auto; color: var(--color-success); font-size: 0.75rem; }
+.wf .plan-gap-danger { color: var(--color-danger); }
+.wf .add-record,
+.wf .payments-add-row,
+.wf .payments-add-row.plans-add-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.625rem 0.75rem;
+    margin-top: 0;
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-tertiary);
+    font-size: 0.6875rem;
+}
+.wf .record-fields { display: flex; flex-wrap: wrap; gap: 0.5rem; flex: 1 1 auto; min-width: 0; }
+.wf .record-row input,
+.wf .record-row select,
+.wf .record-fields input,
+.wf .record-fields select {
+    width: auto;
+    min-width: 0;
+    min-height: 2rem;                     /* 32px */
+    padding: 0.3125rem 0.5rem;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 0.3125rem;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: 0.75rem;
+    box-sizing: border-box;
+}
+.wf .record-row input,
+.wf .record-row select { width: 100%; }
+.wf .record-fields .plans-add-label { flex: 0 1 9rem; }
+.wf .record-fields input[type="number"],
+.wf .record-fields input[type="month"],
+.wf .record-fields input[type="date"] { flex: 0 1 7.5rem; }
+.wf .record-fields .payments-add-note,
+.wf .record-fields .plans-add-label { flex: 1 1 9.5rem; }
+.wf .record-fields select { flex: 0 1 auto; max-width: 100%; }
+.wf .plans-hint { margin: 0; font-size: inherit; color: inherit; }
+.wf .payments-empty { padding: 0.625rem 0; font-size: 0.75rem; color: var(--color-text-tertiary); }
+.wf .payments-warn {
+    margin: 0.5rem 0.75rem;
+    padding: 0.5rem 0.625rem;
+    border-left: 2px solid var(--color-warning);
+    border-radius: 0;
+    background: var(--color-bg);
+    color: var(--color-warning);
+    font-size: 0.75rem;
+    line-height: 1.5;
+}
+.wf .payments-mode-tag,
+.wf .fee-adj-mode-tag { display: none; }
+
+/* ── 费用调整折叠区（原型 details.fee-details / .fee-adj-summary / .adj-record）── */
+.wf details.fee-details { margin-top: 1rem; border-top: 1px solid var(--color-border); }
+.wf details.fee-details > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.8125rem 0 0;
+    cursor: pointer;
+    list-style: none;
+    color: var(--color-text-secondary);
+    font-size: 0.75rem;
+}
+.wf details.fee-details > summary::-webkit-details-marker { display: none; }
+.wf details.fee-details > summary::after { content: "展开"; color: var(--wf-link); }
+.wf details.fee-details[open] > summary::after { content: "收起"; }
+.wf .fee-detail-body { padding: 0.875rem 0 0; }
+.wf .fee-adj-summary {
+    display: flex;
+    gap: 1.125rem;                        /* 18px */
+    flex-wrap: wrap;
+    align-items: baseline;
+    padding: 0.75rem 0.875rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--wf-radius);
+    background: var(--color-bg);
+    color: var(--color-text-secondary);
+    font-size: 0.75rem;
+    margin: 0 0 0.75rem;
+}
+.wf .fee-adj-summary strong { margin: 0 0.125rem; color: var(--color-text); font-family: var(--font-mono); font-size: 0.8125rem; }
+.wf .adj-dir {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.wf .adj-dir.add,
+.wf .adj-dir.fee-adj-dir-add { background: var(--color-success-bg); color: var(--color-success); }
+.wf .adj-dir.sub,
+.wf .adj-dir.fee-adj-dir-sub { background: var(--color-danger-bg); color: var(--color-danger); }
+.wf .adj-record,
+.wf .fee-adj-row {
+    display: grid;
+    /* Spec 76：方向标签列随字号缩放（rem） */
+    /* Spec 79：首列 = 拖动把手（⋮⋮） */
+    grid-template-columns: 1.25rem 5.5rem minmax(0, 1fr) auto auto auto;
+    gap: 0.875rem;
+    align-items: center;
+    padding: 0.75rem 0.875rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--wf-radius);
+    margin-bottom: 0.625rem;
+    background: var(--color-surface);
+    font-size: 0.8125rem;
+}
+.wf .adj-record-main { display: flex; flex-direction: column; gap: 0.1875rem; min-width: 0; }
+.wf .adj-record-title { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.8125rem; }
+.wf .adj-record-title strong { font-weight: 650; overflow-wrap: anywhere; }
+.wf .adj-record-title .adj-type,
+.wf .fee-adj-type { color: var(--color-text-secondary); font-size: 0.75rem; white-space: nowrap; }
+.wf .adj-record-meta,
+.wf .fee-adj-party,
+.wf .fee-adj-reason { color: var(--color-text-tertiary); font-size: 0.6875rem; }
+.wf .adj-amount,
+.wf .fee-adj-amount { font-family: var(--font-mono); font-size: 0.9375rem; font-weight: 650; white-space: nowrap; }
+.wf .adj-amount.add,
+.wf .fee-adj-row .fee-adj-amount { color: var(--color-text); }
+.wf .adj-amount.add { color: var(--color-success); }
+.wf .adj-amount.sub { color: var(--color-danger); }
+.wf .adj-amount.zero { color: var(--color-text-tertiary); font-weight: 400; }
+.wf .adj-status { flex-shrink: 0; }
+.wf .fee-adj-empty { padding: 0.5rem 0.8125rem; border-left: 2px solid var(--color-border-strong); background: var(--color-bg); font-size: 0.8125rem; color: var(--color-text-tertiary); }
+.wf .fee-adj-add-row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    padding: 0.75rem 0.875rem;
+    border: 1px dashed var(--color-border-strong);
+    border-radius: var(--wf-radius);
+    flex-wrap: wrap;
+    background: var(--color-bg);
+    margin-top: 0;
+}
+.wf .fee-adj-add-row select,
+.wf .fee-adj-add-row input {
+    width: auto;
+    min-height: 2rem;
+    padding: 0.3125rem 0.5rem;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 0.3125rem;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: 0.75rem;
+    flex: 0 0 auto;
+    margin: 0;
+}
+.wf .fee-adj-add-amount,
+.wf .fee-adj-add-rate { width: 6.25rem !important; flex: 0 0 auto !important; }
+.wf .fee-adj-add-reason { flex: 1 1 10rem !important; width: auto !important; }
+
+/* ══ 编辑页表单（原型 .form-actions / .form-grid / .field / 输入控件）══
+   公共片段（_form_fields 等）输出 .form-group / .form-row / .form-row-3 三层壳；
+   .wf 内把壳层设为 display:contents，让字段直接成为页面级网格的格子，
+   片段本身零改动即可得到原型的表单网格。 */
+.wf .form-actions {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    gap: 0.5rem;
+    margin: 0 0 1rem;
+    padding: 0.625rem 0;
+    background: var(--color-bg);
+}
+.wf .form-grid,
+.wf [data-wf-fields] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem 1rem;                   /* 12px 16px */
+}
+.wf .form-grid.three,
+.wf [data-wf-fields="three"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wf .form-grid > .form-group,
+.wf .form-grid > .form-row,
+.wf .form-grid > .form-row-3,
+.wf [data-wf-fields] > .form-group,
+.wf [data-wf-fields] > .form-row,
+.wf [data-wf-fields] > .form-row-3 { display: contents; }
+.wf .form-group,
+.wf .field { min-width: 0; margin-bottom: 0; }
+.wf .field.full,
+.wf .form-grid > .field.full { grid-column: 1 / -1; }
+.wf .form-grid > [data-finance-block],
+.wf [data-wf-fields] > [data-finance-block] { display: contents; }
+
+/* 标签（原型 .field label / .field-label）*/
+.wf .form-group > label,
+.wf .field > label,
+.wf .field-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.3125rem;
+    color: var(--color-text-secondary);
+    font-size: 0.75rem;
+    font-weight: 400;
+}
+/* 2026-12-24 用户反馈（重新检查）：label 内只有「文字 + 问号」时，space-between 会把问号
+   推到列右缘、与文字分居两端（收款状态 / 手续费 / 总价 / 工作文件夹等），视觉上「压在容器
+   两边」。这类 label 一律左对齐、问号紧跟文字（gap 收窄到 0.25rem）。带其它子项（如
+   「尾款 (¥) 自动预填」的 auto-tag）的 label 保持既有 space-between 右对齐语义。 */
+.wf .form-group > label:has(> .tip-trigger:last-child),
+.wf .field > label:has(> .tip-trigger:last-child),
+.wf .field-label:has(> .tip-trigger:last-child) {
+    justify-content: flex-start;
+    gap: 0.25rem;
+}
+.wf .form-group > label small,
+.wf .field-label small { color: var(--color-text-tertiary); font-size: 0.625rem; }
+
+/* 输入控件（原型 input/select/textarea）*/
+.wf .form-grid input[type="text"],
+.wf .form-grid input[type="url"],
+.wf .form-grid input[type="number"],
+.wf .form-grid input[type="date"],
+.wf .form-grid input[type="datetime-local"],
+.wf .form-grid select,
+.wf .form-grid textarea,
+.wf [data-wf-fields] input[type="text"],
+.wf [data-wf-fields] input[type="url"],
+.wf [data-wf-fields] input[type="number"],
+.wf [data-wf-fields] input[type="date"],
+.wf [data-wf-fields] input[type="datetime-local"],
+.wf [data-wf-fields] select,
+.wf [data-wf-fields] textarea,
+.wf .subsection.form-grid input,
+.wf .subsection.form-grid select,
+.wf .price-editor input[type="number"],
+.wf .price-editor select {
+    width: 100%;
+    min-width: 0;
+    min-height: 2.25rem;                 /* 36px */
+    padding: 0.4375rem 0.5625rem;        /* 7px 9px */
+    border: 1px solid var(--color-border-strong);
+    border-radius: 0.3125rem;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: 0.8125rem;
+    font-family: inherit;
+    box-shadow: none;
+    transition: border-color var(--transition-fast);
+}
+.wf .form-grid input:focus,
+.wf .form-grid select:focus,
+.wf .form-grid textarea:focus,
+.wf [data-wf-fields] input:focus,
+.wf [data-wf-fields] select:focus,
+.wf [data-wf-fields] textarea:focus,
+.wf .price-editor input:focus { outline: 2px solid var(--wf-link); outline-offset: 2px; border-color: var(--color-border-strong); box-shadow: none; }
+.wf .form-grid textarea,
+.wf [data-wf-fields] textarea { min-height: 4.25rem; resize: vertical; }
+.wf .form-grid input::placeholder,
+.wf .form-grid textarea::placeholder,
+.wf [data-wf-fields] input::placeholder { color: var(--color-text-tertiary); }
+/* 日期时间切换按钮（DateTimeToggle）位于输入框右侧，为它让出右内边距 */
+.wf .dt-toggle-wrap input[type="date"],
+.wf .dt-toggle-wrap input[type="datetime-local"] { padding-right: 2.25rem; min-height: 2.25rem; }
+
+/* 只读框 / 勾选（原型 .readonly-box / .check）*/
+.wf .readonly-box,
+.wf .payment-block .plan-badge.readonly-box {
+    min-height: 2.25rem;
+    padding: 0.4375rem 0.5625rem;
+    border-radius: 0.3125rem;
+    background: var(--color-bg);
+    color: var(--color-text-secondary);
+    font-size: 0.8125rem;
+    display: flex;
+    align-items: center;
+}
+.wf .check { display: flex; align-items: center; gap: 0.4375rem; color: var(--color-text-secondary); font-size: 0.75rem; }
+.wf .check input { accent-color: var(--color-text); }
+
+/* ── 制作与排期：排期三列网格（时间轴 / 预设·阶段·DDL / 截稿·开始·天数 / 截止）── */
+.wf .wf-timeline > .stage-timeline { margin-bottom: 1.25rem; }
+/* 排期网格：每个 form-group 必须作为**一个** field 单元（label 在上、控件在下、同格对齐）。
+   不可设 display:contents——那会把 label 与控件拆成两个独立 grid 单元导致「标签与控件错位」
+   （Chrome 实测：切换阶段流程的标签下却是色稿下拉）。form-row-3 是布局壳，摊平即可。 */
+.wf [data-wf-grid="schedule"] > .form-row-3 { display: contents; }
+.wf [data-wf-grid="schedule"] > .form-group {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.wf [data-wf-grid="schedule"] > .form-group > label { margin-bottom: 0.3125rem; }
+
+/* ── 工时子分区（_hourly_fields 的 .schedule-group 壳 → 原型「工时」子分区三列）── */
+.wf .schedule-group,
+.wf .schedule-group.mt-md {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem 1rem;
+    margin-top: 1.125rem;
+    padding: 1rem 0 0;
+    background: transparent;
+    border: 0;
+    border-top: 1px solid var(--color-border);
+    border-radius: 0;
+}
+.wf .schedule-group-title,
+.wf .schedule-group > .schedule-group-title {
+    grid-column: 1 / -1;
+    display: block;
+    margin: 0;
+    padding: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-text);
+    text-transform: none;
+    letter-spacing: normal;
+    background: none;
+}
+.wf .schedule-group-title::before { content: none; display: none; }
+.wf .schedule-group .form-row { display: contents; }
+.wf .schedule-group .wf-check {
+    margin-top: 0 !important;
+    font-size: 0.75rem !important;
+    font-weight: 400;
+    min-height: 2.25rem;
+    padding: 0.4375rem 0.5625rem;
+    border-radius: 0.3125rem;
+    background: var(--color-bg);
+    cursor: pointer;
+    align-self: end;
+}
+.wf .schedule-group .quote-suggestion-bar {
+    grid-column: 1 / -1;
+    margin-top: 0 !important;
+    padding: 0.5rem 0.625rem;
+    border-left: 3px solid var(--wf-link);
+    border-radius: 0.25rem;
+    background: var(--color-info-bg);
+    font-size: 0.75rem !important;
+}
+/* 无报价建议时不显示空条 */
+.wf .schedule-group .quote-suggestion-bar:empty { display: none; }
+.wf .schedule-group .quote-suggestion-bar > div {
+    padding: 0 !important;
+    background: none !important;
+    font-size: 0.75rem !important;
+}
+.wf .quote-suggestion {
+    margin-top: 0.625rem;
+    padding: 0.5rem 0.625rem;
+    border-left: 3px solid var(--wf-link);
+    border-radius: 0.25rem;
+    background: var(--color-info-bg);
+    color: var(--color-text-secondary);
+    font-size: 0.75rem;
+}
+
+/* ── 价格编辑器（原型 .price-editor / .price-feedback / .auto-tag / .preview-line）── */
+.wf .price-editor { min-width: 0; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem 1rem; }
+/* Spec 87：直接子 .form-group（折扣 / 折后取整）作为一个整体占一个网格格——
+   标签与输入框紧挨；不再 display:contents 把 label 与 input 拆到不同列（会出现「上面是定义、下面是填写框」） */
+.wf .price-editor > .form-group { min-width: 0; }
+.wf .price-editor > .form-row,
+.wf .price-editor > .form-row-3,
+.wf .price-editor > [data-finance-block] { display: contents; }
+.wf .price-editor .price-feedback {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.625rem;
+    flex-wrap: wrap;
+    margin-top: 0.375rem;
+    padding: 0.5625rem 0.6875rem;        /* 9px 11px */
+    border-radius: 0.3125rem;
+    background: var(--color-bg);
+    color: var(--color-text-secondary);
+    font-size: 0.6875rem;
+}
+.wf .price-editor .price-feedback strong { color: var(--color-text); font-family: var(--font-mono); font-weight: 600; }
+.wf .price-editor .price-feedback .three-price-feedback { color: inherit; font-size: inherit; }
+.wf .form-group > label.pf-check,
+.wf label.pf-check { display: inline-flex; align-items: center; justify-content: flex-start; gap: 0.375rem; color: var(--color-text); font-size: 0.8125rem; font-weight: 500; cursor: pointer; }
+.wf .pf-check input[type="checkbox"] { width: auto; min-height: 0; margin: 0; accent-color: var(--color-text); }
+.wf .auto-tag {
+    display: inline-flex;
+    margin-left: 0.3125rem;
+    padding: 1px 0.3125rem;
+    border-radius: 0.1875rem;
+    background: var(--color-info-bg);
+    color: var(--color-info);
+    font-size: 0.625rem;
+}
+.wf .price-editor .field-message { grid-column: 1 / -1; margin-top: 0.375rem; }
+/* 表单内「实收怎么算」计算公式条：替换原四格/三格试算灰框，步骤链与详情页 calc-steps 同构，
+   数据唯一事实源 = POST /api/finance/preview 的 steps；全局作用域供四套表单共用。 */
+.finance-formula {
+    margin-top: var(--space-sm);
+    padding: 0.625rem 0.75rem;
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+}
+.finance-formula .calc-title {
+    display: block;
+    margin-bottom: 0.375rem;
+    color: var(--color-text-tertiary);
+    font-size: 0.6875rem;
+    font-weight: 600;
+}
+.finance-formula .calc-steps { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; }
+.finance-formula .calc-item {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    padding: 0.1875rem 0.5rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.3125rem;
+    background: var(--color-surface);
+}
+.finance-formula .calc-item b { font-size: 0.8125rem; font-weight: 600; }
+.finance-formula .calc-item i { font-style: normal; color: var(--color-text-tertiary); font-size: 0.625rem; }
+.finance-formula .calc-item-result { border-color: var(--color-border-strong); background: var(--color-success-bg); }
+.finance-formula .calc-item-result b,
+.finance-formula .calc-item-result i { color: var(--color-success); }
+.finance-formula .calc-op { color: var(--color-text-tertiary); font-size: 0.8125rem; line-height: 1; }
+.wf .price-editor .subsection { grid-column: 1 / -1; margin-top: 0.75rem; padding-top: 1rem; }
+
+/* ── 收款方式单选卡（原型 .mode-switch / .mode-option / .mode-hint）── */
+.wf .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 0.375rem; }
+.wf .mode-option { position: relative; }
+.wf .mode-option input { position: absolute; opacity: 0; pointer-events: none; min-height: 0; }
+.wf .mode-option label,
+.wf .mode-option label:hover {
+    display: block;
+    min-height: 4.375rem;                /* 70px */
+    margin: 0;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 0.375rem;
+    background: var(--color-surface);
+    color: var(--color-text);
+    cursor: pointer;
+    font-size: 0.8125rem;
+    font-weight: 400;
+}
+.wf .mode-option label strong { display: block; margin-bottom: 0.125rem; font-size: 0.8125rem; font-weight: 650; }
+.wf .mode-option label span { display: block; color: var(--color-text-tertiary); font-size: 0.6875rem; line-height: 1.45; }
+.wf .mode-option input:checked + label { border-color: var(--color-text); box-shadow: inset 0 0 0 1px var(--color-text); background: var(--wf-hover); }
+.wf .mode-option input:focus-visible + label { outline: 2px solid var(--wf-link); outline-offset: 2px; }
+.wf .mode-hint {
+    margin-top: 0.625rem;
+    padding: 0.625rem 0.75rem;
+    border-left: 2px solid var(--wf-link);
+    background: var(--color-info-bg);
+    color: var(--color-text-secondary);
+    font-size: 0.75rem;
+    border-radius: 0;
+}
+/* 说明已收进问号：没有内容（或只有空白）时不留占位条 */
+.wf .mode-hint:empty { display: none; }
+.wf .wf-mode-source { display: none; }
+
+/* ── 零散补充 ── */
+.wf .wf-inline-form { display: contents; }
+.wf .stage-badge { display: inline-flex; align-items: center; padding: 0.125rem 0.5rem; border-radius: 0.25rem; font-size: 0.6875rem; font-weight: 600; line-height: 1.6; }
+.wf .upload-zone {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 2px;
+    padding: 1.125rem;
+    border: 1px dashed var(--color-border-strong);
+    border-radius: 0.375rem;
+    background: var(--color-bg);
+    color: var(--color-text-secondary);
+    text-align: center;
+    font-size: 0.875rem;
+}
+.wf .upload-zone strong { font-size: 0.875rem; font-weight: 600; }
+.wf .upload-zone span { color: var(--color-text-tertiary); font-size: 0.6875rem; }
+.wf .record-badge { display: inline-flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; }
+.wf .add-record > .plans-hint { flex-basis: 100%; }
+.wf .form-group.full { grid-column: 1 / -1; }
+/* 接单信息：原订单链接通栏（原型 .field.full）。
+   必须恢复 display:block——否则继承 [data-wf-fields] > .form-group 的 display:contents，
+   grid-column 对 contents 元素无效，label 与 input 会被拆成左右两个网格单元。 */
+.wf [data-wf-section="intro"] .form-group:has(> [name="platform_url"]),
+.wf [data-wf-section="intro"] .form-group:has(> [name="work_folder"]) {
+    display: block;
+    grid-column: 1 / -1;
+}
+.wf [data-wf-section="intro"] .form-group > a { font-size: 0.6875rem; }
+
+/* ── 紧凑容器（抽屉 480px / 弹窗 820px / 模板页）：Spec 69 卡 309
+   抽屉/弹窗/模板表单共用 .wf 组件，但容器比整页窄：收紧卡片间距、
+   表单区在 620px 以下单列、mode-switch 窄容器堆叠。整页（.wf 无 .wf-compact）不受影响。 ── */
+.wf-compact { width: 100%; }
+.wf-compact .section-card { margin-bottom: 0.75rem; }
+.wf-compact .section-heading { padding: 0.625rem 0.875rem; }
+.wf-compact .section-body { padding: 0.75rem 0.875rem; }
+.wf-compact .form-actions { margin-bottom: 0.75rem; }
+.wf-compact .form-grid,
+.wf-compact .form-grid.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.wf-compact .price-editor .form-grid,
+.wf-compact [data-wf-fields] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 620px) {
+    .wf-compact .form-grid,
+    .wf-compact .form-grid.three,
+    .wf-compact .price-editor .form-grid,
+    .wf-compact [data-wf-fields] { grid-template-columns: 1fr; }
+    .wf-compact .mode-switch { grid-template-columns: 1fr; }
+}
+
+/* ── 窄屏适配（对应原型 900px / 640px 两档）── */
+@media (max-width: 900px) {
+    .wf .page-header { flex-wrap: wrap; }
+}
+@media (max-width: 640px) {
+    .wf .page-header { display: grid; gap: 0.75rem; }
+    .wf h1 { font-size: 1.3125rem; }
+    .wf .kv-grid,
+    .wf .form-grid,
+    .wf .form-grid.three,
+    .wf [data-wf-fields],
+    .wf [data-wf-fields="three"],
+    .wf .price-editor,
+    .wf .schedule-group { grid-template-columns: 1fr; }
+    .wf .kv-grid > .kv-row { border-bottom: 1px solid var(--color-border); }
+    .wf .kv-grid > .kv-row:last-child,
+    .wf .kv-grid > .kv-row:nth-last-child(-n+2) { border-bottom: 0; }
+    .wf .kv-grid > .calc-breakdown,
+    .wf .kv-grid > .kv-c1,
+    .wf .kv-grid > .kv-c2 { grid-column: 1; }
+    .wf .section-heading { align-items: flex-start; flex-direction: column; gap: 2px; }
+    .wf .gallery,
+    .wf .edit-image-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .wf .record-row,
+    .wf .payment-row,
+    .wf .payment-row.plan-row,
+    .wf .payment-row.payment-row-editing { grid-template-columns: 1.25rem 1fr auto; }
+    /* Spec 79：把手在最前 → 原本隐藏的「第3/4列」后移为第4/5列（note 与认领） */
+    .wf .record-row > :nth-child(4),
+    .wf .record-row > :nth-child(5) { display: none; }
+    .wf .consistency,
+    .wf .plan-gap { width: 100%; margin-left: 0; }
+    .wf .adj-record,
+    .wf .fee-adj-row { grid-template-columns: 1.25rem 1fr; }
+    .wf .adj-record > .drag-handle, .wf .fee-adj-row > .drag-handle { grid-column: 1; grid-row: 1 / span 6; align-self: center; }
+    .wf .adj-record > :not(.drag-handle), .wf .fee-adj-row > :not(.drag-handle) { grid-column: 2; }
+    .wf .mode-switch { grid-template-columns: 1fr; }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   Spec 76：字号自适应——用户把字号调大（12–24px）或换字体族时，
+   分栏网格按容器可用「字符宽度」自动降列，保证层级不被压扁。
+   · 用法：em 断点（em = 容器字号，随 --font-size-base 缩放）——
+     同一 1078px 容器：12px 字号 = 102em（保持 2 列不挤），
+     16px = 77em（2 列），24px = 51em（2 列会挤 → 降 1 列）。
+   · 实测（卡 351 后 Spec 76 调研）：kv 行宽 16px 时 41.9em / 24px 时 26.9em；
+     2 列键值网格在 24px 字号下每格仅 ~14em 可用宽，键值挤在一起。
+   · 容器 = .section-body（已设 container-type: inline-size）。
+   ═══════════════════════════════════════════════════════════════ */
+.wf .section-body { container-type: inline-size; container-name: wf-body; }
+
+/* 两列键值网格：容器字号大 → 单列堆叠（24px 字号下容器 em 数降到 ~51，阈值 56em 保证触发） */
+@container wf-body (max-width: 56em) {
+    .wf .kv-grid { grid-template-columns: 1fr; }
+    .wf .kv-grid > .kv-row { grid-column: 1 !important; }
+    .wf .kv-grid > .kv-row:nth-last-child(-n+2) { border-bottom: 1px solid var(--color-border); }
+    .wf .kv-grid > .kv-row:last-child { border-bottom: 0; }
+}
+/* Spec 78：账本头条加入后，价格区明细在「中等偏大字号 + 够宽」时仍保留两列（20px 字号 = 54em），
+   只有字号再往上到 24px（45em）才与全局同规则降为单列。 */
+@container wf-body (min-width: 48em) {
+    .wf [data-wf-section="price"] .kv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .wf [data-wf-section="price"] .kv-grid > .kv-row { grid-column: auto !important; }
+    .wf [data-wf-section="price"] .kv-grid > .kv-row.kv-c1 { grid-column: 1 !important; }
+    .wf [data-wf-section="price"] .kv-grid > .kv-row.kv-c2 { grid-column: 2 !important; }
+    .wf [data-wf-section="price"] .kv-grid > .calc-breakdown { grid-column: 1 / -1; }
+}
+/* 三列表单网格（表单页/编辑页）：可用宽 < 42em → 两列；< 26em → 单列 */
+@container wf-body (max-width: 50em) {
+    .wf .form-grid.three,
+    .wf [data-wf-fields="three"],
+    .wf .price-editor { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container wf-body (max-width: 30em) {
+    .wf .form-grid,
+    .wf .form-grid.three,
+    .wf [data-wf-fields],
+    .wf [data-wf-fields="three"],
+    .wf .price-editor,
+    .wf .schedule-group { grid-template-columns: 1fr; }
+}
+/* 记录行（约定/流水/费用调整）：大字号降为两行堆叠（阈值同 56em 区间）
+   ⚠ 列头 .record-row.plan-head 有 6 个 span（空 | 约定 | 约定金额 | 预计回款 | 状态 | 空）——
+   2026-12-24：列头也套用同一套两行 grid-areas（与数据行同区域名），
+   这样「列头 = 数据行」始终同列、同位置；不再用 :not(.plan-head) 把列头排除在外
+   （排除后列头单行 6 列、数据行两行 5 列，在弹窗/大字号下对不上）。 */
+@container wf-body (max-width: 56em) {
+    /* 约定行（含首列把手 / 只读占位）：显式两行排布，
+       第一行 = 标签 + 约定金额右对齐；第二行 = 预计回款 + 状态 + 操作（右对齐）；
+       首列跨两行。列头用同一套区域名排布（第 1 格空 → handle 区；第 2 格约定 → label 区；
+       第 3 格约定金额 → amount 区；第 4 格预计回款 → month 区；第 5 格状态 → badge 区；
+       第 6 格空 → actions 区）。 */
+    /* 轨道用固定 rem（不再用 auto）：auto 列宽会随每行内容不同而不同
+       （列头文字短 / 数据行有金额徽标 → 两行列宽分配不同，列头永远对不齐）。
+       固定轨道后列头 .plan-head、非编辑行、编辑行共享同一套列宽。 */
+    .wf .record-row.plan-row,
+    .wf .record-row.plan-head,
+    .wf .payment-row.plan-row.plan-row-editing {
+        grid-template-columns: 1.25rem minmax(0, 1fr) 6.25rem 6.25rem 6.5rem;
+        grid-template-areas:
+            "handle label  label  label  amount"
+            "handle month  badge  actions actions";
+        row-gap: 0.25rem;
+        align-items: center;
+    }
+    .wf .record-row.plan-row > .drag-handle,
+    .wf .record-row.plan-row > .drag-handle-placeholder:first-child { grid-area: handle; }
+    .wf .record-row.plan-row > .plan-label { grid-area: label; white-space: normal; overflow: visible; text-overflow: clip; }
+    .wf .record-row.plan-row > .payment-amount { grid-area: amount; justify-self: end; }
+    .wf .record-row.plan-row > .plan-month { grid-area: month; }
+    .wf .record-row.plan-row > .record-badge { grid-area: badge; justify-self: end; }
+    .wf .record-row.plan-row > .payment-actions { grid-area: actions; justify-self: end; }
+    /* 约定编辑行：子元素是 input/span，没有 plan-* 类，按顺序绑定同一套区域名
+       （占位 | label | amount | month | badge | actions） */
+    .wf .payment-row.plan-row.plan-row-editing > :nth-child(1) { grid-area: handle; }
+    .wf .payment-row.plan-row.plan-row-editing > :nth-child(2) { grid-area: label; }
+    .wf .payment-row.plan-row.plan-row-editing > :nth-child(3) { grid-area: amount; justify-self: end; }
+    .wf .payment-row.plan-row.plan-row-editing > :nth-child(4) { grid-area: month; }
+    .wf .payment-row.plan-row.plan-row-editing > :nth-child(5) { grid-area: badge; justify-self: end; }
+    .wf .payment-row.plan-row.plan-row-editing > :nth-child(6) { grid-area: actions; justify-self: end; }
+    /* 列头 .plan-head 的 6 个 span 用同一套区域名落位（对应数据行的 6 个区域），
+       justify-self 与数据行对齐（amount/badge/actions 右对齐，label/month 左对齐） */
+    .wf .record-row.plan-head > :nth-child(1) { grid-area: handle; }
+    .wf .record-row.plan-head > :nth-child(2) { grid-area: label; justify-self: start; }
+    .wf .record-row.plan-head > :nth-child(3) { grid-area: amount; justify-self: end; }
+    .wf .record-row.plan-head > :nth-child(4) { grid-area: month; justify-self: start; }
+    .wf .record-row.plan-head > :nth-child(5) { grid-area: badge; justify-self: end; }
+    .wf .record-row.plan-head > :nth-child(6) { grid-area: actions; justify-self: end; }
+    /* 流水行（handle / date / amount / note / actions） */
+    .wf .payment-row:not(.plan-row) {
+        grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+        row-gap: 0.25rem;
+    }
+    .wf .payment-row:not(.plan-row) > .drag-handle { grid-column: 1; grid-row: 1 / span 3; }
+    .wf .payment-row:not(.plan-row) > .payment-date { grid-column: 2; }
+    .wf .payment-row:not(.plan-row) > .payment-amount { grid-column: 3; justify-self: end; }
+    .wf .payment-row:not(.plan-row) > .payment-note { grid-column: 2 / -1; white-space: normal; overflow: visible; text-overflow: clip; }
+    .wf .payment-row:not(.plan-row) > .payment-actions { grid-column: 2 / -1; justify-self: end; }
+    /* 费用调整行（handle 在首列，其余堆叠在第二列） */
+    .wf .adj-record,
+    .wf .fee-adj-row { grid-template-columns: 1.25rem 1fr; row-gap: 0.375rem; }
+    .wf .adj-record > .drag-handle { grid-column: 1; grid-row: 1 / span 6; align-self: center; }
+    .wf .adj-record > :not(.drag-handle) { grid-column: 2; }
+    /* 原第 3/4/5 项（金额/状态/操作）在加把手后位移为 4/5/6 */
+    .wf .adj-record > :nth-child(4),
+    .wf .adj-record > :nth-child(5),
+    .wf .adj-record > :nth-child(6) { justify-self: start; }
+}
+/* 模板块同理（.wf-compact 容器更窄，用同一查询容器） */
+.wf-compact .section-body,
+.wf-compact { container-type: inline-size; container-name: wf-body; }
+
+/* ── 订单速览弹窗（Spec 73 卡 342；注入 #center-modal-body）── */
+.wf-quickview { font-size: 0.875rem; }
+.wf-quickview .wf-quickview-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.75rem; }
+.wf-quickview .wf-quickview-title { margin: 0; font-size: 1.125rem; font-weight: 700; }
+.wf-quickview .wf-quickview-sub { margin: 0.25rem 0 0; color: var(--color-text-secondary); font-size: 0.8125rem; }
+.wf-quickview .wf-quickview-head .eyebrow { font-size: 0.6875rem; color: var(--color-text-tertiary); }
+.wf-quickview .kv-grid { grid-template-columns: 1fr; }
+.wf-quickview .kv-grid > .kv-row { grid-column: 1; }
+.wf-quickview .plan-quicklist { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.wf-quickview .plan-quickitem { display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.25rem 0.5rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg); }
+/* 2026-12-24 方案 A+B：速览弹窗「编辑订单 / 打开详情页」已从内容区取消
+   （.form-actions 不再出现在 _order_quick_view 的 DOM 里；由 orders.js 注入
+   #center-modal-footer 弹窗固定底栏），不再需要 sticky 覆盖规则。 */
+
+@media (prefers-reduced-motion: reduce) {
+    .wf *, .wf *::before, .wf *::after { animation: none !important; transition: none !important; }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   小票 + 订单速览 并排模式（速览从小票右键进入时）
+   - 小票贴左、速览贴右；两者都是亮色，不被压暗；
+   - 只有速览层保留遮罩（它压暗的是背景页，不压小票）；小票层去掉遮罩；
+   - 两块并排时互不交叠：左块宽度 = 360px 固定，右块从剩余宽度里取。
+   - 仅在足够宽（≥1100px）时并排；窄屏降级为速览居中覆盖、小票在其后，
+     避免速览被挤压变窄、内容竖排、与小票交叠。
+   ═══════════════════════════════════════════════════════════════ */
+
+/* 小票行：可点击切换速览（任何宽度都生效） */
+body.receipt-paired #receipt-modal .receipt-row { cursor: pointer; }
+body.receipt-paired #receipt-modal .receipt-row.is-active {
+    background: rgba(0, 0, 0, 0.08);
+    box-shadow: inset 2px 0 0 #222;
+}
+body.receipt-paired #receipt-modal .receipt-row:hover { background: rgba(0, 0, 0, 0.06); }
+
+/* 宽屏：小票左 + 速览右 并排，且【组合整体在内容区水平居中】
+   之前是"小票贴左、速览贴右"，宽屏下两块被拉到两端、中间空出大片背景，不方便看。
+   现在：组合左边界 = 侧边栏 + (内容区宽 - 组合宽)/2，两块共享同一公式，形成整体居中的并列。
+   - 小票层：justify-content:flex-start + padding-left: 组合左边界
+   - 速览层：内联 padding-left 用 CSS 变量覆盖为 组合左边界 + 360 + 20gap
+   （不用 transform：.receipt 的 receipt-drop 动画会覆写 transform） */
+@media (min-width: 1100px) {
+    body.receipt-paired {
+        --paired-gap: 20px;
+        --paired-receipt-w: 360px;
+        /* 速览宽：内容区里扣掉小票+间隙+两侧留白后的剩余，上限 760、下限由 min-width 兜底 */
+        --paired-qv-w: min(760px, calc(100vw - var(--sidebar-width, 240px) - var(--paired-receipt-w) - var(--paired-gap) - 4vw));
+        --paired-total: calc(var(--paired-receipt-w) + var(--paired-gap) + var(--paired-qv-w));
+        /* 组合整体居中后的左边界（含侧边栏偏移） */
+        --paired-left: calc(var(--sidebar-width, 240px) + (100vw - var(--sidebar-width, 240px) - var(--paired-total)) / 2);
+    }
+
+    /* 小票层：去遮罩；左边界 = 组合左边界 */
+    body.receipt-paired #receipt-modal.receipt-overlay {
+        background: transparent !important;
+        pointer-events: none;
+        display: flex;
+        align-items: flex-start;
+        justify-content: flex-start;
+        padding: 5vh 0 0 var(--paired-left);
+        z-index: 2002;
+    }
+    body.receipt-paired #receipt-modal.receipt-overlay .receipt { pointer-events: auto; }
+
+    /* 速览层：内联布局用 CSS 变量覆盖（不靠 !important 打内联）；左边界 = 组合左边界 + 小票宽 + 间隙 */
+    body.receipt-paired #center-modal.modal-overlay {
+        --js-overlay-justify: flex-start;
+        --js-overlay-pad-top: 5vh;
+        --js-overlay-pad-left: calc(var(--paired-left) + var(--paired-receipt-w) + var(--paired-gap));
+        --js-overlay-pad-right: 0;
+        /* 2026-12-24：并排态改为可接收点击 —— 点灰色空白（e.target===#center-modal）时
+           走 core.js 的遮罩点击 → closeCenterModal()：退出并排、**小票保留回到居中**（逐层返回第一层）。
+           之前是 none（穿透到页面底层，点灰色无反应）。小票层 z 2002 > 本层 2000，.receipt 仍可点。 */
+        pointer-events: auto;
+        display: flex;
+        align-items: flex-start;
+        justify-content: flex-start;
+        z-index: 2000;
+    }
+    body.receipt-paired #center-modal.modal-overlay .modal-content {
+        /* 内联 width:820px 优先级高于类，这里用 !important 覆盖成"剩余宽度" */
+        width: var(--paired-qv-w) !important;
+        min-width: 400px;
+        max-height: 90vh;
+        pointer-events: auto;
+    }
+}
+
+/* 窄屏（<1100px）：空间不足以并排 → 速览居中覆盖在最上，小票在其后被压暗（标准单栏速览） */
+@media (max-width: 1099.98px) {
+    body.receipt-paired #center-modal.modal-overlay {
+        /* 内联 z-index:2000 需 !important 覆盖；高于小票默认 2100，确保速览在最前 */
+        z-index: 2200 !important;
+    }
+    body.receipt-paired #center-modal.modal-overlay .modal-content {
+        /* 覆盖内联 820px，窄屏自适应宽度，避免内容被挤压竖排 */
+        width: min(760px, 92vw) !important;
+        min-width: 0;
+        max-height: 88vh;
+    }
+}
+
+/* ── Spec 70 §3.8（D17/D18）：编辑弹窗顶部状态条 + 收款进度只读块 ── */
+/* ── Spec 70 §3.8 A：编辑弹窗顶部状态条（三栏 + 完成态徽标） ──
+   栏1 当前阶段 | 栏2 收款 | 栏3 到账（已到账/应收 + 进度条 + 还差）| 右端 完成态徽标 */
+.wf .edit-status-bar {
+    position: sticky; top: calc(-1 * var(--space-lg)); z-index: 6;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr) auto;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    /* 负左右 margin 抵消 #center-modal-body 的 padding，让状态条铺满容器并盖住滚动过去的内容 */
+    margin: calc(-1 * var(--space-lg)) calc(-1 * var(--space-lg)) 0.875rem;
+    padding: 0.75rem var(--space-lg);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface);
+    box-shadow: 0 1px 0 var(--color-border);
+}
+.wf .edit-status-field { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.wf .edit-status-field select {
+    width: 100%; min-width: 0; min-height: 32px;
+    padding: 4px 24px 4px 8px; font-size: 0.8125rem; font-weight: 600;
+}
+.wf .edit-status-label { color: var(--color-text-tertiary); font-size: 0.6875rem; line-height: 1.2; white-space: nowrap; }
+.wf .edit-status-num { font-family: var(--font-mono); color: var(--color-text-secondary); }
+.wf .edit-status-num strong { color: var(--color-text); }
+.wf .edit-status-progress { display: flex; align-items: center; gap: 0.5rem; min-height: 32px; min-width: 0; }
+.wf .edit-status-progress .ledger-track { flex: 1 1 auto; min-width: 40px; height: 6px; border-radius: 999px; background: var(--color-border); overflow: hidden; }
+.wf .edit-status-progress .ledger-fill { height: 100%; border-radius: 999px; background: var(--color-success); }
+.wf .edit-status-due { color: var(--color-warning); font-weight: 600; font-size: 0.75rem; white-space: nowrap; flex-shrink: 0; }
+.wf .edit-status-due--ok { color: var(--color-success); }
+.wf .edit-status-warn { display: block; margin-top: 2px; color: var(--color-danger); font-size: 0.6875rem; font-weight: 600; line-height: 1.35; }
+.wf .complete-pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 12px; border-radius: 999px; font-size: 0.75rem; font-weight: 650; white-space: nowrap; justify-self: end; }
+.wf .complete-pill.todo { background: var(--color-bg-tertiary, #eee); color: var(--color-text-secondary); }
+.wf .complete-pill.done { background: var(--color-success-bg); color: var(--color-success); }
+
+.wf .pay-progress { margin: 0.875rem 0 0; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-bg); }
+.wf .pay-progress > summary { display: flex; align-items: center; gap: 0.625rem; padding: 0.625rem 0.875rem; cursor: pointer; list-style: none; font-size: 0.75rem; }
+.wf .pay-progress > summary::-webkit-details-marker { display: none; }
+.wf .pay-progress > summary::before { content: "▸"; color: var(--color-text-tertiary); font-size: 0.625rem; }
+.wf .pay-progress[open] > summary::before { content: "▾"; }
+.wf .pay-progress-title { font-weight: 650; color: var(--color-text); }
+.wf .pay-progress-meta { color: var(--color-text-secondary); }
+.wf .pay-progress[open] > summary { border-bottom: 1px solid var(--color-border); }
+.wf .pay-progress-body { padding: 0.625rem 0.875rem 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.wf .pay-progress-line { display: flex; gap: 0.75rem; font-size: 0.75rem; align-items: baseline; }
+.wf .pay-progress-key { flex: 0 0 64px; color: var(--color-text-tertiary); }
+.wf .pay-progress-val { min-width: 0; color: var(--color-text-secondary); }
+.wf .pay-progress-link { align-self: flex-start; font-size: 0.75rem; }
+
+@media (max-width: 640px) {
+    .wf .edit-status-bar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .wf .edit-status-field--amount { grid-column: 1 / -1; }
+}
+
+/* ── Spec 70 卡 312 + 卡 386：分区顺序（方案 sec_order → section 的 CSS order）──
+   详情页 / 速览弹窗 / 编辑整页 / 编辑弹窗 / 新建弹窗五个 .wf 容器均启用 flex 纵向布局，
+   子块（section-card 等）按模板上的 style="order:..." 排序；非 section-card 子块
+   （状态条 / 页头 / 操作栏 / 「从模板创建」）统一 order:-1 置顶，与详情页既有做法一致。 ── */
+.wf[data-wf-page="detail"],
+.wf[data-wf-page="edit"],
+.wf[data-wf-page="modal-edit"],
+.wf[data-wf-page="modal"],
+.wf.wf-quickview { display: flex; flex-direction: column; }
+.wf[data-wf-page="detail"] > *:not(.section-card),
+.wf[data-wf-page="edit"] > *:not(.section-card),
+.wf[data-wf-page="modal-edit"] > *:not(.section-card),
+.wf[data-wf-page="modal"] > *:not(.section-card),
+.wf.wf-quickview > *:not(.section-card) { order: -1; }
+
+/* ── Spec 88：详情页只读卡右上角「编辑」入口 / 弹窗收款明细折叠容器 ── */
+.wf .payment-edit-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: 0.25rem;
+    padding: 0.125rem 0.5rem;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 0.3125rem;
+    background: var(--color-surface);
+    color: var(--wf-link);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.wf .payment-edit-link:hover { background: var(--wf-hover); }
+
+/* 弹窗内「收款流水」折叠容器（约定默认展开；流水折叠；费用调整 details 默认折叠） */
+.wf details.pay-detail-collapse {
+    margin-top: 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.375rem;
+    background: var(--color-bg);
+}
+.wf details.pay-detail-collapse > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.625rem 0.75rem;
+    cursor: pointer;
+    list-style: none;
+    color: var(--color-text-secondary);
+    font-size: 0.75rem;
+}
+.wf details.pay-detail-collapse > summary::-webkit-details-marker { display: none; }
+.wf details.pay-detail-collapse > summary::after { content: "展开"; color: var(--wf-link); }
+.wf details.pay-detail-collapse[open] > summary::after { content: "收起"; }
+.wf details.pay-detail-collapse > summary > span:first-child { font-weight: 650; color: var(--color-text); }
+.wf details.pay-detail-collapse[open] > summary { border-bottom: 1px solid var(--color-border); }
+.wf .pay-detail-inner { background: var(--color-surface); border-radius: 0 0 0.375rem 0.375rem; }
+.wf .pay-detail-inner > .payment-block { margin-top: 0; border: 0; border-radius: 0 0 0.375rem 0.375rem; }
+
+/* 弹窗里费用调整 details 折叠时：与流水折叠容器留出间距 */
+.wf .payment-details-section details.fee-details { margin-top: 0.75rem; }
+/* Spec 91 后（2026-12-23 用户反馈）：编辑页「收款明细」区内，费用调整折叠区的 summary
+   （左「费用调整」/ 右「展开·收起」）与 fee-detail-body 原左右 padding=0，贴在 section-body
+   边缘、与上方 payment-block 卡片的左右留白不一致。补齐左右内边距（作用域限 payment-details-section，
+   不影响详情页）。 */
+.wf .payment-details-section details.fee-details > summary { padding: 0.8125rem 0.75rem 0; }
+.wf .payment-details-section .fee-detail-body { padding: 0.875rem 0.75rem 0; }
+
+/* Spec 91 后（2026-12-23 用户反馈 · 第二轮）：编辑页「收款明细」区整体对齐。
+   payment-block（收款约定 / 收款流水）卡片自带的圆角边框外扩后，右侧「展开/收起」等控件
+   仍贴 section-body 边缘。给「收款明细」区的每一块（约定卡 / 流水卡 / 费用调整折叠）
+   统一左右留白，并把非卡片标题（.subsection-title）也缩进到同一水平线。 */
+.wf .payment-details-section > .subsection-title { padding: 0 0.75rem; }
+/* 合并选择器（审计 R2-3）：三块内容线一致 */
+.wf .payment-details-section > .payment-block,
+.wf .payment-details-section > details.pay-detail-collapse,
+.wf .payment-details-section > details.fee-details { margin-left: 0.75rem; margin-right: 0.75rem; }
+/* 收款明细区里「收起」是 details > summary 的 ::after 伪元素，右侧 padding 已由 summary 承担，
+   这里仅确保左/右最小留白不因 flex 收缩丢边（超长内容不贴边）。 */
+.wf .payment-details-section details.fee-details > summary > span { min-width: 0; }
+
+/* 2026-12-24 用户反馈（第三轮）：编辑页「收款状态 / 收款明细」这一行是 .subsection.form-grid，
+   .subsection 无左右 padding → label 贴左缘、select 贴右缘，与下方「收款明细」卡片
+   （payment-block 有 0.75rem 左右 margin，即 30px 内容线）不齐。给这一行统一左右缩进
+   0.75rem，与收款明细卡片内容线对齐；也对新建弹窗（form_modal 同一结构）生效。 */
+.wf .subsection.form-grid {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+}
+
+/* 只读行（详情页）：费用调整行无写按钮，去掉占位列宽 */
+.wf .adj-record.fee-adj-readonly,
+.wf .fee-adj-row.fee-adj-readonly {
+    grid-template-columns: 5.5rem minmax(0, 1fr) auto auto;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Spec 92：新建订单「智能填写」（还原 design-prototypes/ai-order-fill-prototype.html）
+   - 独立覆盖层，渲染进 #center-modal-body；前缀 .ai-fill-*
+   - 颜色一律走语义变量（兼容多主题）；不引入新色值
+   ═══════════════════════════════════════════════════════════ */
+.ai-fill {}
+
+.ai-fill .ai-fill-mode-seg {
+    display: inline-flex;
+    overflow: hidden;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+}
+.ai-fill .ai-fill-mode-seg button {
+    padding: 5px 14px;
+    border: 0;
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+.ai-fill .ai-fill-mode-seg button.is-active {
+    background: var(--color-accent);
+    color: var(--color-surface);
+}
+.ai-fill .ai-fill-mode-seg button:disabled {
+    color: var(--color-text-tertiary);
+    cursor: not-allowed;
+    background: var(--color-hover);
+}
+.ai-fill .ai-fill-textarea {
+    width: 100%;
+    min-height: 140px;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    font-size: 0.88rem;
+    line-height: 1.7;
+    resize: vertical;
+    color: var(--color-text);
+}
+.ai-fill .ai-fill-textarea:focus {
+    outline: none;
+    border-color: var(--color-link);
+    box-shadow: 0 0 0 3px var(--color-ring);
+}
+.ai-fill .ai-fill-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 4px;
+}
+.ai-fill .ai-fill-count {
+    color: var(--color-text-tertiary);
+    font-size: 0.78rem;
+}
+.ai-fill .ai-fill-sample {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-link);
+    font-size: 0.78rem;
+    cursor: pointer;
+}
+.ai-fill .ai-fill-sample:hover { text-decoration: underline; }
+
+.ai-fill .ai-fill-msg {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 0.85rem;
+}
+.ai-fill .ai-fill-msg.is-warn { background: var(--color-warning-bg); color: var(--color-text); }
+.ai-fill .ai-fill-msg.is-err { background: var(--color-danger-bg); color: var(--color-danger); }
+.ai-fill .ai-fill-msg .link-btn { margin-left: 8px; }
+
+/* 预览 */
+.ai-fill .ai-fill-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    color: var(--color-text-secondary);
+    font-size: 0.82rem;
+}
+.ai-fill .ai-fill-group h3 {
+    margin: 4px 0 6px;
+    color: var(--color-text-secondary);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+.ai-fill .ai-fill-row {
+    display: grid;
+    grid-template-columns: 18px 96px minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: center;
+    padding: 7px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    font-size: 0.85rem;
+}
+.ai-fill .ai-fill-row + .ai-fill-row { margin-top: 6px; }
+.ai-fill .ai-fill-row .ai-fill-val { min-width: 0; overflow-wrap: anywhere; }
+.ai-fill .ai-fill-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 8px;
+    border-radius: var(--radius-sm);
+    background: var(--color-hover);
+    color: var(--color-text-secondary);
+    font-size: 0.72rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.ai-fill .ai-fill-badge.is-guess { background: var(--color-warning-bg); color: var(--color-warning); }
+.ai-fill .ai-fill-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+/* 填入高亮 */
+.just-filled {
+    border-radius: var(--radius-sm);
+    animation: ai-fill-flash 2.4s ease-out;
+}
+@keyframes ai-fill-flash {
+    0%, 55% { box-shadow: 0 0 0 2px var(--color-link); }
+    100% { box-shadow: 0 0 0 0 rgba(42, 120, 214, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .just-filled { animation: none; box-shadow: 0 0 0 2px var(--color-link); }
+}

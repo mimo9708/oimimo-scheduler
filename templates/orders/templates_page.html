@@ -35,8 +35,8 @@
         <div class="tpl-card-actions">
             <a href="/templates/{{ t.id }}/edit" class="btn btn-ghost btn-sm">编辑</a>
             <form method="post" action="/templates/{{ t.id }}/delete"
-                  onsubmit="return confirm('删除模板「{{ t.name }}」？');" style="display:inline;">
-                <button type="submit" class="btn btn-ghost btn-sm" style="color:var(--color-danger);">删除</button>
+                  onsubmit="return confirm('删除模板「{{ t.name }}」？');" class="d-inline">
+                <button type="submit" class="btn btn-ghost btn-sm c-danger">删除</button>
             </form>
         </div>
     </div>
@@ -44,7 +44,7 @@
 </div>
 {% else %}
 <div class="empty-state" style="padding:64px 16px;">
-    <div class="empty-state-icon">📋</div>
+    <div class="empty-state-icon"><i data-lucide="clipboard-list"></i></div>
     <div class="empty-state-text">还没有模板</div>
     <div style="font-size:0.8rem;color:var(--color-text-tertiary);margin:6px 0 16px;">保存常用字段组合，之后可一键用模板新建订单。</div>
     <a href="/templates/new" class="btn btn-primary">+ 新建模板</a>

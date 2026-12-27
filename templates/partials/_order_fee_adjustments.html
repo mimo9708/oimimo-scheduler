@@ -1,0 +1,98 @@
+{# Spec 48 阶段 2：费用调整折叠区（详情整页与 /fee-adjustments/panel 局部刷新同源）。
+   与收款模式无关——**全部订单**渲染（整单/分期 alike；分期 UI 才限定 installment，D2/D4）。
+   Spec 69 卡 308：按原型 details.fee-details 结构重排（汇总条 / 调整记录卡 / 记录行）。
+   Spec 88：readonly=True → 只读展示（详情页）；缺省/False → 可编辑（编辑页/弹窗）。
+   card_prefix → id 前缀（pe- 整页编辑 / ed- 弹窗编辑 / 空 = 详情页原 id），
+   data-payment-card="fee" 为稳定钩子（事件委托 / 局部刷新 / 显示方案预览按它命中，不依赖 id）。
+   details_open（可选，缺省 True）→ 控制折叠区初始是否展开（弹窗里费用调整默认折叠）。
+   交互逻辑在 orders-detail.js 事件委托（区块可被 innerHTML 局部替换，不依赖 htmx 属性）：
+   id / data-* / 类名（fee-adj-row、fee-adj-add-* 、btn-fee-adj-* 等）均为 JS 钩子，勿改名。
+   取值/标签单一事实源：db.FEE_ADJ_* / BREACH_PARTY_LABELS（经 _fee_adjustments_ctx 注入）。 #}
+{% set _readonly = readonly if readonly is defined else False %}
+{% set _pfx = card_prefix if card_prefix is defined and card_prefix else '' %}
+{% set _edit_id = (edit_order_id if edit_order_id is defined else none) if (not _readonly) else (edit_order_id if (edit_order_id is defined and edit_order_id is not none) else '') %}
+{% set _details_open = details_open if details_open is defined else True %}
+<details class="fee-details" id="{{ _pfx }}order-fee-adjustments-card" data-payment-card="fee" data-order-id="{{ order.id }}" data-archived="{{ 1 if order.is_archived else 0 }}"{% if _details_open %} open{% endif %}>
+    <summary><span>费用调整</span><span class="muted">违约加价 / 赔付 / 赠图承诺</span>{% if _readonly and _edit_id and not (order.is_archived if order else False) %}<span class="payment-edit-link" data-edit-entry="{{ _edit_id }}" role="button" tabindex="0" onclick="event.preventDefault(); event.stopPropagation(); openEditDrawer({{ _edit_id }})">编辑</span>{% endif %}</summary>
+    <div class="fee-detail-body">
+        {# 已执行调整的金额影响汇总（口径 = services.finance.sum_adjustments，页面不自行复算） #}
+        <div class="fee-adj-summary">
+            <span class="muted">已执行影响</span>
+            {% if fee_adj_summary.add_fixed > 0 %}
+            <span>客户加价 <strong class="mono success">+¥{{ "%.2f"|format(fee_adj_summary.add_fixed) }}</strong></span>
+            {% endif %}
+            {% if fee_adj_summary.sub_fixed > 0 %}
+            <span>画师定额赔付 <strong class="mono danger">−¥{{ "%.2f"|format(fee_adj_summary.sub_fixed) }}</strong></span>
+            {% endif %}
+            {% if fee_adj_summary.sub_rate > 0 %}
+            <span>整单折扣 <strong class="mono danger">{{ '%g'|format(fee_adj_summary.sub_rate * 100) }}%</strong></span>
+            {% endif %}
+            {% if fee_adj_summary.add_fixed == 0 and fee_adj_summary.sub_fixed == 0 and fee_adj_summary.sub_rate == 0 %}
+            <span class="muted">暂无已执行调整</span>
+            {% endif %}
+        </div>
+
+        {% for a in fee_adj_rows %}
+        {# 金额展示类：add → 加价绿；sub 定额/折扣 → 扣减红；赠图 → 中性「不改金额」 #}
+        {% set _is_add = a.direction == 'add' %}
+        {% set _is_gift = a.adjust_type == 'gift' %}
+        <div class="adj-record fee-adj-row {{ 'fee-adj-readonly' if _readonly else '' }}" data-adj-id="{{ a.id }}">
+            {% if not _readonly %}<span class="drag-handle" title="拖动调整顺序" aria-hidden="true">⋮⋮</span>{% endif %}
+            <span class="adj-dir {{ 'add' if _is_add else 'sub' }}">{{ fee_adj_labels.direction.get(a.direction, a.direction) }}</span>
+            <div class="adj-record-main">
+                <div class="adj-record-title">
+                    <strong>{{ a.reason|e if a.reason else fee_adj_labels.type.get(a.adjust_type, a.adjust_type) }}</strong>
+                    <span class="adj-type fee-adj-type">{{ fee_adj_labels.type.get(a.adjust_type, a.adjust_type) }}{% if a.breach_party %} · {{ fee_adj_labels.party.get(a.breach_party) }}{% endif %}</span>
+                </div>
+                <div class="adj-record-meta">
+                    {%- if _is_gift %}赠图承诺，不改金额{% elif a.status == 'executed' %}已计入应收净额{% elif a.status == 'cancelled' %}已取消，不影响金额{% else %}计划中，执行后计入应收净额{% endif -%}
+                </div>
+            </div>
+            <span class="adj-amount fee-adj-amount {{ 'zero' if _is_gift else ('add' if _is_add else 'sub') }}">
+                {%- if a.adjust_type == 'fixed' %}{{ '+' if _is_add else '−' }}¥{{ "%.2f"|format(a.amount) }}
+                {%- elif a.adjust_type == 'percent' %}−{{ '%g'|format((a.rate or 0) * 100) }}%
+                {%- else %}—（不改金额）{% endif -%}
+            </span>
+            <span class="adj-status badge {{ 'badge-success' if a.status == 'executed' else 'badge-neutral' }}">{{ fee_adj_labels.status.get(a.status, a.status) }}</span>
+            <span class="adj-ops fee-adj-actions">
+                {% if not _readonly %}
+                {% if a.status == 'planned' %}
+                <button type="button" class="btn-link btn-fee-adj-execute" title="执行后进入金额公式（重算应报总额/手续费/应收净额）">执行</button>
+                <button type="button" class="btn-link btn-fee-adj-cancel">取消</button>
+                {% endif %}
+                <button type="button" class="btn-link btn-fee-adj-del">删除</button>
+                {% endif %}
+            </span>
+        </div>
+        {% else %}
+        <div class="fee-adj-empty">暂无费用调整 — 客户违约加价、画师赔付（定额/整单折扣/赠图承诺）在此记录</div>
+        {% endfor %}
+
+        {# 新增一行调整（提交走 POST 路由；校验 db.validate_fee_adjustment 服务端兜底）。
+           金额/折扣率输入按 adjust_type 条件显隐（D6：赠图不展示金额输入）。 #}
+        {% if not _readonly %}
+        <div class="fee-adj-add-row">
+            <select class="fee-adj-add-direction" aria-label="调整方向">
+                {% for v in fee_adj_options.directions %}
+                <option value="{{ v }}">{{ fee_adj_labels.direction.get(v, v) }}</option>
+                {% endfor %}
+            </select>
+            <select class="fee-adj-add-type" aria-label="调整形式">
+                {% for v in fee_adj_options.types %}
+                <option value="{{ v }}">{{ fee_adj_labels.type.get(v, v) }}</option>
+                {% endfor %}
+            </select>
+            <input type="number" class="fee-adj-add-amount" step="0.01" min="0" placeholder="金额 (¥)" aria-label="定额金额">
+            <input type="number" class="fee-adj-add-rate" step="0.1" min="0.1" max="100" placeholder="折扣 %" aria-label="整单折扣率" style="display:none;">
+            <select class="fee-adj-add-party" aria-label="违约方向">
+                <option value="">违约方（可选）</option>
+                {% for v in fee_adj_options.parties %}
+                <option value="{{ v }}">{{ fee_adj_labels.party.get(v, v) }}</option>
+                {% endfor %}
+            </select>
+            <input type="text" class="fee-adj-add-reason" maxlength="200" placeholder="原因（如：客户加急修改）">
+            <button type="button" class="btn btn-small btn-fee-adj-add">记录</button>
+        </div>
+        {% endif %}
+    </div>
+</details>

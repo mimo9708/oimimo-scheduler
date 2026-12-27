@@ -1,18 +1,30 @@
-{# 价目表编辑视图（Spec 22 / 任务卡 92 T22.17）：分类分节 + 拖拽排序 + 例图管理 + meta 卡片 #}
+{# 价目表编辑视图（2026-12-23 多预设改版）：
+   顶部预设标签条 + 编辑列（菜单信息卡 / 分类分节行列表 / 例图管理）+ 右侧实时预览。
+   交互：行内价格/单位编辑（data-price-open/data-inline-save 等，见 tools.js pricelistPageInit）。 #}
 {% extends "tools/_shell.html" %}
 
 {% block tool_actions %}
-<a href="/tools/pricelist/" class="btn btn-ghost">完成，查看预览</a>
-<button type="button" class="btn btn-primary" onclick="openCenterModal('/tools/pricelist/new', '新建价目项目')">+ 新建项目</button>
+<a href="/tools/pricelist/?preset={{ active_preset_id }}" class="btn btn-ghost">完成，查看预览</a>
+<button type="button" class="btn btn-ghost" onclick="openCenterModal('/tools/pricelist/presets/new', '新建预设')">+ 新建预设</button>
+<button type="button" class="btn btn-ghost" onclick="openCenterModal('/tools/pricelist/categories/new?preset={{ active_preset_id }}', '新建分类')">+ 新建分类</button>
+<button type="button" class="btn btn-primary" onclick="openCenterModal('/tools/pricelist/new?preset={{ active_preset_id }}', '新建价目项目')">+ 新建项目</button>
 {% endblock %}
 
 {% block tool_content %}
 <div class="pl-edit-banner">
     <i data-lucide="pencil-line"></i>
-    <span>编辑模式：拖拽排序 / 例图管理（每项目最多 {{ img_limit }} 张）/ 菜单标题与附注。保存后点右上「完成，查看预览」看成品。</span>
+    <span>每份预设是一张独立的价目表：<b>点价格</b>就地改价/单位，<b>点分类标题</b>可改显隐/重命名/删除；右侧实时预览成品。改动即时保存。</span>
 </div>
-<div id="pl-app">
-    {% include "tools/_pricelist_board.html" %}
+
+<div class="pl-grid">
+    <div class="pl-editor" id="pl-app">
+        {% include "tools/_pricelist_board.html" %}
+    </div>
+    <aside class="pl-preview">
+        <div class="pl-preview-label">成品预览（与预览页同一套排版）</div>
+        <div class="pl-menu-mini" id="pl-menu-mini"></div>
+        <div class="hint">改动左侧任一项，右侧即时同步。仅为缩略预览，导出与复制走「完成，查看预览」。</div>
+    </aside>
 </div>
 {# 例图上传共享 file input（单例图语义） #}
 <input type="file" id="pl-file" accept=".png,.jpg,.jpeg,.gif,.webp,.bmp" hidden>
@@ -21,291 +33,205 @@
 {% block scripts %}
 {{ super() }}
 <style>
-    .tool-pricelist .pl-meta-card {
-        display: flex;
-        align-items: flex-end;
-        gap: var(--space-md);
-        flex-wrap: wrap;
-        padding: var(--space-md);
-        margin-bottom: var(--space-lg);
+    /* 页面分栏：编辑 + 菜单实时预览（2026-12-23 原型落地）
+       2026-12-23 调整：设置区与预览区 1:1 等宽并整体居中（限宽 1280px）。 */
+    .tool-pricelist .pl-grid {
+        display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 24px; align-items: start;
+        max-width: 1280px; margin: 0 auto;
     }
+    .tool-pricelist .pl-editor { min-width: 0; }
+
+    /* 预设标签条 */
+    .tool-pricelist .pl-tabs {
+        display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+        padding: 8px 12px; margin-bottom: 12px;
+        background: var(--color-surface); border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+    }
+    .tool-pricelist .pl-tab {
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 5px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md);
+        background: var(--color-bg); font-size: 0.82rem; color: var(--color-text-secondary);
+        text-decoration: none; cursor: pointer; transition: border-color .12s ease, background .12s ease;
+    }
+    .tool-pricelist .pl-tab:hover { border-color: var(--color-border-strong); color: var(--color-text); }
+    .tool-pricelist .pl-tab .tab-name { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tool-pricelist .pl-tab[aria-selected="true"] {
+        background: var(--color-text); color: #fff; border-color: var(--color-text);
+    }
+    .tool-pricelist .pl-tab .tab-gear {
+        display: inline-flex; align-items: center; justify-content: center;
+        border: none; background: transparent; color: var(--color-text-tertiary);
+        padding: 1px; border-radius: var(--radius-sm); margin-right: -4px;
+    }
+    .tool-pricelist .pl-tab .tab-gear:hover { background: var(--color-hover); color: var(--color-text); }
+    .tool-pricelist .pl-tab .tab-gear svg { width: 13px; height: 13px; }
+    .tool-pricelist .pl-tab[aria-selected="true"] .tab-gear { color: rgba(255,255,255,.72); }
+    .tool-pricelist .pl-tab[aria-selected="true"] .tab-gear:hover { background: rgba(255,255,255,.14); color: #fff; }
+    .tool-pricelist .pl-tab-add {
+        display: inline-flex; align-items: center; gap: 5px;
+        padding: 5px 11px; border: 1px dashed var(--color-border-strong); border-radius: var(--radius-md);
+        background: transparent; font-size: 0.8rem; color: var(--color-text-tertiary);
+    }
+    .tool-pricelist .pl-tab-add:hover { color: var(--color-text-secondary); border-color: var(--color-text-tertiary); }
+    .tool-pricelist .pl-tabs-hint { font-size: 0.72rem; color: var(--color-text-tertiary); margin-left: 2px; }
+
+    /* 预设下拉菜单 */
+    .tool-pricelist .pl-tab-menu {
+        position: fixed; z-index: 60; min-width: 168px;
+        padding: 4px; background: var(--color-surface);
+        border: 1px solid var(--color-border); border-radius: var(--radius-md);
+        box-shadow: 0 8px 24px rgba(0,0,0,.14);
+    }
+    .tool-pricelist .pl-tab-menu button {
+        display: flex; width: 100%; align-items: center; gap: 7px;
+        padding: 7px 9px; border: none; background: none; text-align: left;
+        border-radius: var(--radius-sm); font-size: 0.8rem; color: var(--color-text);
+    }
+    .tool-pricelist .pl-tab-menu button:hover { background: var(--color-bg); }
+    .tool-pricelist .pl-tab-menu .menu-danger { color: var(--color-danger); }
+    .tool-pricelist .pl-tab-menu .menu-sep { height: 1px; background: var(--color-border); margin: 4px 0; }
+    .tool-pricelist .pl-tab-menu .menu-label { padding: 4px 9px 2px; font-size: 0.68rem; color: var(--color-text-tertiary); }
+
+    /* 菜单信息卡（2026-12-23：补齐原型里的 flex 排版，此前只设了 margin 导致标签换行） */
+    .tool-pricelist .pl-meta-card {
+        display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap;
+        padding: 12px 14px; margin-bottom: 16px;
+    }
+    .tool-pricelist .pl-meta-card .btn-ghost { margin-left: auto; }
     .tool-pricelist .pl-meta-field { display: flex; flex-direction: column; gap: 4px; }
     .tool-pricelist .pl-meta-field label {
-        font-size: 0.75rem;
-        color: var(--color-text-tertiary);
-        font-weight: 600;
+        font-size: 0.72rem; color: var(--color-text-tertiary); font-weight: 600;
     }
     .tool-pricelist .pl-meta-field input, .tool-pricelist .pl-meta-field textarea {
-        padding: 6px 10px;
-        border: 1px solid var(--color-border);
-        border-radius: var(--radius-sm);
-        background: var(--color-bg);
-        color: var(--color-text);
-        font-size: 0.84rem;
-        font-family: inherit;
+        padding: 6px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+        background: var(--color-bg); color: var(--color-text); font-size: 0.82rem; font-family: inherit;
     }
-    .tool-pricelist #pl-meta-title { width: 220px; }
-    .tool-pricelist #pl-meta-note { width: 340px; resize: vertical; }
-    .tool-pricelist .pl-cat { margin-bottom: var(--space-lg); }
+    .tool-pricelist #pl-meta-title { width: 200px; }
+    .tool-pricelist #pl-meta-note { width: 300px; resize: vertical; min-height: 34px; }
+
+    /* 分类区块 */
+    .tool-pricelist .pl-cat { margin-bottom: 20px; }
     .tool-pricelist .pl-cat-title {
-        font-size: 0.82rem;
-        font-weight: 700;
-        color: var(--color-text-secondary);
-        margin: 0 0 var(--space-sm);
-        display: flex;
-        align-items: center;
-        gap: 6px;
+        font-size: 0.82rem; font-weight: 700; color: var(--color-text-secondary);
+        margin: 0 0 6px; display: flex; align-items: center; gap: 6px;
     }
-    .tool-pricelist .pl-cat-title::after {
-        content: '';
-        flex: 1;
-        height: 1px;
-        background: var(--color-border);
-    }
-    .tool-pricelist .pl-cat-body { display: flex; flex-direction: column; gap: var(--space-xs); }
+    .tool-pricelist .pl-cat-title::after { content: ''; flex: 1; height: 1px; background: var(--color-border); }
+    .tool-pricelist .pl-cat-body { display: flex; flex-direction: column; gap: 6px; }
+
+    /* 项目行（行内价格编辑态由 .is-editing 切换） */
     .tool-pricelist .pl-row {
-        display: grid;
-        grid-template-columns: auto 1fr 110px 60px 1.2fr auto;
-        gap: var(--space-sm);
-        align-items: center;
-        padding: var(--space-sm) var(--space-md);
+        display: grid; grid-template-columns: 72px minmax(0, 1fr) auto;
+        gap: 12px; align-items: start; padding: 10px 12px;
+        border-radius: var(--radius-lg); background: var(--color-surface);
+        border: 1px solid var(--color-border); transition: border-color .15s ease;
     }
+    .tool-pricelist .pl-row:hover { border-color: var(--color-border-strong); }
     .tool-pricelist .pl-row.pl-dragging { opacity: 0.5; }
-    .tool-pricelist .pl-edit-banner {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 9px 14px;
-        margin-bottom: var(--space-md);
-        background: var(--color-surface);
-        border: 1px solid var(--color-border);
-        border-radius: var(--radius-md);
-        font-size: 0.78rem;
-        color: var(--color-text-secondary);
+    .tool-pricelist .pl-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .tool-pricelist .pl-main-head { display: flex; align-items: center; gap: 6px; }
+    .tool-pricelist .pl-name { font-weight: 600; font-size: 0.9rem; color: var(--color-text); word-break: break-all; }
+    .tool-pricelist .pl-desc {
+        font-size: 0.78rem; color: var(--color-text-secondary); line-height: 1.65;
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+        white-space: pre-line; word-break: break-all;
     }
-    .tool-pricelist .pl-edit-banner svg {
-        width: 14px;
-        height: 14px;
-        flex-shrink: 0;
-        color: var(--color-text-tertiary);
+    .tool-pricelist .pl-row-actions { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
+    .tool-pricelist .pl-priceblock { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 96px; }
+    .tool-pricelist .pl-price-main {
+        font-weight: 700; font-size: 1rem; color: var(--color-warning);
+        display: inline-flex; align-items: center; gap: 3px; cursor: pointer;
+        padding: 1px 4px; margin-right: -4px; border-radius: var(--radius-sm); white-space: nowrap;
     }
+    .tool-pricelist .pl-price-main:hover { background: var(--color-hover); }
+    .tool-pricelist .pl-price-pen { width: 11px; height: 11px; color: var(--color-text-tertiary); flex-shrink: 0; }
+    .tool-pricelist .pl-price-unit { font-size: 0.71rem; color: var(--color-text-tertiary); cursor: pointer; padding: 1px 4px; margin-right: -4px; border-radius: var(--radius-sm); }
+    .tool-pricelist .pl-price-unit:hover { background: var(--color-hover); }
+    .tool-pricelist .pl-inline-editor { display: none; flex-direction: column; gap: 4px; width: 132px; }
+    .tool-pricelist .pl-row.is-editing .pl-priceblock > :not(.pl-inline-editor) { display: none; }
+    .tool-pricelist .pl-row.is-editing .pl-inline-editor { display: flex; }
+    .tool-pricelist .pl-inline-field { display: flex; align-items: center; gap: 4px; }
+    .tool-pricelist .pl-inline-field label { font-size: 0.68rem; color: var(--color-text-tertiary); width: 24px; flex-shrink: 0; text-align: right; }
+    .tool-pricelist .pl-inline-field input {
+        width: 100%; min-width: 0; padding: 3px 6px; font-size: 0.78rem;
+        border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-surface);
+    }
+    .tool-pricelist .pl-inline-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 2px; }
+    .tool-pricelist .pl-inline-actions button { padding: 2px 9px; font-size: 0.72rem; border-radius: var(--radius-sm); border: 1px solid var(--color-border); background: var(--color-surface); }
+    .tool-pricelist .pl-inline-actions .ok { background: var(--color-text); color: #fff; border-color: var(--color-text); }
+
+    /* 缩略图与手柄（2026-12-23：缩略图 52→72 放大，多图换行不挤压） */
+    .tool-pricelist .pl-thumbs { display: flex; flex-wrap: wrap; gap: 4px; align-content: flex-start; padding-top: 2px; }
+    .tool-pricelist .pl-thumb-item { position: relative; width: 72px; height: 72px; cursor: grab; }
+    .tool-pricelist .pl-thumb-item img { width: 72px; height: 72px; border-radius: var(--radius-sm); object-fit: cover; border: 1px solid var(--color-border); background: var(--color-bg); display: block; }
     .tool-pricelist .pl-thumb-empty {
-        width: 44px;
-        height: 44px;
-        border-radius: var(--radius-sm);
-        border: 1px dashed var(--color-border-strong);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: var(--color-text-tertiary);
-        cursor: pointer;
+        width: 72px; height: 72px; border-radius: var(--radius-sm);
+        border: 1px dashed var(--color-border-strong); display: flex; align-items: center;
+        justify-content: center; color: var(--color-text-tertiary); cursor: pointer;
     }
     .tool-pricelist .pl-thumb-empty svg { width: 16px; height: 16px; }
-    .tool-pricelist .pl-name { font-weight: 600; font-size: 0.88rem; color: var(--color-text); word-break: break-all; }
-    .tool-pricelist .pl-price { font-weight: 700; font-size: 0.9rem; color: var(--color-text); text-align: right; }
-    .tool-pricelist .pl-unit { font-size: 0.75rem; color: var(--color-text-tertiary); }
-    .tool-pricelist .pl-desc {
-        font-size: 0.78rem;
-        color: var(--color-text-secondary);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-    .tool-pricelist .pl-row-actions {
-        display: flex;
-        gap: 4px;
-        align-items: center;
-        flex-shrink: 0;
-    }
     .tool-pricelist .pl-drag-handle {
-        cursor: grab;
-        color: var(--color-text-tertiary);
-        display: inline-flex;
-        padding: 2px;
+        cursor: grab; color: var(--color-text-tertiary); display: inline-flex; padding: 2px;
     }
-    .tool-pricelist .pl-drag-handle svg { width: 14px; height: 14px; }
+    .tool-pricelist .pl-drag-handle svg { width: 13px; height: 13px; }
+
+    /* 右侧实时预览（与预览页同构缩略版） */
+    .tool-pricelist .pl-preview { position: sticky; top: 68px; }
+    .tool-pricelist .pl-preview-label { font-size: 0.72rem; color: var(--color-text-tertiary); font-weight: 600; margin-bottom: 6px; letter-spacing: 0.04em; }
+    .tool-pricelist .pl-menu-mini {
+        background: var(--color-surface); border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg); padding: 22px 20px;
+        max-height: calc(100vh - 150px); overflow-y: auto;
+        box-shadow: 0 1px 2px rgba(11,11,11,.03);
+    }
+    .tool-pricelist .pl-menu-mini .m-title { font-size: 1.02rem; font-weight: 700; text-align: center; letter-spacing: 0.1em; }
+    .tool-pricelist .pl-menu-mini .m-sub { text-align: center; font-size: 0.56rem; letter-spacing: 0.28em; color: var(--color-text-tertiary); margin-top: 5px; padding-bottom: 10px; border-bottom: 2px solid var(--color-border-strong); }
+    .tool-pricelist .pl-menu-mini .m-cat { display: flex; align-items: baseline; gap: 7px; margin: 16px 0 2px; }
+    .tool-pricelist .pl-menu-mini .m-cat-no { font-size: 1.05rem; font-weight: 700; color: color-mix(in srgb, var(--color-text-tertiary) 45%, transparent); }
+    .tool-pricelist .pl-menu-mini .m-cat-name { font-size: 0.72rem; font-weight: 700; color: var(--color-text-secondary); letter-spacing: 0.06em; }
+    .tool-pricelist .pl-menu-mini .m-cat::after { content: ''; flex: 1; height: 1px; background: var(--color-border); align-self: center; }
+    .tool-pricelist .pl-menu-mini .m-item { padding: 7px 0 8px; }
+    .tool-pricelist .pl-menu-mini .m-item-head { display: flex; align-items: baseline; gap: 7px; }
+    .tool-pricelist .pl-menu-mini .m-item-name { font-weight: 600; font-size: 0.78rem; }
+    .tool-pricelist .pl-menu-mini .m-leader { flex: 1; border-bottom: 1px dotted var(--color-border-strong); min-width: 12px; transform: translateY(-3px); }
+    .tool-pricelist .pl-menu-mini .m-price { font-weight: 700; font-size: 0.9rem; color: var(--color-warning); white-space: nowrap; }
+    .tool-pricelist .pl-menu-mini .m-unit { font-size: 0.58rem; font-weight: 400; color: var(--color-text-tertiary); margin-left: 2px; }
+    .tool-pricelist .pl-menu-mini .m-desc { font-size: 0.66rem; color: var(--color-text-secondary); line-height: 1.6; margin-top: 3px; white-space: pre-line; }
+    .tool-pricelist .pl-menu-mini .m-note { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--color-border-strong); font-size: 0.66rem; color: var(--color-text-secondary); line-height: 1.6; white-space: pre-line; }
+    /* 预览里的例图块：与预览页同构（.pl-menu-imgs 网格规则复用，尺寸按预览宽度自适应） */
+    .tool-pricelist .pl-menu-mini .pl-menu-imgs { display: grid; gap: 6px; margin-bottom: 10px; align-items: start; }
+    .tool-pricelist .pl-menu-mini .pl-imgs-1 { grid-template-columns: minmax(0, 320px); }
+    .tool-pricelist .pl-menu-mini .pl-imgs-2 { grid-template-columns: repeat(2, 1fr); }
+    .tool-pricelist .pl-menu-mini .pl-imgs-3 { grid-template-columns: repeat(3, 1fr); }
+    .tool-pricelist .pl-menu-mini .pl-imgs-4 { grid-template-columns: repeat(4, 1fr); }
+    .tool-pricelist .pl-menu-mini .pl-imgs-5 { grid-template-columns: repeat(5, 1fr); }
+    .tool-pricelist .pl-menu-mini .pl-imgs-6 { grid-template-columns: repeat(5, 1fr); }
+    .tool-pricelist .pl-menu-mini .pl-menu-img {
+        width: 100%; height: auto; max-height: 480px; object-fit: contain;
+        border-radius: var(--radius-md); border: 1px solid var(--color-border); background: var(--color-bg); display: block;
+    }
+    .tool-pricelist .pl-preview .hint { font-size: 0.68rem; color: var(--color-text-tertiary); margin-top: 6px; }
+
+    /* 其它（保持与既有页面一致） */
+    .tool-pricelist .pl-edit-banner {
+        display: flex; align-items: center; gap: 8px; padding: 9px 14px; margin-bottom: var(--space-md);
+        background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+        font-size: 0.78rem; color: var(--color-text-secondary);
+    }
+    .tool-pricelist .pl-edit-banner svg { width: 14px; height: 14px; flex-shrink: 0; color: var(--color-text-tertiary); }
+
+    @media (max-width: 1000px) {
+        .tool-pricelist .pl-grid { grid-template-columns: 1fr; }
+        .tool-pricelist .pl-preview { position: static; }
+        .tool-pricelist .pl-menu-mini { max-height: none; }
+    }
     @media (max-width: 860px) {
-        .tool-pricelist .pl-row { grid-template-columns: auto 1fr auto; }
-        .tool-pricelist .pl-desc, .tool-pricelist .pl-unit { display: none; }
+        .tool-pricelist .pl-row { grid-template-columns: 72px minmax(0, 1fr); }
+        .tool-pricelist .pl-priceblock { grid-column: 2; align-items: flex-start; text-align: left; }
     }
 </style>
 <script>
-(function() {
-    var sortables = [];
-
-    // ── 拖拽排序：分类内 SortableJS，onEnd 收集 ids → dirtyFetch POST reorder ──
-    window.pl_initSortable = function() {
-        sortables.forEach(function(s) { try { s.destroy(); } catch (e) {} });
-        sortables = [];
-        if (typeof Sortable === 'undefined') return;
-
-        // ── Spec 28 Task 124：分类级拖拽（#pl-cat-list > .pl-cat）──
-        var catList = document.getElementById('pl-cat-list');
-        if (catList) {
-            sortables.push(Sortable.create(catList, {
-                handle: '.pl-cat-drag-handle',
-                draggable: '.pl-cat',
-                animation: 150,
-                onStart: function() { catList.classList.add('pl-cat-sorting'); },
-                onEnd: function() {
-                    catList.classList.remove('pl-cat-sorting');
-                    pl_saveCatOrder();
-                }
-            }));
-        }
-
-        // ── 行级拖拽（分类内项目排序）──
-        document.querySelectorAll('#pl-app .pl-cat-body').forEach(function(body) {
-            sortables.push(Sortable.create(body, {
-                handle: '.pl-drag-handle',
-                animation: 150,
-                onEnd: function() {
-                    var ids = Array.prototype.map.call(body.querySelectorAll('.pl-row'), function(row) {
-                        return parseInt(row.dataset.id, 10);
-                    });
-                    dirtyFetch('/tools/pricelist/reorder', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ ids: ids })
-                    }).then(function(res) {
-                        if (!res.ok) showToast('排序保存失败', 'error');
-                    }).catch(function() { showToast('排序保存失败', 'error'); });
-                }
-            }));
-        });
-        // 例图组内拖拽排序（嵌套 Sortable：行拖拽走 .pl-drag-handle 手柄，互不干扰）
-        document.querySelectorAll('#pl-app .pl-thumbs').forEach(function(box) {
-            sortables.push(Sortable.create(box, {
-                draggable: '.pl-thumb-item',
-                animation: 150,
-                onEnd: function() {
-                    var ids = Array.prototype.map.call(box.querySelectorAll('.pl-thumb-item'), function(el) {
-                        return parseInt(el.dataset.imgid, 10);
-                    });
-                    if (ids.length < 2) return;
-                    dirtyFetch('/tools/pricelist/images/reorder', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ ids: ids })
-                    }).then(function(res) {
-                        if (!res.ok) showToast('例图排序保存失败', 'error');
-                    }).catch(function() { showToast('例图排序保存失败', 'error'); });
-                }
-            }));
-        });
-    };
-
-    // ── 分类排序保存（Spec 28 Task 124）：收集 #pl-cat-list 下 .pl-cat 顺序 → POST ──
-    window.pl_saveCatOrder = function() {
-        var cats = Array.prototype.map.call(
-            document.querySelectorAll('#pl-cat-list > .pl-cat'),
-            function(el) { return el.dataset.cat; }
-        );
-        dirtyFetch('/tools/pricelist/categories/reorder', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ categories: cats })
-        }).then(function(res) {
-            if (res.ok) showToast('分类顺序已保存', 'success');
-            else showToast('分类排序保存失败', 'error');
-        }).catch(function() { showToast('分类排序保存失败', 'error'); });
-    };
-
-    // ── 分类上下移动按钮（Spec 28 Task 124）──
-    window.pl_moveCat = function(btn, dir) {
-        var cat = btn.closest('.pl-cat');
-        var list = cat.parentElement;
-        var cats = Array.prototype.slice.call(list.querySelectorAll(':scope > .pl-cat'));
-        var idx = cats.indexOf(cat);
-        var newIdx = idx + dir;
-        if (newIdx < 0 || newIdx >= cats.length) return;
-        if (dir > 0) {
-            list.insertBefore(cats[newIdx], cat);
-        } else {
-            list.insertBefore(cat, cats[newIdx]);
-        }
-        pl_saveCatOrder();
-    };
-
-    // ── 看板整区刷新：例图上传/删除后 fetch 片段替换 #pl-app（多图语义下就地 DOM 拼接不可靠） ──
-    window.pl_refreshBoard = function() {
-        return fetch('/tools/pricelist/board').then(function(r) { return r.text(); }).then(function(html) {
-            var app = document.getElementById('pl-app');
-            if (app) app.innerHTML = html;
-            if (window.lucide) lucide.createIcons();
-            window.pl_initSortable();
-        });
-    };
-
-    // ── 例图上传：共享 file input，change → FormData dirtyFetch，成功后整区刷新 ──
-    window.pl_uploadClick = function(id) {
-        window.__plPendingId = id;
-        document.getElementById('pl-file').click();
-    };
-
-    var fileInput = document.getElementById('pl-file');
-    if (fileInput) {
-        fileInput.addEventListener('change', function() {
-            var id = window.__plPendingId;
-            var file = fileInput.files && fileInput.files[0];
-            fileInput.value = '';
-            if (!id || !file) return;
-            var fd = new FormData();
-            fd.append('image', file);
-            showToast('上传中…', 'info');
-            dirtyFetch('/tools/pricelist/' + id + '/upload-example', { method: 'POST', body: fd })
-                .then(function(res) { return res.json(); })
-                .then(function(d) {
-                    if (d.success) {
-                        showToast('例图已上传', 'success');
-                        pl_refreshBoard();
-                    } else {
-                        showToast(d.error || '上传失败', 'error');
-                    }
-                })
-                .catch(function() { showToast('上传失败', 'error'); });
-        });
-    }
-
-    // ── 删除单张例图 ──
-    window.pl_removeImage = function(imgId) {
-        if (!confirm('删除这张例图？')) return;
-        dirtyFetch('/tools/pricelist/images/' + imgId + '/delete', { method: 'POST' })
-            .then(function(res) { return res.json(); })
-            .then(function(d) {
-                if (d.success) {
-                    showToast('例图已删除', 'success');
-                    pl_refreshBoard();
-                } else {
-                    showToast(d.error || '操作失败', 'error');
-                }
-            });
-    };
-
-    // ── meta 卡片：菜单标题/附注保存即存 settings ──
-    window.pl_saveMeta = function() {
-        var title = document.getElementById('pl-meta-title');
-        var note = document.getElementById('pl-meta-note');
-        var fd = new FormData();
-        fd.append('title', title ? title.value : '');
-        fd.append('note', note ? note.value : '');
-        dirtyFetch('/tools/pricelist/meta', { method: 'POST', body: fd })
-            .then(function(res) { return res.json(); })
-            .then(function(d) {
-                if (d.success) showToast('菜单信息已保存', 'success');
-                else showToast('保存失败', 'error');
-            })
-            .catch(function() { showToast('保存失败', 'error'); });
-    };
-
-    window.pl_initSortable();
-    // 写操作后 #pl-app 整区重渲染 → 重新绑定拖拽
-    document.addEventListener('htmx:afterSettle', function(e) {
-        var t = e.detail && e.detail.target;
-        if (t && (t.id === 'pl-app' || (t.closest && t.closest('#pl-app')))) {
-            window.pl_initSortable();
-        }
-    });
-})();
+window.__pageInit = function () { pricelistPageInit(); };
 </script>
 {% endblock %}

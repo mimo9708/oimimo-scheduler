@@ -1,0 +1,107 @@
+{# Spec 44 阶段 0：基础信息字段公共片段（五套订单/模板表单共用，A02）。
+   入参：
+     F                — 值来源（None=空表单；dict=模板 data/prefill；Row=订单行）
+     NEW              — 新建模式（必填标记/默认值）
+     PFX              — 元素 id 前缀（page/inline/modal/modal-edit/tpl）
+     QUICK            — 是否显示客户「+ 新建」快速创建（默认 true）
+     URL              — 是否显示原订单链接字段（默认 true）
+     CUST_EMPTY       — 客户下拉空选项文案（默认「— 选择客户 —」）
+     PROJECT_REQUIRED — 项目名称是否必填（默认 true；模板表单传 false）
+     SOURCE_DEFAULT   — 新建态来源默认值（默认「米画师」；模板表单传 ''）
+     CONFIG           — 是否渲染隐藏配置 div（默认 true，供 app.js 统一行为读取）
+   约定：属性访问统一写 F.xxx——Jinja getattr 回退 subscript，dict 与 sqlite Row 兼容，
+   缺键得 Undefined（falsy 不抛错）。 #}
+{% set _v = F if F is defined and F else None %}
+{% set _srcs = existing_sources if existing_sources is defined and existing_sources is not none else (SOURCE_CHOICES|map(attribute='label')|list if SOURCE_CHOICES is defined else []) %}
+{% set _types = existing_types if existing_types is defined and existing_types is not none else (COMMISSION_TYPE_CHOICES|map(attribute='label')|list if COMMISSION_TYPE_CHOICES is defined else []) %}
+{% if CONFIG is not defined or CONFIG %}
+{# 表单统一行为配置：随片段渲染刷新（hx-boost 不换 head，配置不能放 base.html 全局）。
+   属性用单引号包裹——|tojson 不转义双引号，双引号属性会被 JSON 内容提前截断。 #}
+<div hidden data-order-form-config
+     data-order-id="{{ _v.id if _v and _v.id else '' }}"
+     data-platform-sources='{{ (PLATFORM_SOURCES|list)|tojson }}'
+     data-default-fees='{{ DEFAULT_FEES|tojson }}'
+     data-refund-stage='{{ refund_stage_code() }}'
+     data-stage-flows='{{ STAGE_FLOWS|tojson }}'
+     data-stage-labels='{{ (ENUM_LABELS.stage if ENUM_LABELS is defined else {})|tojson }}'
+     data-customer-ids='{{ customers|map(attribute="id")|list|tojson }}'
+     data-customer-discounts='{{ customers|map(attribute="discount_pct")|list|tojson }}'></div>
+{% endif %}
+{% if URL is not defined or URL %}
+<div class="form-group">
+    <label for="{{ PFX }}-platform-url">原订单链接</label>
+    <input type="url" name="platform_url" id="{{ PFX }}-platform-url" placeholder="https://..."
+           value="{{ _v.platform_url if _v and _v.platform_url else '' }}">
+    {% if _v and _v.platform_url %}
+    <a href="{{ _v.platform_url }}" target="_blank" style="font-size:0.75rem;color:var(--color-link);">打开原页面 ↗</a>
+    {% endif %}
+</div>
+<div class="form-group">
+    <label for="{{ PFX }}-work-folder">工作文件夹 <span class="tip-trigger">?<span class="header-tip">本机文件夹路径；详情页点「打开文件夹」在资源管理器中打开。</span></span></label>
+    <input type="text" name="work_folder" id="{{ PFX }}-work-folder" placeholder="E:\项目\星轨旅人 或 D:/work/xxx"
+           value="{{ _v.work_folder if _v and _v.work_folder else '' }}">
+</div>
+{% endif %}
+<div class="form-row">
+    <div class="form-group">
+        <label for="{{ PFX }}-customer-id">客户{% if QUICK is not defined or QUICK %}
+            <button type="button" class="btn btn-ghost btn-sm" style="font-size:0.72rem;margin-left:4px;color:var(--color-link);"
+                    onclick="document.getElementById('{{ PFX }}-quick-customer-form').classList.toggle('hidden')">+ 新建</button>
+            {% endif %}</label>
+        <div id="{{ PFX }}-customer-select-wrapper">
+            <select name="customer_id" id="{{ PFX }}-customer-id">
+                <option value="">{{ CUST_EMPTY|default('— 选择客户 —') }}</option>
+                {% for c in customers %}
+                <option value="{{ c.id }}" {% if _v and _v.customer_id is not none and _v.customer_id|string == c.id|string %}selected{% endif %}>{{ c.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% if QUICK is not defined or QUICK %}
+        <div id="{{ PFX }}-quick-customer-form" class="hidden" style="margin-top:6px;padding:10px;background:var(--color-bg);border-radius:var(--radius-sm);border:1px solid var(--color-border);">
+            <input type="text" name="quick_name" id="{{ PFX }}-quick-name" placeholder="客户名称" style="width:100%;padding:6px 8px;border:1px solid var(--color-border);border-radius:3px;font-size:0.82rem;margin-bottom:4px;">
+            <button type="button" class="btn btn-primary btn-sm" hx-post="/api/customers/quick" hx-target="#{{ PFX }}-customer-select-wrapper" hx-include="#{{ PFX }}-quick-name" hx-swap="innerHTML" hx-on:htmx:after-request="this.closest('#{{ PFX }}-quick-customer-form').classList.add('hidden');document.getElementById('{{ PFX }}-quick-name').value=''">创建</button>
+        </div>
+        {% endif %}
+    </div>
+    <div class="form-group">
+        <label for="{{ PFX }}-project-name">项目名称{% if PROJECT_REQUIRED is not defined or PROJECT_REQUIRED %} *{% endif %}</label>
+        <input type="text" name="project_name" id="{{ PFX }}-project-name" placeholder="如：罗马大浴场双人"
+               value="{{ _v.project_name if _v and _v.project_name else '' }}"
+               {% if PROJECT_REQUIRED is not defined or PROJECT_REQUIRED %}required{% endif %}>
+    </div>
+</div>
+<div class="form-row-3">
+    {# Spec 78：来源/类别改自绘 combobox（可点选展开全部候选 + 最近使用置顶 + 自由输入）。
+       保留 <datalist> 仅作选项数据源（JS 读取渲染面板，不启用原生 datalist 交互）。 #}
+    <div class="form-group">
+        <label for="{{ PFX }}-source">来源</label>
+        <div class="combobox" data-combobox="source" data-kind="source">
+            <input type="text" name="source" id="{{ PFX }}-source"
+                   class="combobox-input" data-datalist="{{ PFX }}-source-list"
+                   value="{{ _v.source|source_label if _v and _v.source else (SOURCE_DEFAULT|default('米画师')) }}"
+                   autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list">
+            <button type="button" class="combobox-toggle" tabindex="-1" aria-label="展开来源选项">▾</button>
+            <div class="combobox-panel hidden" role="listbox"></div>
+        </div>
+        <datalist id="{{ PFX }}-source-list">{% for s in _srcs %}<option value="{{ s }}">{% endfor %}</datalist>
+    </div>
+    <div class="form-group">
+        <label for="{{ PFX }}-commission-type">类别</label>
+        <div class="combobox" data-combobox="commission_type" data-kind="commission_type">
+            <input type="text" name="commission_type" id="{{ PFX }}-commission-type"
+                   class="combobox-input" data-datalist="{{ PFX }}-type-list"
+                   value="{{ _v.commission_type|commission_label if _v and _v.commission_type else '' }}"
+                   autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list">
+            <button type="button" class="combobox-toggle" tabindex="-1" aria-label="展开类别选项">▾</button>
+            <div class="combobox-panel hidden" role="listbox"></div>
+        </div>
+        <datalist id="{{ PFX }}-type-list">{% for t in _types %}<option value="{{ t }}">{% endfor %}</datalist>
+    </div>
+    <div class="form-group">
+        <label for="{{ PFX }}-is-commercial">用途</label>
+        <select name="is_commercial" id="{{ PFX }}-is-commercial">
+            <option value="0" {% if not _v or _v.is_commercial|string != '1' %}selected{% endif %}>私用</option>
+            <option value="1" {% if _v and _v.is_commercial|string == '1' %}selected{% endif %}>商用</option>
+        </select>
+    </div>
+</div>

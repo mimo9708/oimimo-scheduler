@@ -48,7 +48,7 @@
 
             <div class="form-group">
                 <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-                    <input type="checkbox" name="is_vip" value="1" style="width:auto;"
+                    <input type="checkbox" name="is_vip" value="1" class="w-auto"
                            {% if customer and customer.is_vip %}checked{% endif %}>
                     <span>VIP 客户</span>
                 </label>
@@ -73,9 +73,9 @@
                           placeholder="如：偏好暖色调、长期合作">{{ customer.notes if customer else '' }}</textarea>
             </div>
 
-            <div class="form-actions">
+            <div class="form-actions form-actions-sticky">
                 <button type="submit" class="btn btn-primary">
-                    {{ '✅ 创建客户' if is_new else '💾 保存修改' }}
+                    <i data-lucide="{{ 'check' if is_new else 'save' }}"></i>{{ '创建客户' if is_new else '保存修改' }}
                 </button>
                 <a href="{{ '/customers' if is_new else '/customers/' ~ customer.id|string }}" class="btn btn-secondary">取消</a>
             </div>

@@ -1,10 +1,12 @@
 {# 单行订单 partial — 含复选框 #}
 {% import "partials/_macros.html" as m %}
-<tr id="order-row-{{ o.id }}">
+<tr id="order-row-{{ o.id }}" data-plan-count="{{ o.plan_outstanding.count if o.plan_outstanding else 0 }}"
+    data-plan-amount="{{ '%.2f'|format(o.plan_outstanding.amount) if o.plan_outstanding else '0.00' }}">
     <td><input type="checkbox" class="order-checkbox" data-id="{{ o.id }}" onclick="event.stopPropagation();toggleOne(this,{{ o.id }})"></td>
     <td style="cursor:pointer" onclick="location.href='/orders/{{ o.id }}'">#{{ o.id }}</td>
     <td style="cursor:pointer" onclick="location.href='/orders/{{ o.id }}'">{{ o.customer_name or '-' }}</td>
-    <td style="cursor:pointer" onclick="location.href='/orders/{{ o.id }}'"><strong>{{ o.project_name }}</strong></td>
+    <td style="cursor:pointer" onclick="location.href='/orders/{{ o.id }}'"><strong data-quickview-name="{{ o.id }}">{{ o.project_name }}</strong>
+        <button type="button" class="btn-link quickview-btn" title="订单速览" onclick="event.stopPropagation(); openQuickView({{ o.id }})">速览</button></td>
     <td style="cursor:pointer" onclick="location.href='/orders/{{ o.id }}'">{{ o.source|source_label }}</td>
     <td style="cursor:pointer" onclick="location.href='/orders/{{ o.id }}'">{{ o.commission_type|commission_label or '-' }}</td>
     <td style="cursor:pointer" onclick="location.href='/orders/{{ o.id }}'">
@@ -29,7 +31,13 @@
     {% if hourly_rate_enabled %}
     <td style="cursor:pointer" onclick="location.href='/orders/{{ o.id }}'">{{ m.hourly_badge(o) }}</td>
     {% endif %}
-    <td style="cursor:pointer" onclick="location.href='/orders/{{ o.id }}'">{{ o.payment_status|payment_label }}</td>
+    <td style="cursor:pointer" onclick="location.href='/orders/{{ o.id }}'">
+        {{ o.payment_status|payment_label }}
+        {# Spec 37 D1/D9：行内待收徽标——中性色、无图标告警、不做时间提醒 #}
+        {% if o.plan_outstanding %}
+        <span class="plan-badge plan-badge-pending">待收 ¥{{ '%.0f'|format(o.plan_outstanding.amount) }}</span>
+        {% endif %}
+    </td>
     <td style="cursor:pointer;font-size:0.82rem;" onclick="location.href='/orders/{{ o.id }}'">
         {% if o.scheduled_start %}
         {{ o.scheduled_start }} → {{ o.scheduled_end or o.scheduled_start }}
@@ -43,7 +51,7 @@
             {% endif %}
         {% endif %}
         {% else %}
-        <span style="color:var(--color-text-tertiary);">未排期</span>
+        <span class="c-tertiary">未排期</span>
         {% endif %}
     </td>
 </tr>

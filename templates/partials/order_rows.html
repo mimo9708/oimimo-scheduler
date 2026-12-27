@@ -7,9 +7,15 @@
 <tr>
     <td colspan="{{ 15 if hourly_rate_enabled else 14 }}">
         <div class="empty-state">
-            <div class="empty-state-icon">📋</div>
+            <div class="empty-state-icon"><i data-lucide="clipboard-list"></i></div>
             <div class="empty-state-text">没有匹配的订单</div>
         </div>
     </td>
 </tr>
+{% endif %}
+{# Spec 50 卡 233：HTMX 局部刷新时同步 chips（OOB 替换页面 #filter-chips） #}
+{% if is_htmx %}
+<div id="filter-chips" hx-swap-oob="true">{% include "partials/filter_chips.html" %}</div>
+{# Spec 61 卡 259：分页条位于交换目标之外，必须随表格一起 OOB 同步。 #}
+<div id="order-pagination" hx-swap-oob="true">{% include "partials/order_pagination.html" %}</div>
 {% endif %}

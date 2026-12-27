@@ -2,40 +2,40 @@
 {% block title %}设置 — oimimo scheduler{% endblock %}
 
 {% block content %}
-<div class="page-header">
+<div class="page-header page-header-sticky">
     <div>
         <h1 class="page-title">设置</h1>
     </div>
-    <div style="display:flex;gap:var(--space-sm);">
-        <button class="btn btn-primary" onclick="var f=document.getElementById('settings-form'); f.requestSubmit ? f.requestSubmit() : f.submit();">保存全部</button>
-        <form method="POST" action="/settings/reset" style="display:inline;"
-              onsubmit="return confirm('确定要恢复默认设置吗？这将重置主题、选项列表等配置为出厂值。订单和客户数据不受影响。')">
-            <button class="btn btn-secondary">恢复默认</button>
-        </form>
+    <div class="flex-gap-sm">
+        {% if save_err %}<span class="save-error-banner" role="alert">保存失败：{{ save_err }}（未写入任何修改）</span>{% endif %}
+        <span class="dirty-pill clean" id="dirty-pill"><i></i><span id="dirty-text">已保存</span></span>
     </div>
 </div>
 
 <!-- Tab 切换 -->
-<div style="display:flex;gap:2px;margin-bottom:var(--space-lg);border-bottom:2px solid var(--color-border);">
-    <button class="settings-tab active" onclick="switchTab('theme')" id="tab-theme"
-            style="padding:8px 20px;border:none;background:none;font-size:0.92rem;font-weight:600;cursor:pointer;color:var(--color-text);border-bottom:2px solid var(--color-text);margin-bottom:-2px;">主题设置</button>
-    <button class="settings-tab" onclick="switchTab('source')" id="tab-source"
-            style="padding:8px 20px;border:none;background:none;font-size:0.92rem;font-weight:500;cursor:pointer;color:var(--color-text-secondary);border-bottom:2px solid transparent;margin-bottom:-2px;">订单属性</button>
-    <button class="settings-tab" onclick="switchTab('appearance')" id="tab-appearance"
-            style="padding:8px 20px;border:none;background:none;font-size:0.92rem;font-weight:500;cursor:pointer;color:var(--color-text-secondary);border-bottom:2px solid transparent;margin-bottom:-2px;">外观设置</button>
-    <button class="settings-tab" onclick="switchTab('system')" id="tab-system"
-            style="padding:8px 20px;border:none;background:none;font-size:0.92rem;font-weight:500;cursor:pointer;color:var(--color-text-secondary);border-bottom:2px solid transparent;margin-bottom:-2px;">系统</button>
+<div class="settings-tabs">
+    <button class="settings-tab active" onclick="switchTab('theme')" id="tab-theme">主题设置</button>
+    <button class="settings-tab" onclick="switchTab('source')" id="tab-source">订单属性</button>
+    <button class="settings-tab" onclick="switchTab('appearance')" id="tab-appearance">外观设置</button>
+    <button class="settings-tab" onclick="switchTab('display')" id="tab-display">显示方案</button>
+    <button class="settings-tab" onclick="switchTab('system')" id="tab-system">系统</button>
+    <button class="settings-tab" onclick="switchTab('ai')" id="tab-ai">AI 助手</button>
 </div>
 
-<form id="settings-form" method="POST" action="/settings">
+{# Spec 36 卡 192：hx-boost 局部导航剥离响应 head，服务端注入的 theme_css
+   （含 --font-size-base）不更新，保存后字号保持旧值；禁用 boost 使保存走整页加载重新注入 head #}
+<form id="settings-form" method="POST" action="/settings" hx-boost="false">
+    {# Spec 62 卡 264：统一保存隐藏字段——当前标签 + 流程快照（提交前由 JS 填充） #}
+    <input type="hidden" name="active_panel" id="active-panel-input" value="theme">
+    <input type="hidden" name="stage_flows_json" id="stage-flows-json-input" value="">
 
     <!-- ═══════════ Tab: 主题设置 ═══════════ -->
     <div id="panel-theme">
         <!-- P16j：激活的自定义 CSS 主题 id（随「保存全部」一同提交；选内置预设时置空） -->
         <input type="hidden" name="active_custom_theme" id="active-custom-theme-input" value="{{ active_custom_theme }}">
         <!-- 预设主题 -->
-        <div class="card" style="margin-bottom:var(--space-md);">
-            <div class="card-header has-tip">预设主题<span class="tip-trigger">?<span class="header-tip">选择一个预设主题可快速切换整套配色。选择后仍可在下方微调单个颜色，点击「保存全部」生效。</span></span></div>
+        <div class="card mb-md">
+            <div class="card-header has-tip">预设主题<span class="tip-trigger">?<span class="header-tip">选择一个预设主题可快速切换整套配色。选择后仍可在下方微调单个颜色，点击底部「保存设置」生效。</span></span></div>
             <div class="card-body">
                 <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(200px, 1fr));gap:var(--space-sm);">
                     {% for preset in preset_themes %}
@@ -50,7 +50,7 @@
                         <div style="font-weight:600;font-size:0.9rem;">{{ preset.label }}</div>
                         <div style="font-size:0.75rem;color:var(--color-text-tertiary);margin-top:2px;">{{ preset.desc }}</div>
                         {% if preset.active %}
-                        <div class="preset-badge" style="font-size:0.7rem;color:var(--color-accent);margin-top:4px;font-weight:600;">✓ 当前</div>
+                        <div class="preset-badge" style="font-size:0.7rem;color:var(--color-accent);margin-top:4px;font-weight:600;"><i data-lucide="check" width="11" height="11"></i> 当前</div>
                         {% endif %}
                     </div>
                     {% endfor %}
@@ -58,15 +58,15 @@
             </div>
         </div>
         <!-- 自定义 CSS 主题（P16j） · P18-F4.2：默认折叠，状态记 localStorage -->
-        <div class="card" style="margin-bottom:var(--space-md);">
+        <div class="card mb-md">
             <div class="card-header has-tip" id="css-theme-header" onclick="toggleCssTheme()" style="cursor:pointer;display:flex;align-items:center;user-select:none;">
-                <span style="flex:1;">自定义 CSS 主题</span>
+                <span class="flex-1">自定义 CSS 主题</span>
                 <span class="tip-trigger" onclick="event.stopPropagation();">?<span class="header-tip">粘贴 CSS 覆盖主题变量（例如 :root { --color-accent: #ff5c5c; }），命名后保存为预设。仅接受纯 CSS，最大 20000 字符，自动剔除脚本等非法内容。选用后其 CSS 优先级高于上方预设。</span></span>
                 <i data-lucide="chevron-down" id="css-theme-chevron" style="width:18px;height:18px;transition:transform 0.15s;margin-left:8px;"></i>
             </div>
             <div class="card-body" id="css-theme-body" style="display:none;">
                 {% if theme_err %}
-                <div style="padding:8px 12px;margin-bottom:var(--space-md);border-radius:var(--radius-sm);background:var(--color-danger-bg);color:var(--color-danger);font-size:0.85rem;">⚠ 导入失败：{{ theme_err }}</div>
+                <div style="padding:8px 12px;margin-bottom:var(--space-md);border-radius:var(--radius-sm);background:var(--color-danger-bg);color:var(--color-danger);font-size:0.85rem;"><i data-lucide="triangle-alert" width="14" height="14"></i> 导入失败：{{ theme_err }}</div>
                 {% endif %}
                 {% if custom_themes %}
                 <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(200px, 1fr));gap:var(--space-sm);margin-bottom:var(--space-lg);">
@@ -74,11 +74,11 @@
                     <div class="preset-card" style="padding:14px;background:var(--color-surface);border:1px solid {% if t.id == active_custom_theme %}var(--color-accent){% else %}var(--color-border){% endif %};border-radius:var(--radius-md);box-shadow:var(--shadow-xs);{% if t.id == active_custom_theme %}background:color-mix(in srgb, var(--color-accent) 6%, var(--color-surface));{% endif %}">
                         <div style="font-weight:600;font-size:0.9rem;word-break:break-all;">{{ t.name }}</div>
                         {% if t.id == active_custom_theme %}
-                        <div style="font-size:0.7rem;color:var(--color-accent);margin-top:4px;font-weight:600;">✓ 当前</div>
+                        <div style="font-size:0.7rem;color:var(--color-accent);margin-top:4px;font-weight:600;"><i data-lucide="check" width="11" height="11"></i> 当前</div>
                         {% endif %}
                         <div style="display:flex;gap:6px;margin-top:10px;">
-                            <button type="button" class="btn btn-secondary btn-sm" style="flex:1;" onclick="applyCustomTheme('{{ t.id }}')">选用</button>
-                            <button type="button" class="btn btn-ghost btn-sm" style="color:var(--color-danger);" onclick="deleteCustomTheme('{{ t.id }}')">删除</button>
+                            <button type="button" class="btn btn-secondary btn-sm flex-1" onclick="applyCustomTheme('{{ t.id }}')">选用</button>
+                            <button type="button" class="btn btn-ghost btn-sm c-danger" onclick="deleteCustomTheme('{{ t.id }}')">删除</button>
                         </div>
                     </div>
                     {% endfor %}
@@ -96,7 +96,7 @@
             </div>
         </div>
         <!-- #45 R3：着色模式（原「日历着色模式」，统一管理全站标签着色） -->
-        <div class="card" style="margin-bottom:var(--space-md);">
+        <div class="card mb-md">
             <div class="card-header has-tip">着色模式<span class="tip-trigger">?<span class="header-tip">此处配色统一作用于日历、订单徽章、收入图表等所有标签着色。</span></span></div>
             <div class="card-body">
                 <div style="display:flex;gap:2px;margin-bottom:var(--space-lg);flex-wrap:wrap;">
@@ -111,8 +111,64 @@
                     {% if mode.id == 'commission' %}
                     <span class="inline-tip-wrap"><span class="inline-tip">?<span class="inline-tip-text">该配色同时用于收入页「品类分布」图表，改动后两处同步生效。</span></span></span>
                     {% elif mode.id == 'stage' %}
-                    <span class="inline-tip-wrap"><span class="inline-tip">?<span class="inline-tip-text">阶段配色同时作用于全站阶段徽章与甘特图，改动后各处同步生效。</span></span></span>
+                    <span class="inline-tip-wrap"><span class="inline-tip">?<span class="inline-tip-text">阶段配色按流程分组，同一流程内的阶段独立配色；不同流程的同名阶段互不影响。改动后点击底部「保存设置」生效。</span></span></span>
                     {% endif %}
+                    {% if mode.id == 'stage' %}
+                    {# Spec 62 卡 265 键格式 cal_stage2_{flow_id}__{stage_id}（由 db.get_stage_palette_groups 生成）；
+                       卡 268 F2：批量条通用化，取色走既有 ColorPicker #}
+                    <div class="palette-bulk-bar" data-mode="stage">
+                        <span class="palette-bulk-count">已选 <b data-sel-count="stage">0</b> 项</span>
+                        <span class="palette-bulk-pick">
+                            <span>批量颜色</span>
+                            <span class="cp-trigger small palette-bulk-trigger" data-mode="stage"
+                                  data-hex="#2a78d6" style="background:#2a78d6;"></span>
+                            <b class="palette-bulk-hex" data-hex-label="stage">#2a78d6</b>
+                        </span>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="applyBulkPaletteColor('stage')">应用到选中</button>
+                        <button type="button" class="btn btn-ghost btn-sm" onclick="clearPaletteSelection('stage')">清除选择</button>
+                    </div>
+                    {% for group in stage_palette_groups %}
+                    <div class="stage-color-group" data-flow-id="{{ group.flow_id }}">
+                        <div class="stage-color-group-head">
+                            <span class="stage-color-group-name">{{ group.flow_name }}</span>
+                            <span class="hint">{{ group.stages|length }} 个阶段</span>
+                            <label class="stage-color-group-all">
+                                <input type="checkbox" class="w-auto palette-group-all" data-mode="stage"
+                                       data-flow-id="{{ group.flow_id }}"
+                                       onclick="togglePaletteGroup('stage', this)">
+                                <span>全选本流程</span>
+                            </label>
+                        </div>
+                        <div class="stage-color-grid">
+                            {% for item in group.stages %}
+                            <div class="color-row" data-key="{{ item.key }}" data-flow-id="{{ group.flow_id }}" data-stage-id="{{ item.stage_id }}">
+                                <input type="checkbox" class="stage-color-cb palette-cb w-auto" data-mode="stage"
+                                       data-key="{{ item.key }}" onclick="togglePaletteColor('stage', this)">
+                                <div class="cp-trigger" data-hex="{{ item.value }}" style="background:{{ item.value }};"></div>
+                                <div style="flex:1;min-width:0;">
+                                    <div style="font-size:0.85rem;font-weight:500;">{{ item.label }}</div>
+                                </div>
+                                <input type="hidden" name="{{ item.key }}" value="{{ item.value }}">
+                                <button type="button" class="btn-ghost btn-sm" style="font-size:0.72rem;color:var(--color-text-tertiary);"
+                                        onclick="resetPickerColor(this, '{{ item.default }}')">↺</button>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% else %}
+                    {# 卡 268 F2：其余着色模式（品类/来源等）同一套批量条与取色器，选择集按模式隔离 #}
+                    <div class="palette-bulk-bar" data-mode="{{ mode.id }}">
+                        <span class="palette-bulk-count">已选 <b data-sel-count="{{ mode.id }}">0</b> 项</span>
+                        <span class="palette-bulk-pick">
+                            <span>批量颜色</span>
+                            <span class="cp-trigger small palette-bulk-trigger" data-mode="{{ mode.id }}"
+                                  data-hex="#2a78d6" style="background:#2a78d6;"></span>
+                            <b class="palette-bulk-hex" data-hex-label="{{ mode.id }}">#2a78d6</b>
+                        </span>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="applyBulkPaletteColor('{{ mode.id }}')">应用到选中</button>
+                        <button type="button" class="btn btn-ghost btn-sm" onclick="clearPaletteSelection('{{ mode.id }}')">清除选择</button>
+                    </div>
                     <div style="display:flex;border-radius:var(--radius-md);overflow:hidden;height:28px;margin-bottom:var(--space-md);">
                         {% for item in cal_palettes[mode.id] %}
                         <div style="flex:1;background:{{ item.value }};min-width:30px;" title="{{ item.label }}"></div>
@@ -121,6 +177,8 @@
                     <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(180px, 1fr));gap:var(--space-sm);">
                         {% for item in cal_palettes[mode.id] %}
                         <div class="color-row" data-key="{{ item.key }}" style="display:flex;align-items:center;gap:var(--space-sm);padding:4px 8px;border:1px solid var(--color-border);border-radius:var(--radius-sm);">
+                            <input type="checkbox" class="palette-cb w-auto" data-mode="{{ mode.id }}"
+                                   data-key="{{ item.key }}" onclick="togglePaletteColor('{{ mode.id }}', this)">
                             <div class="cp-trigger" data-hex="{{ item.value }}" style="background:{{ item.value }};"></div>
                             <div style="flex:1;min-width:0;">
                                 <div style="font-size:0.85rem;font-weight:500;">{{ item.label }}</div>
@@ -131,16 +189,17 @@
                         </div>
                         {% endfor %}
                     </div>
+                    {% endif %}
                 </div>
                 {% endfor %}
                 <!-- #45 R5：配色预设（整套 cal_* 配色命名保存/切换，交互仿「自定义 CSS 主题」） -->
                 <div style="margin-top:var(--space-lg);padding-top:var(--space-md);border-top:1px solid var(--color-border);">
                     <div style="display:flex;align-items:center;gap:0;margin-bottom:var(--space-sm);">
-                        <label style="font-size:0.85rem;font-weight:600;">配色预设</label>
-                        <span class="inline-tip">?<span class="inline-tip-text">把当前整套着色配色命名保存，可随时切换。以已「保存全部」的值为准，改色后请先保存再存预设；点预设上的「更新」可把当前配色存回该预设。</span></span>
+                        <label class="section-label">配色预设</label>
+                        <span class="inline-tip">?<span class="inline-tip-text">把当前整套着色配色命名保存，可随时切换。以已「保存设置」的值为准，改色后请先保存再存预设；点预设上的「更新」可把当前配色存回该预设。</span></span>
                     </div>
                     {% if palette_err %}
-                    <div style="padding:8px 12px;margin-top:6px;border-radius:var(--radius-sm);background:var(--color-danger-bg);color:var(--color-danger);font-size:0.85rem;">⚠ {{ palette_err }}</div>
+                    <div style="padding:8px 12px;margin-top:6px;border-radius:var(--radius-sm);background:var(--color-danger-bg);color:var(--color-danger);font-size:0.85rem;"><i data-lucide="triangle-alert" width="14" height="14"></i> {{ palette_err }}</div>
                     {% endif %}
                     {% if palette_presets %}
                     <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(180px, 1fr));gap:var(--space-md);margin-top:var(--space-md);">
@@ -178,7 +237,7 @@
                     <div style="display:flex;gap:var(--space-sm);margin-top:var(--space-sm);">
                         <input type="text" id="palette-preset-name" placeholder="预设名称（如：暖色方案）"
                                style="flex:1;padding:8px 12px;border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:0.88rem;">
-                        <button type="button" class="btn btn-primary btn-sm" onclick="savePalettePreset()" style="white-space:nowrap;">保存当前配色为预设</button>
+                        <button type="button" class="btn btn-primary btn-sm nowrap" onclick="savePalettePreset()">保存当前配色为预设</button>
                     </div>
                 </div>
             </div>
@@ -186,7 +245,7 @@
 
         <!-- 全局主题色 -->
         {% for group_name, items in groups.items() %}
-        <div class="card" style="margin-bottom:var(--space-md);">
+        <div class="card mb-md">
             <div class="card-header">{{ group_name }}</div>
             <div class="card-body">
                 <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(180px, 1fr));gap:var(--space-sm);">
@@ -205,55 +264,180 @@
 
     <!-- ═══════════ Tab: 订单属性 ═══════════ -->
     <div id="panel-source" style="display:none;">
-        <div class="card" style="margin-bottom:var(--space-md);">
+        <div class="card mb-md">
             <div class="card-header has-tip">来源管理<span class="tip-trigger">?<span class="header-tip">勾选「平台」的来源会在订单中显示手续费计算，未勾选的来源不计算手续费（直接收全款）。<br>注意：费率与「平台」勾选仅对之后新建的订单生效；已有订单的手续费按下单时的快照计算，不会随设置变更而回溯。如需已有订单免手续费，请编辑该订单并将手续费率改为 0。</span></span></div>
             <div class="card-body">
-                <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));gap:var(--space-sm);">
+                <div class="source-grid">
                     {% for it in source_items %}
                     {% set src_code = it.code %}
                     {% set src_label = it.label %}
                     {% set src_count = source_active_counts.get(src_code, 0) %}
-                    <div class="source-item" data-name="{{ src_code }}" data-label="{{ src_label }}" style="display:flex;align-items:center;gap:var(--space-sm);padding:10px 14px;border:1px solid var(--color-border);border-radius:var(--radius-sm);">
-                        <span style="flex:1;font-weight:500;min-width:60px;">{{ src_label }}{% if src_count > 0 %}<span style="font-size:0.7rem;color:var(--color-text-tertiary);margin-left:2px;" title="被 {{ src_count }} 个订单使用">({{ src_count }})</span>{% endif %}</span>
-                        <label style="display:flex;align-items:center;gap:4px;font-size:0.78rem;cursor:pointer;white-space:nowrap;">
-                            <input type="checkbox" name="platform_{{ src_code }}" value="{{ src_code }}"
-                                   {% if it.is_platform %}checked{% endif %} onchange="toggleFeeInput(this)"
-                                   style="width:15px;height:15px;cursor:pointer;"> 平台
-                        </label>
-                        <input type="number" name="default_fee_{{ src_code }}" value="{{ '%g'|format(it.default_fee_pct if it.default_fee_pct is not none else 5) }}"
-                               step="0.5" min="0" max="100"
-                               style="width:52px;padding:3px 5px;border:1px solid var(--color-border);border-radius:3px;font-size:0.78rem;text-align:center;{% if not it.is_platform %}display:none;{% endif %}"
-                               class="fee-input">
-                        <span style="font-size:0.72rem;color:var(--color-text-tertiary);">%</span>
-                        <button type="button" class="settings-tag-remove source-del-btn" onclick="removeSourceTag(this)" title="{% if src_count > 0 %}被 {{ src_count }} 个订单使用，删除后订单来源置空{% else %}删除{% endif %}">×</button>
+                    {# 卡 269：两段式卡片（名称行 + 控件行），控件行允许换行，窄列不再溢出 #}
+                    <div class="source-item" data-name="{{ src_code }}" data-label="{{ src_label }}">
+                        <div class="source-item-head">
+                            <span class="source-item-name" title="{{ src_label }}">{{ src_label }}</span>
+                            {% if src_count > 0 %}
+                            <span class="source-item-count" title="被 {{ src_count }} 个订单使用">{{ src_count }}</span>
+                            {% endif %}
+                            <button type="button" class="settings-tag-remove source-del-btn" onclick="removeSourceTag(this)" title="{% if src_count > 0 %}被 {{ src_count }} 个订单使用，删除后订单来源置空{% else %}删除{% endif %}">×</button>
+                        </div>
+                        <div class="source-item-controls">
+                            <label class="source-platform-toggle">
+                                <input type="checkbox" name="platform_{{ src_code }}" value="{{ src_code }}"
+                                       {% if it.is_platform %}checked{% endif %} onchange="toggleFeeInput(this)"> 平台
+                            </label>
+                            <span class="source-fee-group" {% if not it.is_platform %}style="display:none;"{% endif %}>
+                                <input type="number" name="default_fee_{{ src_code }}"
+                                       value="{{ '%g'|format(it.default_fee_pct if it.default_fee_pct is not none else 5) }}"
+                                       step="0.5" min="0" max="100" class="fee-input">
+                                <span class="source-fee-unit">%</span>
+                            </span>
+                            {# Spec 57：计费规则（基数 + 取整）。米画师默认「按到手额计费 · 向下取整到元」（企划类口径） #}
+                            <select name="fee_rule_{{ src_code }}" class="fee-rule-input"
+                                    title="计费基数：总额 = 买家付的总额；到手额 = 扣除手续费后你的应收净额。取整：取整到元 = 舍到整元；两位小数 = 保留角分。米画师企划/稿酬单按到手额计费并向下取整到元，橱窗单则按总额计费。"
+                                    {% if not it.is_platform %}style="display:none;"{% endif %}>
+                                {% set cur_base = it.fee_base or 'gross' %}
+                                {% set cur_round = it.fee_rounding or 'cent2' %}
+                                {% set cur_preset = it.fee_preset or '' %}
+                                <option value="gross|cent2" {% if not cur_preset and cur_base == 'gross' and cur_round == 'cent2' %}selected{% endif %}>总额·两位小数</option>
+                                <option value="gross|floor_yuan" {% if not cur_preset and cur_base == 'gross' and cur_round == 'floor_yuan' %}selected{% endif %}>总额·取整到元</option>
+                                <option value="net|floor_yuan" {% if not cur_preset and cur_base == 'net' and cur_round == 'floor_yuan' %}selected{% endif %}>到手额·取整到元</option>
+                                <option value="net|cent2" {% if not cur_preset and cur_base == 'net' and cur_round == 'cent2' %}selected{% endif %}>到手额·两位小数</option>
+                                {# Spec 82：预设模板（米画师橱窗/企划 + 画加 2026年8月新规阶梯） #}
+                                <optgroup label="预设模板">
+                                    <option value="preset:mihuashi_window" {% if cur_preset == 'mihuashi_window' %}selected{% endif %}>米画师·橱窗（总额·取整到元）</option>
+                                    <option value="preset:mihuashi_project" {% if cur_preset == 'mihuashi_project' %}selected{% endif %}>米画师·企划（到手额·取整到元）</option>
+                                    <option value="preset:huajia_tier" {% if cur_preset == 'huajia_tier' %}selected{% endif %}>画加·2026年8月新规（≤500 元 5%，超出 1%）</option>
+                                </optgroup>
+                            </select>
+                        </div>
                     </div>
                     {% endfor %}
-                </div>
-                <div style="margin-top:var(--space-lg);padding-top:var(--space-md);border-top:1px solid var(--color-border);">
-                    <label style="font-size:0.85rem;font-weight:600;">添加新来源</label>
-                    <div style="display:flex;gap:var(--space-sm);margin-top:6px;">
-                        <input type="text" id="new-source-name" placeholder="输入来源名称"
-                               style="flex:1;padding:8px 12px;border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:0.88rem;">
-                        <input type="hidden" name="source_list_input" id="source-list-hidden" value="{{ source_items|map(attribute='code')|join(',') }}">
-                        <input type="hidden" name="confirmed_source_deletes" id="confirmed-source-deletes" value="">
-                        <button type="button" class="btn btn-primary btn-sm" onclick="addSource()" style="white-space:nowrap;">+ 添加</button>
+                    {# Spec 99 卡 421：添加新来源并入网格末尾虚线卡（#new-source-name 保留 id） #}
+                    <div class="source-item source-item-add">
+                        <div class="source-item-head">
+                            <input type="text" id="new-source-name" placeholder="输入来源名称">
+                        </div>
+                        <div class="source-item-controls">
+                            <button type="button" class="btn btn-primary btn-sm nowrap" onclick="addSource()">+ 添加</button>
+                        </div>
                     </div>
                 </div>
+                {# Spec 81：计费基数 / 取整指引 —— 改为可折叠（默认折叠）+ 补具体案例 #}
+                <details class="fee-rule-guide">
+                    <summary>手续费怎么算：先选「基数」，再选「取整」（看说明与案例）</summary>
+                    <div class="fee-rule-guide-body">
+                        <ul>
+                            <li><b>总额</b>＝买家付的总额（含手续费）；<b>到手额</b>＝扣除手续费后你实际收到的钱。同一费率下，按到手额算出的手续费更低。</li>
+                            <li><b>取整到元</b>＝直接舍到整元（平台账单金额均为整元）；<b>两位小数</b>＝保留角分（适合自设费率）。</li>
+                            <li><b>米画师有两套规则</b>：企划／稿酬类按<b>到手额</b>计费并向下取整到元；橱窗类按<b>总额</b>计费。系统已默认按<b>企划类</b>设置（到手额·取整到元）—— 企划类单笔多为较大金额，橱窗类单笔为较小金额。若接到橱窗类小单，把该来源的下拉切成「总额·取整到元」即可。</li>
+                            <li><b>画加有两套规则</b>（2026 年 8 月新规）：<b>阶梯费率</b>——前 500 元部分按 <b>5%</b>、超出部分按 <b>1%</b>；<b>普通费率</b>（默认 5%）。系统已默认按<b>阶梯</b>设置（画加·2026年8月新规），若接老规则单可把该来源的下拉切成「总额·两位小数」。</li>
+                            <li>规则改动只对<b>之后新建</b>的订单生效；已有订单按下单时的快照计算，不会回溯。</li>
+                        </ul>
+                        <div class="fee-rule-examples-title">举个例子（费率 5%）</div>
+                        <table class="fee-rule-examples">
+                            <thead>
+                                <tr>
+                                    <th>买家付（总额）</th>
+                                    <th>总额·取整到元</th>
+                                    <th>总额·两位小数</th>
+                                    <th>到手额·取整到元</th>
+                                    <th>到手额·两位小数</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="fee-ex-amount">¥650</td>
+                                    <td>¥32 ／ 到账 ¥618</td>
+                                    <td>¥32.5 ／ 到账 ¥617.5</td>
+                                    <td>¥30 ／ 到账 ¥620</td>
+                                    <td>¥30.95 ／ 到账 ¥619.05</td>
+                                </tr>
+                                <tr>
+                                    <td class="fee-ex-amount">¥800</td>
+                                    <td>¥40 ／ 到账 ¥760</td>
+                                    <td>¥40 ／ 到账 ¥760</td>
+                                    <td>¥38 ／ 到账 ¥762</td>
+                                    <td>¥38.1 ／ 到账 ¥761.9</td>
+                                </tr>
+                                <tr>
+                                    <td class="fee-ex-amount">¥147</td>
+                                    <td>¥7 ／ 到账 ¥140</td>
+                                    <td>¥7.35 ／ 到账 ¥139.65</td>
+                                    <td>¥7 ／ 到账 ¥140</td>
+                                    <td>¥7 ／ 到账 ¥140</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <p class="fee-rule-examples-tip">
+                            看第 1 行 ¥650：四档结果分别是 ¥32 / ¥32.5 / ¥30 / ¥30.95 ——
+                            「基数」决定分母（总额按买家付的算；到手额按你的应收净额倒推，手续费更少）；
+                            「取整」决定是否舍掉角分。
+                        </p>
+                        <div class="fee-rule-examples-title">画加阶梯费率（2026 年 8 月新规）：前 500 元按 5%，超出部分按 1%</div>
+                        <table class="fee-rule-examples fee-rule-hj">
+                            <thead>
+                                <tr>
+                                    <th>买家付（总额）</th>
+                                    <th>手续费</th>
+                                    <th>到账</th>
+                                    <th>算法</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="fee-ex-amount">¥300</td>
+                                    <td>¥15</td>
+                                    <td>¥285</td>
+                                    <td>300 × 5% = 15</td>
+                                </tr>
+                                <tr>
+                                    <td class="fee-ex-amount">¥500</td>
+                                    <td>¥25</td>
+                                    <td>¥475</td>
+                                    <td>500 × 5% = 25（到 500 封顶）</td>
+                                </tr>
+                                <tr>
+                                    <td class="fee-ex-amount">¥800</td>
+                                    <td>¥28</td>
+                                    <td>¥772</td>
+                                    <td>500 × 5% + 300 × 1% = 25 + 3</td>
+                                </tr>
+                                <tr>
+                                    <td class="fee-ex-amount">¥1000</td>
+                                    <td>¥30</td>
+                                    <td>¥970</td>
+                                    <td>500 × 5% + 500 × 1% = 25 + 5</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <p class="fee-rule-examples-tip">
+                            画加的阶梯是<b>分段累进</b>：¥500 以内整段按 5%，超过 ¥500 的部分才按 1%，不是全部按 1%。
+                        </p>
+                    </div>
+                </details>
+                <input type="hidden" name="source_list_input" id="source-list-hidden" value="{{ source_items|map(attribute='code')|join(',') }}">
+                <input type="hidden" name="confirmed_source_deletes" id="confirmed-source-deletes" value="">
                 <!-- Spec 28 phase-14（task-133）：来源合并（D10，与稿件类别合并同款 UI） -->
                 <div style="margin-top:var(--space-md);padding-top:var(--space-md);border-top:1px solid var(--color-border);">
-                    <div style="font-size:0.85rem;font-weight:600;margin-bottom:var(--space-sm);">来源合并</div>
-                    <p style="font-size:0.78rem;color:var(--color-text-secondary);margin-bottom:var(--space-sm);">选择多个含义相近的来源，合并为统一名称（自动更新所有订单、平台标记、费率与日历颜色）</p>
+                    <div class="section-label-mb">来源合并<span class="tip-trigger">?<span class="header-tip">选择多个含义相近的来源，合并到目标名称（自动更新所有订单、平台标记、费率与日历颜色）。
+目标名可直接填一个已有来源：勾选的其他来源会并入它，该来源本身保留；也可输入新名称新建并合并。</span></span></div>
                     <div id="source-merge-checkboxes" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:var(--space-sm);"></div>
-                    <div style="display:flex;gap:var(--space-sm);align-items:center;">
-                        <input type="text" id="source-merge-target" placeholder="合并后的目标名称"
+                    <div class="flex-gap-sm-c">
+                        {# 卡 271：可直接选/填已有来源名（同名并入） #}
+                        <input type="text" id="source-merge-target" list="source-merge-options"
+                               placeholder="目标名称（可填已有来源，其他来源会并入它）" autocomplete="off"
                                style="flex:1;padding:8px 12px;border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:0.88rem;">
+                        <datalist id="source-merge-options">
+                            {% for it in source_items %}<option value="{{ it.label }}"></option>{% endfor %}
+                        </datalist>
                         <button type="button" id="source-merge-btn" class="btn btn-sm" style="white-space:nowrap;background:var(--color-warning);color:#1a1a1a;border:none;" onclick="doMergeSources()" disabled>合并</button>{# Spec 32 卡 152：原白字琥珀底 ratio 1.67，改深字双主题均 ≥ 8 #}
                     </div>
                 </div>
             </div>
         </div>
         <!-- Spec19 VIP 折扣预设 -->
-        <div class="card" style="margin-bottom:var(--space-md);">
+        <div class="card mb-md">
             <div class="card-header has-tip">VIP 折扣预设<span class="tip-trigger">?<span class="header-tip">客户表单「默认折扣」输入框的候选值（单位 %，折后应收百分比，88 = 88 折）。每项须在 0~100 之间。新建订单选择 VIP 客户时会自动带出该客户的默认折扣。</span></span></div>
             <div class="card-body">
                 <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:var(--space-md);" id="vip-preset-tags">
@@ -261,17 +445,28 @@
                     <span class="settings-tag vip-preset-tag" data-value="{{ p }}">{{ p }}<button type="button" class="settings-tag-remove" onclick="removeVipPreset(this)" title="删除">×</button></span>
                     {% endfor %}
                 </div>
-                <div style="display:flex;gap:var(--space-sm);">
+                <div class="flex-gap-sm">
                     <input type="number" id="new-vip-preset" placeholder="输入折扣值（如 88 = 88 折）" min="1" max="100" step="0.1"
                            style="flex:1;padding:8px 12px;border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:0.88rem;"
                            onkeydown="if(event.key==='Enter'){addVipPreset();event.preventDefault();}">
                     <input type="hidden" name="vip_discount_presets" id="vip-preset-hidden" value="{{ vip_discount_presets|join(',') }}">
-                    <button type="button" class="btn btn-primary btn-sm" onclick="addVipPreset()" style="white-space:nowrap;">+ 添加</button>
+                    <button type="button" class="btn btn-primary btn-sm nowrap" onclick="addVipPreset()">+ 添加</button>
+                </div>
+                {# Spec 83：折扣取整方式（默认）—— 订单级快照的建单默认值，作用于折后金额 #}
+                <div style="margin-top:var(--space-md);padding-top:var(--space-md);border-top:1px solid var(--color-border);display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <label for="vip-discount-rounding" style="font-weight:600;margin:0;">折扣取整方式（默认）</label>
+                    <span class="tip-trigger">?<span class="header-tip">作用于<b>折后金额</b>（如 147 元 × 88% = 129.36 → 向下取整 129 元）。仅作新建订单的默认值；每张订单保存自己的取整方式，修改不回溯存量订单。</span></span>
+                    <select name="vip_discount_rounding" id="vip-discount-rounding"
+                            style="flex:1;min-width:180px;padding:8px 12px;border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:0.88rem;background:var(--color-bg);color:var(--color-text);">
+                        <option value="cent2" {% if vip_discount_rounding == 'cent2' %}selected{% endif %}>不取整（保留两位小数）</option>
+                        <option value="floor_yuan" {% if vip_discount_rounding == 'floor_yuan' %}selected{% endif %}>向下取整到元</option>
+                        <option value="round_yuan" {% if vip_discount_rounding == 'round_yuan' %}selected{% endif %}>四舍五入到元</option>
+                    </select>
                 </div>
             </div>
         </div>
         <!-- 收款状态（系统锁定，不可自定义） -->
-        <div class="card" style="margin-bottom:var(--space-md);">
+        <div class="card mb-md">
             <div class="card-header has-tip">收款状态<span class="tip-trigger">?<span class="header-tip">以下为系统预置收款状态，不可自定义。</span></span></div>
             <div class="card-body">
                 <div style="display:flex;flex-wrap:wrap;gap:6px;">
@@ -282,7 +477,7 @@
             </div>
         </div>
         <!-- 稿件类别管理 -->
-        <div class="card" style="margin-bottom:var(--space-md);">
+        <div class="card mb-md">
             <div class="card-header has-tip">稿件类别管理<span class="tip-trigger">?<span class="header-tip">自定义稿件类别。修改后订单表单中的类别下拉将同步更新。</span></span></div>
             <div class="card-body">
                 <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:var(--space-md);" id="commission-type-tags">
@@ -293,19 +488,18 @@
                     {% endif %}
                     {% endfor %}
                 </div>
-                <div style="display:flex;gap:var(--space-sm);">
+                <div class="flex-gap-sm">
                     <input type="text" id="new-commission-name" placeholder="输入新稿件类别名称"
                            style="flex:1;padding:8px 12px;border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:0.88rem;"
                            onkeydown="if(event.key==='Enter'){addCommissionTag();event.preventDefault();}">
                     <input type="hidden" name="commission_type_list" id="commission-type-hidden" value="{{ commission_items|map(attribute='code')|join(',') }}">
-                    <button type="button" class="btn btn-primary btn-sm" onclick="addCommissionTag()" style="white-space:nowrap;">+ 添加</button>
+                    <button type="button" class="btn btn-primary btn-sm nowrap" onclick="addCommissionTag()">+ 添加</button>
                 </div>
                 <!-- 类别合并 -->
                 <div style="margin-top:var(--space-md);padding-top:var(--space-md);border-top:1px solid var(--color-border);">
-                    <div style="font-size:0.85rem;font-weight:600;margin-bottom:var(--space-sm);">类别合并</div>
-                    <p style="font-size:0.78rem;color:var(--color-text-secondary);margin-bottom:var(--space-sm);">选择多个含义相近的类别，合并为统一名称（自动更新所有订单）</p>
+                    <div class="section-label-mb">类别合并<span class="tip-trigger">?<span class="header-tip">选择多个含义相近的类别，合并为统一名称（自动更新所有订单）</span></span></div>
                     <div id="merge-checkboxes" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:var(--space-sm);"></div>
-                    <div style="display:flex;gap:var(--space-sm);align-items:center;">
+                    <div class="flex-gap-sm-c">
                         <input type="text" id="merge-target-name" placeholder="合并后的目标名称"
                                style="flex:1;padding:8px 12px;border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:0.88rem;">
                         <button type="button" class="btn btn-sm" style="white-space:nowrap;background:var(--color-warning);color:#1a1a1a;border:none;" onclick="doMergeCommission()">合并</button>{# Spec 32 卡 152：原白字琥珀底 ratio 1.67，改深字双主题均 ≥ 8 #}
@@ -314,65 +508,105 @@
             </div>
         </div>
         <!-- Spec12 阶段流程管理 -->
-        <div class="card" style="margin-bottom:var(--space-md);" id="stage-flows-card">
-            <div class="card-header has-tip">阶段流程管理<span class="tip-trigger">?<span class="header-tip">为订单定义阶段流程：每条流程包含「待开始 → 中间阶段 → 完成」。新建订单时可选择流程，也可单独微调。修改仅影响之后创建的订单，已有订单的流程快照不会变动。</span></span></div>
+        <div class="card mb-md" id="stage-flows-card">
+            <div class="card-header has-tip">阶段流程管理<span class="tip-trigger">?<span class="header-tip">为订单定义阶段流程：每条流程以「待开始」开始、以「完成」结束，中间阶段可自定义且允许在不同流程中使用相同名称。修改后点击底部「保存设置」生效；已有订单保留自己的阶段快照，不受流程改名影响。删除阶段/流程前会列出受影响的具体订单；使用中的流程只能停用，不能直接删除。</span></span></div>
             <div class="card-body">
+                {# 卡 270：默认流程显式可见可改（无阶段快照的订单归入此流程） #}
+                <div class="stage-default-bar">
+                    <span class="stage-default-label">默认流程</span>
+                    <select id="default-flow-select" class="stage-default-select"
+                            onchange="onDefaultFlowSelect(this)" title="无阶段快照的订单归入此流程"></select>
+                    <span class="hint">无阶段快照的订单归入此流程；选「出厂默认」则按系统内置阶段流处理</span>
+                </div>
                 <!-- 流程按钮导航栏 -->
                 <div id="stage-flows-nav" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:var(--space-md);"></div>
                 <!-- 单卡编辑区 -->
                 <div id="stage-flows-editor"></div>
-                <div style="display:flex;gap:var(--space-sm);margin-top:var(--space-md);">
-                    <button type="button" class="btn btn-primary btn-sm" onclick="saveStageFlows()" style="white-space:nowrap;">保存流程预设</button>
-                </div>
             </div>
         </div>
         <!-- P20d：时薪统计开关 -->
-        <div class="card" style="margin-bottom:var(--space-md);">
+        <div class="card mb-md">
             <div class="card-header has-tip">时薪统计<span class="tip-trigger">?<span class="header-tip">关闭仅隐藏工时/时薪相关显示（表单字段、徽章、完成补录弹窗、收入页时薪板块），已录入的数据不会删除。</span></span></div>
             <div class="card-body">
-                {# checkbox 在前 + hidden 在后：勾选取首值 '1'，未勾选取唯一值 '0'（后端 flat dict 取第一个） #}
-                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-                    <input type="checkbox" name="hourly_rate_enabled" value="1" style="width:auto;"
-                           {% if all_settings.get('hourly_rate_enabled', '1') == '1' %}checked{% endif %}>
-                    <span>启用时薪统计</span>
-                </label>
-                <input type="hidden" name="hourly_rate_enabled" value="0">
+                <div class="rows">
+                    {# checkbox 在前 + hidden 在后：勾选取首值 '1'，未勾选取唯一值 '0'（后端 flat dict 取第一个） #}
+                    <div class="row">
+                        <div class="lab"><span class="t">启用时薪与工时统计</span></div>
+                        <div class="ctrl">
+                            <input type="checkbox" name="hourly_rate_enabled" value="1" class="w-auto"
+                                   {% if all_settings.get('hourly_rate_enabled', '1') == '1' %}checked{% endif %}>
+                        </div>
+                    </div>
+                    <input type="hidden" name="hourly_rate_enabled" value="0">
+                    {# Spec 51（卡 236 / R05）：每工作日工时，用于「总工时 → 折算工作日」换算 #}
+                    <div class="row">
+                        <div class="lab"><span class="t">每工作日工时</span></div>
+                        <div class="ctrl">
+                            <input type="number" name="workday_hours" step="0.5" min="0.5" style="width:6em;"
+                                   value="{{ all_settings.get('workday_hours', '8.0') }}">
+                            <span class="hint" title="用于把总工时折算为「相当于多少个正常工作日」，例如 17.5 h ÷ 8 h = 2.2 个工作日；仅影响统计显示，不改变任何金额">小时/工作日</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- Spec 64 卡 281：尾款台账（自系统面板迁入，随本表单「保存全部」提交） -->
+        <input type="hidden" name="payment_outstanding_card" id="outstanding-card-input" value="{{ all_settings.get('payment_outstanding_card', '0') }}">
+        <div class="card mb-md">
+            <div class="card-header has-tip">尾款台账<span class="tip-trigger">?<span class="header-tip">「待收」只记录约定金额是否到手上，不做任何时间提醒。开启后主页显示尾款台账卡片（默认关闭）。</span></span></div>
+            <div class="card-body">
+                {# 勾选状态经同表单 hidden #outstanding-card-input 提交（仿 feed_enabled 范式） #}
+                <div class="rows">
+                    <div class="row">
+                        <div class="lab"><span class="t">首页显示尾款台账卡片</span></div>
+                        <div class="ctrl">
+                            <input type="checkbox" id="outstanding-card-checkbox" value="1" class="w-auto"
+                                   onchange="document.getElementById('outstanding-card-input').value = this.checked ? '1' : '0';"
+                                   {% if all_settings.get('payment_outstanding_card', '0') == '1' %}checked{% endif %}>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 
     <!-- ═══════════ Tab: 外观设置 ═══════════ -->
     <div id="panel-appearance" style="display:none;">
-        <div class="card" style="margin-bottom:var(--space-md);">
-            <div class="card-header">字体大小</div>
+        {# Spec 52（卡 239）：字号 4 档 → 9 档；选项取自 font_size_choices（服务端单一真源），
+           4 个 radio 卡改为下拉（9 项横向排布会换行挤压，且后续加档零成本）。 #}
+        <div class="card mb-md">
+            <div class="card-header has-tip">字体大小<span class="tip-trigger">?<span class="header-tip">选择界面正文字号。共 9 档（12–24px）；改动后点击底部「保存设置」生效。</span></span></div>
             <div class="card-body">
-                <div style="display:flex;gap:var(--space-sm);">
-                    {% for size, label in [('14px','小'),('16px','中'),('18px','大'),('20px','特大')] %}
-                    <label class="appearance-option" style="flex:1;text-align:center;padding:12px;border:2px solid {% if font_size == size %}var(--color-text){% else %}var(--color-border){% endif %};border-radius:var(--radius-md);cursor:pointer;font-size:{{ size }};">
-                        <input type="radio" name="font_size" value="{{ size }}" {% if font_size == size %}checked{% endif %} style="display:none;">
-                        {{ label }}<br><span style="font-size:0.75rem;color:var(--color-text-tertiary);">{{ size }}</span>
-                    </label>
-                    {% endfor %}
+                <div style="display:flex;align-items:center;gap:var(--space-md);flex-wrap:wrap;">
+                    <select name="font_size" id="font-size-select"
+                            style="padding:8px 12px;border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:0.9rem;background:var(--color-surface);color:var(--color-text);cursor:pointer;">
+                        {% for size in font_size_choices %}
+                        <option value="{{ size }}" {% if font_size == size %}selected{% endif %}>{{ size }}</option>
+                        {% endfor %}
+                    </select>
+                    <span id="font-size-preview" style="font-size:{{ font_size }};color:var(--color-text-secondary);">Aa 字号预览效果</span>
                 </div>
             </div>
         </div>
-        <div class="card" style="margin-bottom:var(--space-md);">
+        
+        <div class="card mb-md">
             <div class="card-header">字体样式</div>
             <div class="card-body">
-                <div style="display:flex;gap:var(--space-sm);">
+                <div class="flex-gap-sm">
                     {% for fam, label, preview in [('system','系统默认','Aa 系统默认字体'),('serif','衬线体','Aa 衬线体'),('mono','等宽体','Aa 等宽体')] %}
                     <label class="appearance-option" style="flex:1;text-align:center;padding:16px 12px;border:2px solid {% if font_family == fam %}var(--color-text){% else %}var(--color-border){% endif %};border-radius:var(--radius-md);cursor:pointer;">
                         <input type="radio" name="font_family" value="{{ fam }}" {% if font_family == fam %}checked{% endif %} style="display:none;">
                         <div style="font-size:1.4rem;margin-bottom:4px;">{{ preview }}</div>
-                        <div style="font-size:0.82rem;color:var(--color-text-secondary);">{{ label }}</div>
+                        <div class="note-text">{{ label }}</div>
                     </label>
                     {% endfor %}
                 </div>
             </div>
         </div>
+        {# Spec 70 卡 316（D9a）：原「详情页显示」card 已迁出并退场——显隐改由「显示方案」面板管理（detail 目标的方案）；旧 detail_hidden_fields 读取/保存通道保留为观察期兼容（D12）。 #}
         <!-- P18-F4.3：快捷键（功能固定，按键可自定义） -->
-        <div class="card" style="margin-bottom:var(--space-md);">
-            <div class="card-header has-tip">快捷键<span class="tip-trigger">?<span class="header-tip">功能固定，按键可自定义。组合键写法如 Ctrl+N、Escape；导航类支持 g 前缀（先按 g 再按目标键，如 g h）。修改后点击右上角「保存全部」生效。</span></span></div>
+        <div class="card mb-md">
+            <div class="card-header has-tip">快捷键<span class="tip-trigger">?<span class="header-tip">功能固定，按键可自定义。组合键写法如 Ctrl+N、Escape；导航类支持 g 前缀（先按 g 再按目标键，如 g h）。修改后点击底部「保存设置」生效。</span></span></div>
             <div class="card-body">
                 <div style="display:flex;flex-direction:column;gap:8px;">
                     {% for key, label in SHORTCUT_LABELS.items() %}
@@ -387,185 +621,257 @@
             </div>
         </div>
     </div>
-    <!-- Spec20 卡 86：日历订阅开关（卡片在系统区 form 外，状态经此 hidden 字段提交） -->
-    <input type="hidden" name="feed_enabled" id="feed-enabled-input" value="{{ all_settings.get('feed_enabled', '0') }}">
+
+    <!-- ═══════════ Tab: 显示方案（Spec 70 卡 315） ═══════════ -->
+    <div id="panel-display" style="display:none;">
+        <div class="card mb-md">
+            <div class="card-header has-tip">显示方案<span class="tip-trigger">?<span class="header-tip">给「详情页 / 编辑页 / 新建弹窗 / 订单速览」四处各选一套显示方案（每处独立）；方案里可调分区顺序、字段显隐与顺序。只作用于这四处，不套用列表/看板/日历/模板/体检。</span></span></div>
+            <div class="card-body">
+                <input type="hidden" name="display_schemes" id="display-schemes-input" value="">
+                <div class="display-defaults" id="display-defaults"></div>
+                {# Spec 70 卡 315 改版：三栏 = 左「字段编辑」｜中「真实预览」｜右「方案库」；
+                   视图选择条置顶在左栏上方——先选「在哪个页面看」，左边就是该页方案的字段显隐 #}
+                <div class="dsp-main">
+                    <div class="dsp-left">
+                        <div class="dsp-view-bar">
+                            <span class="dsp-view-bar-label">正在设置</span>
+                            <div class="dsp-preview-tabs" id="display-preview-tabs"></div>
+                            <span class="dsp-view-bar-hint" id="display-view-hint"></span>
+                        </div>
+                        <div class="display-scheme-editor" id="display-scheme-editor"></div>
+                    </div>
+                    <div class="display-scheme-preview">
+                        <div class="dsp-order-picker" id="dsp-order-picker" title="选择一张真实订单作为预览样本（不同收款方式显示的内容不同）">
+                            <label class="dsp-order-picker-label" for="dsp-preview-order-select">预览订单</label>
+                            <select id="dsp-preview-order-select" class="dsp-order-select"></select>
+                        </div>
+                        <div class="dsp-preview-body" id="display-preview"></div>
+                    </div>
+                    <div class="display-scheme-list" id="display-scheme-list"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════ Tab: AI 助手（Spec 92） ═══════════ -->
+    <div id="panel-ai" style="display:none;">
+        {% set ai_on = all_settings.get('ai_fill_enabled', '') == '1' %}
+        <div class="card mb-md">
+            <div class="card-header has-tip">云端 AI<span class="tip-trigger">?<span class="header-tip">只用于「智能填写」的解析。未启用时，新建订单里的「智能填写」只提供本地规则。</span></span></div>
+            <div class="card-body">
+                <div class="form-group">
+                    <label class="check" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                        <input type="checkbox" name="ai_fill_enabled" value="1" class="w-auto" id="ai-enabled" {% if ai_on %}checked{% endif %}
+                               onchange="document.getElementById('ai-dep').classList.toggle('is-off', !this.checked)">
+                        <span>启用云端 AI</span>
+                    </label>
+                    <span class="inline-tip-wrap" style="color:var(--color-text-tertiary);font-size:0.8rem;">关闭后，「智能填写」只提供本地规则</span>
+                </div>
+                <div id="ai-dep" class="{% if not ai_on %}is-off{% endif %}" style="display:grid;gap:var(--space-md);margin-top:var(--space-md);">
+                    <div class="form-group">
+                        <label for="ai-url">接口地址</label>
+                        <input type="text" name="ai_fill_api_url" id="ai-url" placeholder="https://api.deepseek.com"
+                               value="{{ all_settings.get('ai_fill_api_url') or ai_fill_default_url }}" style="max-width:480px;">
+                        <span class="inline-tip-wrap" style="color:var(--color-text-tertiary);font-size:0.8rem;">兼容 OpenAI 格式的接口均可（默认 DeepSeek，可改）</span>
+                    </div>
+                    <div class="form-group">
+                        <label for="ai-key">密钥<span class="tip-trigger">?<span class="header-tip">保存在本机，只用于请求上方接口地址；随「迁移包」一起换机，不随「使用习惯导出」外传。</span></span></label>
+                        <div style="display:flex;gap:8px;max-width:480px;">
+                            <input type="password" name="ai_fill_api_key" id="ai-key" placeholder="sk-..." autocomplete="off"
+                                   value="{{ all_settings.get('ai_fill_api_key', '') }}" style="flex:1;">
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="var k=document.getElementById('ai-key'); var s=k.type==='password'; k.type=s?'text':'password'; this.textContent=s?'隐藏':'显示';" style="flex-shrink:0;">显示</button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="ai-model">模型</label>
+                        <input type="text" name="ai_fill_model" id="ai-model" placeholder="deepseek-v4-pro"
+                               value="{{ all_settings.get('ai_fill_model') or ai_fill_default_model }}" style="max-width:480px;">
+                        <span class="inline-tip-wrap" style="color:var(--color-text-tertiary);font-size:0.8rem;">默认 DeepSeek-V4 Pro，可改</span>
+                    </div>
+                    <div class="form-group">
+                        <label>测试连接</label>
+                        <div style="display:flex;align-items:center;gap:10px;">
+                            <button type="button" class="btn btn-secondary btn-sm" id="ai-test" onclick="aiTestConnection()">发送测试请求</button>
+                            <span id="ai-test-result" style="font-size:0.82rem;color:var(--color-text-secondary);"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-md">
+            <div class="card-header has-tip">解析方式<span class="tip-trigger">?<span class="header-tip">在订单里点击「智能填写」时，默认使用这里选定的方式；云端不可用时自动改用本地规则。</span></span></div>
+            <div class="card-body">
+                <div class="form-group" style="max-width:480px;">
+                    <label for="ai-default-mode">默认方式</label>
+                    <select name="ai_fill_default_mode" id="ai-default-mode">
+                        <option value="last" {% if all_settings.get('ai_fill_default_mode', 'last') == 'last' %}selected{% endif %}>上次使用的方式</option>
+                        <option value="cloud" {% if all_settings.get('ai_fill_default_mode', '') == 'cloud' %}selected{% endif %}>云端 AI</option>
+                        <option value="local" {% if all_settings.get('ai_fill_default_mode', '') == 'local' %}selected{% endif %}>本地规则</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-md">
+            <div class="card-header has-tip">本地规则<span class="tip-trigger">?<span class="header-tip">内置、不联网、即时出结果。拿不准的项会标「推测」，没读懂的部分保留在「未识别」里，方便手动补充。</span></span></div>
+            <div class="card-body" style="display:grid;gap:var(--space-sm);color:var(--color-text-secondary);font-size:0.88rem;">
+                <div>无需配置，不联网。</div>
+                <div>能识别：客户、价格、定金、尾款、日期、平台抽成、商用授权、备注等常见说法。</div>
+                <div>识别不了：自由描述的需求、需要换算的金额；这些原文会保留在「未识别」里。</div>
+            </div>
+        </div>
+    </div>
 </form>
 
-<!-- ═══════════ Tab: 系统 ═══════════ -->
-<div id="panel-system" style="display:none;">
-    {% if data_recovery_needed %}
-    <div class="card" style="margin-bottom:var(--space-md);border:1px solid var(--color-danger);">
-        <div class="card-header" style="color:var(--color-danger);">⚠ 数据恢复建议</div>
-        <div class="card-body">
-            <p style="font-size:0.85rem;margin:0 0 var(--space-sm);">检测到数据库为空，但存在历史备份。如果您之前使用过本工具，数据可能因程序目录变更而丢失，建议立即从备份恢复。</p>
-            <button class="btn btn-danger btn-sm" onclick="document.getElementById('backup-card').scrollIntoView({behavior:'smooth'})">查看备份</button>
-        </div>
-    </div>
-    {% endif %}
-    <div class="card" style="margin-bottom:var(--space-md);">
-        <div class="card-header has-tip">重启应用<span class="tip-trigger">?<span class="header-tip">在启动器窗口中点击「重启服务」按钮即可重启。</span></span></div>
-        <div class="card-body">
-            <div style="display:flex;align-items:center;gap:var(--space-sm);padding:10px 14px;background:var(--color-bg);border-radius:var(--radius-sm);">
-                <div style="flex:1;">
-                    <div style="font-weight:600;font-size:0.88rem;">打开程序目录</div>
-                    <div style="font-size:0.78rem;color:var(--color-text-tertiary);">手动双击 exe 或运行 launcher.py</div>
-                </div>
-                <button class="btn btn-secondary btn-sm" onclick="openAppFolder()">打开</button>
-            </div>
-        </div>
-    </div>
-    <!-- Spec20 卡 86：日历订阅（ICS feed）｜Spec 28 D7/T28.20-23：details 默认折叠，summary 内置开关（免展开切换）；步骤条 + 双版本 URL + 国内 App 指引 -->
-    <details class="card feed-card" style="margin-bottom:var(--space-md);">
-        <summary class="card-header feed-summary has-tip" style="display:flex;align-items:center;gap:6px;">
-            <span class="feed-caret" aria-hidden="true"></span>日历订阅<span class="tip-trigger">?<span class="header-tip">把排单表里的截止日期/排期同步到手机日历。开启后保存设置即生效，订阅地址复制到日历 App 即可。</span></span>
-            <!-- 开关置于 summary：input 为 interactive content，点击勾选不触发折叠（HTML 规范）；状态经 form 内 hidden 字段提交 -->
-            <span style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-weight:normal;font-size:0.75rem;color:var(--color-text-tertiary);">
-                <input type="checkbox" id="feed-enabled-checkbox" value="1" style="width:auto;" onclick="event.stopPropagation()"
-                       onchange="document.getElementById('feed-enabled-input').value = this.checked ? '1' : '0'; if (this.checked) showToast('已开启，点击底部「保存全部」后生效', 'info');"
-                       {% if all_settings.get('feed_enabled', '0') == '1' %}checked{% endif %}>
-                启用
-            </span>
-        </summary>
-        <div class="card-body">
-            <!-- T28.21 步骤条（纯 HTML+CSS flex） -->
-            <div class="feed-steps">
-                <span class="fs-step">① 开启订阅</span><span class="fs-arrow">→</span>
-                <span class="fs-step">② 复制地址</span><span class="fs-arrow">→</span>
-                <span class="fs-step">③ 粘贴到日历 App</span><span class="fs-arrow">→</span>
-                <span class="fs-step">④ 自动同步</span>
-            </div>
-            <div style="font-size:0.75rem;color:var(--color-text-tertiary);margin-bottom:var(--space-sm);">开启后提供 ICS 订阅地址（局域网 1097 端口），点击底部「保存全部」生效。</div>
-            {% if all_settings.get('feed_token') %}
-            <div style="margin-bottom:var(--space-sm);padding:var(--space-sm);background:var(--color-bg);border-radius:var(--radius-sm);">
-                <label style="font-size:0.82rem;font-weight:600;display:block;margin-bottom:4px;">订阅地址（http）</label>
-                <div style="display:flex;gap:6px;align-items:center;">
-                    <input type="text" id="feed-url-input" value="{{ feed_url }}" readonly style="flex:1;font-size:0.78rem;font-family:monospace;padding:4px 8px;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text);user-select:all;">
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="copyFeedUrl()" style="white-space:nowrap;">复制</button>
-                </div>
-                <div style="font-size:0.72rem;color:var(--color-text-tertiary);margin-top:3px;">
-                    地址含访问令牌，勿外传；若显示 <code>&lt;电脑IP&gt;</code> 请手动替换为本机局域网 IP
-                </div>
-            </div>
-            <div style="margin-bottom:var(--space-sm);">
-                <button type="button" class="btn btn-secondary btn-sm" onclick="rotateFeedToken()">重新生成令牌</button>
-                <span style="font-size:0.72rem;color:var(--color-text-tertiary);margin-left:6px;">旧订阅地址会立即失效，需在日历 App 中重新添加</span>
-            </div>
-            {% else %}
-            <div style="font-size:0.78rem;color:var(--color-text-tertiary);padding:var(--space-sm);background:var(--color-bg);border-radius:var(--radius-sm);margin-bottom:var(--space-sm);">
-                尚未启用：勾选上方开关并点击「保存全部」后自动生成订阅地址。
-            </div>
-            {% endif %}
-            <div style="font-size:0.75rem;color:var(--color-text-tertiary);line-height:1.7;">
-                <div>· 苹果日历（iOS）：设置 → 日历 → 账户 → 添加账户 → 其他 → 添加已订阅日历，粘贴 http:// 地址；打开日历 App 即会拉取，最长间隔约 1 小时</div>
-                <div>· 苹果日历（Mac）：日历 App → 文件 → 新建订阅日历，粘贴 http:// 地址；右键本日历 → 显示简介 → 自动刷新可调至「每 5 分钟」，⌘R 立即刷新</div>
-                <div>· 华为/小米日历：日历 App → 设置 → 订阅日历 → 通过 URL 添加（部分机型不支持 URL 订阅）</div>
-                <div>· 日历名旁出现 ⚠ 警告图标 = 订阅地址不可达（多为电脑 IP 变化），在日历 App 中删除后重新订阅即可</div>
-                <div>· Windows 防火墙首次弹窗请选择「允许访问」，否则手机无法拉取订阅</div>
-                <div>· 开启即时生效；<b>关闭需重启应用后生效</b></div>
-                <div>· 订阅地址在局域网内可被同网段设备访问，请勿在公共 Wi-Fi 下开启</div>
-            </div>
-        </div>
-    </details>
-    <!-- P22b 数据备份与恢复 -->
-    <div class="card" id="backup-card" style="margin-bottom:var(--space-md);">
-        <div class="card-header">数据备份与恢复<span style="font-size:0.75rem;color:var(--color-text-tertiary);font-weight:normal;margin-left:auto;">共 {{ backup_count }} 份备份</span></div>
-        <div class="card-body">
-            <div style="font-size:0.78rem;color:var(--color-text-tertiary);margin-bottom:var(--space-sm);user-select:all;font-family:monospace;word-break:break-all;">{{ db_path }}</div>
-            <!-- 备份位置设置 -->
-            <div style="margin-bottom:var(--space-sm);padding:var(--space-sm);background:var(--color-bg);border-radius:var(--radius-sm);">
-                <label style="font-size:0.82rem;font-weight:600;display:block;margin-bottom:4px;">备份位置</label>
-                <div style="display:flex;gap:6px;align-items:center;">
-                    <input type="text" id="backup-dir-input" value="{{ backup_dir }}" placeholder="{{ default_backup_dir }}" style="flex:1;font-size:0.78rem;font-family:monospace;padding:4px 8px;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text);">
-                    <button class="btn btn-secondary btn-sm" onclick="saveBackupDir()" style="white-space:nowrap;">保存路径</button>
-                </div>
-                <div style="font-size:0.72rem;color:var(--color-text-tertiary);margin-top:3px;">留空恢复默认位置；路径必须存在且可写</div>
-            </div>
-            <div style="margin-bottom:var(--space-sm);">
-                <button class="btn btn-secondary btn-sm" onclick="createBackup()">立即备份</button>
-            </div>
-            <div id="backup-list" style="font-size:0.85rem;">
-                <div style="color:var(--color-text-tertiary);padding:var(--space-sm);">加载中…</div>
-            </div>
-        </div>
-    </div>
-    <div class="card" style="margin-bottom:var(--space-md);">
-        <div class="card-header">前端错误日志<button class="btn btn-ghost btn-sm" onclick="clearErrorLogs()" style="font-size:0.75rem;margin-left:auto;">清空日志</button></div>
-        <div class="card-body" style="padding:0;">
-            <div id="error-log-viewer" style="max-height:400px;overflow-y:auto;"></div>
-            <div id="error-log-empty" class="empty-state" style="padding:var(--space-lg);"><div class="empty-state-text">暂无错误记录</div></div>
-        </div>
-    </div>
-    <!-- Spec 30 D8：图片文件维护（孤立图片清理） -->
-    <div class="card" style="margin-bottom:var(--space-md);">
-        <div class="card-header">图片文件维护</div>
-        <div class="card-body">
-            <p style="font-size:0.82rem;color:var(--color-text-secondary);margin:0 0 var(--space-sm);">扫描 uploads 目录，清理数据库中已不存在的孤立图片文件（仅删除 original_/preview_/thumb_ 命名模式的文件）。</p>
-            <div style="display:flex;align-items:center;gap:var(--space-sm);">
-                <button class="btn btn-ghost btn-sm" onclick="cleanupOrphanImages(this)">清理孤立图片文件</button>
-                <span id="cleanup-result" style="font-size:0.82rem;color:var(--color-text-secondary);"></span>
-            </div>
-        </div>
-    </div>
-    <!-- #41 关于与更新 -->
-    <div class="card" style="margin-bottom:var(--space-md);">
-        <div class="card-header">关于与更新</div>
-        <div class="card-body">
-            <div style="display:flex;align-items:center;gap:var(--space-sm);padding:10px 14px;background:var(--color-bg);border-radius:var(--radius-sm);">
-                <div style="flex:1;">
-                    <div style="font-weight:600;font-size:0.88rem;">oimimo scheduler v{{ APP_VERSION }}</div>
-                    <div id="update-check-result" style="font-size:0.78rem;color:var(--color-text-tertiary);margin-top:2px;">点击右侧按钮检测是否有新版本</div>
-                </div>
-                <button class="btn btn-secondary btn-sm" onclick="checkForUpdate(true)">检查更新</button>
-            </div>
-            <div style="margin-top:var(--space-sm);font-size:0.75rem;color:var(--color-text-tertiary);">
-                项目主页：<a href="https://github.com/{{ GITHUB_REPO }}" target="_blank" rel="noopener" style="color:var(--color-info);">github.com/{{ GITHUB_REPO }}</a>
-                · 每次启动时自动检测一次，发现新版以提醒形式通知，不会自动下载
-            </div>
-        </div>
-    </div>
-    <!-- R3 意见反馈：小入口（右对齐小号 ghost，不做成卡片） -->
-    <div style="text-align:right;margin-top:2px;">
-        <button class="btn btn-ghost btn-sm" onclick="openFeedbackModal()" style="font-size:0.78rem;color:var(--color-text-tertiary);">💬 意见反馈</button>
+<!-- Spec 99 卡 424：底部固定保存条（在主表单之外，不嵌套 form；onclick 全页唯一） -->
+<div class="savebar" role="region" aria-label="保存设置">
+    <span class="msg" id="save-msg">没有未保存的改动</span>
+    <div class="btns">
+        <button class="btn" type="button" id="btn-revert" onclick="revertSettingsDirty()">放弃改动</button>
+        <button class="btn btn-primary" type="button" id="btn-save" onclick="saveAllSettings()">保存设置</button>
     </div>
 </div>
 
-<!-- R3 意见反馈弹窗（遮罩点击关闭） -->
-<div id="feedback-modal" style="display:none;position:fixed;inset:0;background:rgba(15,15,15,0.4);z-index:2000;align-items:center;justify-content:center;" onclick="if(event.target===this)closeFeedbackModal()">
-    <div class="card" style="width:360px;max-width:90vw;">
-        <div class="card-body" style="text-align:center;">
-            <img src="{{ url_for('static', filename='logo.png') }}" alt="logo" style="width:48px;height:48px;border-radius:12px;margin-bottom:8px;">
-            <div style="font-weight:600;font-size:1rem;margin-bottom:4px;">给开发者提建议</div>
-            <p style="font-size:0.78rem;color:var(--color-text-tertiary);margin-bottom:var(--space-md);">使用中遇到 bug 或有功能想法，欢迎通过以下方式联系我</p>
-            <!-- ═══════════════════════════════════════════ -->
-            <!-- 意见反馈联系方式（修改只需编辑下面几行）：                -->
-            <!--   · 每行一个联系方式：左侧名称+值，右侧按钮                  -->
-            <!--   · 复制类：改显示文本和 copyFeedbackContact('...') 里的值    -->
-            <!--   · 链接类：改 href 和显示文本，会新标签打开                  -->
-            <!-- ═══════════════════════════════════════════ -->
-            <div style="display:flex;flex-direction:column;gap:var(--space-sm);text-align:left;">
-                <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--color-bg);border-radius:var(--radius-sm);">
-                    <div><div style="font-weight:500;font-size:0.85rem;">QQ</div><div style="font-size:0.75rem;color:var(--color-text-tertiary);">2545438719</div></div>
-                    <button class="btn btn-secondary btn-sm" onclick="copyFeedbackContact('2545438719')">复制</button>
-                </div>
-                <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--color-bg);border-radius:var(--radius-sm);">
-                    <div><div style="font-weight:500;font-size:0.85rem;">邮箱</div><div style="font-size:0.75rem;color:var(--color-text-tertiary);">oimimoxhs@163.com</div></div>
-                    <button class="btn btn-secondary btn-sm" onclick="copyFeedbackContact('feedback@example.com')">复制</button>
-                </div>
-                <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--color-bg);border-radius:var(--radius-sm);">
-                    <div><div style="font-weight:500;font-size:0.85rem;">反馈问卷</div><div style="font-size:0.75rem;color:var(--color-text-tertiary);">在线填写，新标签打开</div></div>
-                    <a class="btn btn-secondary btn-sm" href="https://www.oimimo.cn/community" target="_blank" rel="noopener">打开</a>
-                </div>
-            </div>
-            <div style="margin-top:var(--space-md);">
-                <button class="btn btn-ghost btn-sm" onclick="closeFeedbackModal()">关闭</button>
-            </div>
-        </div>
-    </div>
+<!-- ═══════════ Tab: 系统 ═══════════ -->
+{# Spec 64 卡 280：系统设置内联为第 4 个 tab（不跳独立页）。面板位于主表单 </form> 之后，自成表单，不产生嵌套。 #}
+<div id="panel-system" style="display:none;">
+    {% include 'partials/_settings_system_panel.html' %}
 </div>
 {% endblock %}
 
 {% block scripts %}
 <style>
+/* Spec 92：AI 助手页签——云端未启用时置灰依赖配置区 */
+#panel-ai .is-off { opacity: 0.45; pointer-events: none; }
+/* Spec 70 卡 315：显示方案面板 */
+.display-schemes-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--space-md); }
+@media (max-width: 820px) { .display-schemes-layout { grid-template-columns: 1fr; } }
+.display-scheme-list { display: flex; flex-direction: column; gap: 4px; }
+.display-scheme-item { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); cursor: pointer; font-size: 0.84rem; background: var(--color-surface); }
+.display-scheme-item.active { border-color: var(--color-text); font-weight: 600; }
+.display-scheme-item .dsp-del { margin-left: auto; border: none; background: none; cursor: pointer; color: var(--color-text-tertiary); font-size: 0.8rem; }
+.display-scheme-item .dsp-del:hover { color: var(--color-danger); }
+.display-scheme-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.display-scheme-editor .dsp-row { margin-bottom: 10px; }
+.display-scheme-editor .dsp-label { font-size: 0.78rem; font-weight: 600; color: var(--color-text-secondary); margin-bottom: 4px; }
+.dsp-field-list { display: flex; flex-direction: column; gap: 4px; }
+.dsp-field { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); font-size: 0.82rem; background: var(--color-surface); }
+.dsp-field.hidden-f { opacity: 0.55; }
+.dsp-field .dsp-name { flex: 1; }
+.dsp-field .dsp-move { border: none; background: none; cursor: pointer; color: var(--color-text-tertiary); padding: 0 4px; }
+.dsp-field .dsp-move:hover { color: var(--color-text); }
+.dsp-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.dsp-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border: 1px solid var(--color-border); border-radius: 999px; font-size: 0.78rem; cursor: pointer; user-select: none; }
+.dsp-tag input { margin: 0; }
+.display-defaults { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--color-border); display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 0.82rem; }
+.display-defaults label { display: inline-flex; align-items: center; gap: 6px; }
+.display-defaults select { padding: 4px 8px; font-size: 0.8rem; }
+.dsp-def-tag { font-size: 0.68rem; padding: 0 5px; border-radius: 999px; background: var(--color-bg); border: 1px solid var(--color-border); color: var(--color-text-secondary); line-height: 1.5; }
+.dsp-notice { font-size: 0.78rem; color: var(--color-text-secondary); background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 6px 10px; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dsp-field.dsp-hover { border-color: var(--color-accent, #4a8cff); }
+.dsp-field { transition: border-color .1s; }
+
+/* Spec 70 卡 315 改版：字段编辑紧凑化（分组折叠 / 整组开关 / 禁用态） */
+.dsp-row-inline { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.dsp-row-inline .dsp-label { margin-bottom: 0; min-width: 52px; }
+.dsp-name-input { flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); font-size: 0.82rem; background: var(--color-surface); }
+.dsp-acc { border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 4px 8px; margin-bottom: 8px; font-size: 0.78rem; }
+.dsp-acc > summary { cursor: pointer; list-style: none; color: var(--color-text-secondary); font-weight: 600; user-select: none; }
+.dsp-acc > summary::-webkit-details-marker { display: none; }
+.dsp-acc > summary::before { content: '▸ '; }
+.dsp-acc[open] > summary::before { content: '▾ '; }
+.dsp-acc-sub { font-size: 0.7rem; color: var(--color-text-tertiary); font-weight: 400; margin-left: 6px; }
+.dsp-group { border: 1px solid var(--color-border); border-radius: var(--radius-sm); margin-bottom: 8px; overflow: hidden; }
+.dsp-group-head { display: flex; align-items: center; gap: 6px; padding: 5px 8px; background: var(--color-bg); cursor: pointer; user-select: none; font-size: 0.8rem; font-weight: 600; }
+.dsp-group-head .dsp-chev { width: 12px; color: var(--color-text-tertiary); }
+.dsp-group-name { flex: 1; }
+.dsp-linkbtn { border: none; background: none; cursor: pointer; font-size: 0.7rem; color: var(--color-text-tertiary); padding: 1px 4px; }
+.dsp-linkbtn:hover { color: var(--color-text); text-decoration: underline; }
+.dsp-group .dsp-field-list { padding: 6px; gap: 4px; }
+.dsp-field { padding: 3px 6px; }
+.dsp-field .dsp-field-ck { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; cursor: pointer; }
+.dsp-field .dsp-field-ck .dsp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsp-field .dsp-move:disabled { opacity: 0.25; cursor: default; }
+.dsp-side-title { font-size: 0.78rem; font-weight: 600; color: var(--color-text-secondary); margin-bottom: 4px; }
+.display-scheme-item { padding: 5px 8px; font-size: 0.8rem; }
+.dsp-scheme-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Spec 70 卡 315 追加：方案实时预览（仿原型 display-scheme-demo 预览区） */
+.display-scheme-list { flex-direction: column; }
+.dsp-main { display: grid; grid-template-columns: 320px minmax(0, 1.15fr) 190px; gap: var(--space-md); align-items: start; }
+@media (max-width: 1200px) { .dsp-main { grid-template-columns: 300px minmax(0, 1fr); } .display-scheme-preview { grid-column: 2; } .display-scheme-list { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; } }
+@media (max-width: 900px) { .dsp-main { grid-template-columns: 1fr; } .display-scheme-preview { grid-column: 1; } }
+.dsp-left { min-width: 0; }
+.display-scheme-preview { border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg); padding: 10px 12px; min-width: 0; }
+/* 视图选择条（置顶） */
+.dsp-view-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.dsp-view-bar-label { font-size: 0.82rem; font-weight: 600; color: var(--color-text); white-space: nowrap; }
+.dsp-view-bar-hint { flex-basis: 100%; font-size: 0.74rem; color: var(--color-text-tertiary); line-height: 1.5; }
+.dsp-preview-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 0; }
+.dsp-preview-tabs button { border: 1px solid var(--color-border); border-radius: 5px; padding: 4px 10px; background: var(--color-surface); font-size: 0.78rem; cursor: pointer; color: var(--color-text-secondary); }
+.dsp-preview-tabs button.active { background: var(--color-text); color: var(--color-surface); border-color: var(--color-text); }
+.dsp-preview-caption { font-size: 0.76rem; color: var(--color-text-tertiary); margin-bottom: 8px; line-height: 1.5; }
+.dsp-preview-frame { display: block; width: 100%; border: 1px solid var(--color-border-strong, var(--color-border)); border-radius: var(--radius-sm); background: var(--color-surface); height: 600px; }
+/* Spec 91 卡 389：预览样本订单切换器 */
+.dsp-order-picker { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.dsp-order-picker-label { font-size: 0.78rem; font-weight: 600; color: var(--color-text-secondary); white-space: nowrap; }
+.dsp-order-select { flex: 1; min-width: 0; font-size: 0.8rem; padding: 4px 8px; border: 1px solid var(--color-border); border-radius: 5px; background: var(--color-surface); color: var(--color-text); }
+
+/* Spec 81：手续费计费规则指引折叠块（默认折叠） */
+.fee-rule-guide {
+    margin-top: var(--space-md);
+    padding: 10px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+}
+.fee-rule-guide > summary {
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 600;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.fee-rule-guide > summary::-webkit-details-marker { display: none; }
+.fee-rule-guide > summary::before { content: "▸"; font-size: 0.7rem; color: var(--color-text-tertiary); }
+.fee-rule-guide[open] > summary::before { content: "▾"; }
+.fee-rule-guide-body { margin-top: 8px; }
+.fee-rule-guide-body ul {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 0.78rem;
+    color: var(--color-text-secondary);
+    line-height: 1.75;
+}
+.fee-rule-examples-title {
+    margin: 10px 0 4px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+}
+.fee-rule-examples {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.75rem;
+    color: var(--color-text-secondary);
+}
+.fee-rule-examples th,
+.fee-rule-examples td {
+    padding: 4px 6px;
+    border: 1px solid var(--color-border);
+    text-align: left;
+    white-space: nowrap;
+}
+.fee-rule-examples th { background: var(--color-bg); font-weight: 600; }
+.fee-rule-examples .fee-ex-amount { font-weight: 600; color: var(--color-text); }
+.fee-rule-examples-tip {
+    margin: 6px 0 0;
+    font-size: 0.75rem;
+    color: var(--color-text-tertiary);
+    line-height: 1.6;
+}
 /* 阶段流程拖拽排序样式 */
 .stage-drag-handle {
     cursor: grab; color: var(--color-text-tertiary); padding: 4px;
@@ -583,77 +889,7 @@
 .stage-flow-row.is-anchor .stage-drag-handle-placeholder {
     min-width: 20px; display: inline-block;
 }
-/* card-header 悬浮提示 */
-.card-header.has-tip {
-    justify-content: flex-start;
-    gap: 0;
-}
-.tip-trigger {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 16px; height: 16px; border-radius: 50%;
-    background: var(--color-border); color: var(--color-text-secondary);
-    font-size: 0.7rem; font-weight: 600;
-    margin-left: 8px; flex-shrink: 0;
-    cursor: help; line-height: 1;
-    letter-spacing: 0;
-    transition: background 0.15s, color 0.15s;
-}
-.tip-trigger:hover {
-    background: var(--color-text-secondary); color: var(--color-surface);
-}
-.header-tip { display: none; }
-/* 内联悬浮提示（非 card-header 场景） */
-.inline-tip-wrap { display: inline-block; margin-bottom: var(--space-sm); }
-.inline-tip {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 16px; height: 16px; border-radius: 50%;
-    background: var(--color-border); color: var(--color-text-secondary);
-    font-size: 0.7rem; font-weight: 600; cursor: help;
-    vertical-align: middle;
-    transition: background 0.15s, color 0.15s;
-}
-.inline-tip:hover {
-    background: var(--color-text-secondary); color: var(--color-surface);
-}
-.inline-tip-text { display: none; }
-/* 全局 portal tooltip（JS 渲染到 body，脱离 overflow:hidden 裁切） */
-.portal-tooltip {
-    position: fixed;
-    z-index: 99999;
-    padding: 10px 14px;
-    background: var(--color-text);
-    color: var(--color-bg);
-    font-size: 0.8rem;
-    font-weight: 400;
-    line-height: 1.5;
-    border-radius: var(--radius-sm);
-    white-space: normal;
-    text-transform: none;
-    letter-spacing: 0;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.22);
-    pointer-events: none;
-    opacity: 0;
-    transform: translateY(4px);
-    transition: opacity 0.18s ease, transform 0.18s ease;
-}
-.portal-tooltip.show {
-    opacity: 1;
-    transform: translateY(0);
-}
-.portal-tooltip.arrow-up::before {
-    content: ''; position: absolute; top: -5px; left: 50%;
-    transform: translateX(-50%) rotate(45deg);
-    width: 10px; height: 10px;
-    background: var(--color-text);
-    border-radius: 2px;
-}
-.portal-tooltip.arrow-down::after {
-    content: ''; position: absolute; bottom: -5px; left: 50%;
-    transform: translateX(-50%) rotate(45deg);
-    width: 10px; height: 10px;
-    background: var(--color-text);
-    border-radius: 2px;
-}
+/* card-header/内联悬浮提示样式已迁至全局 components.css（供 settings_system 等页共用） */
 /* ── 配色预设卡片 ── */
 .palette-preset-card {
     background: var(--color-surface);
@@ -703,990 +939,24 @@
     box-shadow: 0 0 0 1px var(--color-accent), var(--shadow-sm);
 }
 </style>
+
 <script>
-// R3 意见反馈弹窗开合与复制
- function openFeedbackModal() {
-    document.getElementById('feedback-modal').style.display = 'flex';
-}
-function closeFeedbackModal() {
-    document.getElementById('feedback-modal').style.display = 'none';
-}
-function copyFeedbackContact(text) {
-    navigator.clipboard.writeText(text).then(function() {
-        showToast('已复制：' + text, 'success');
-    }, function() {
-        showToast('复制失败，请手动复制：' + text, 'error');
-    });
-}
-
-// Spec20 卡 86：日历订阅 URL 复制与令牌旋转
-function copyFeedUrl() {
-    var input = document.getElementById('feed-url-input');
-    if (!input) return;
-    navigator.clipboard.writeText(input.value).then(function() {
-        showToast('订阅地址已复制', 'success');
-    }, function() {
-        input.select();
-        showToast('复制失败，请手动复制', 'error');
-    });
-}
-function rotateFeedToken() {
-    if (!confirm('重新生成令牌后，旧的订阅地址会立即失效，需要在日历 App 中重新添加。确定继续吗？')) return;
-    fetch('/settings/feed-token/rotate', {method: 'POST'}).then(function(r) { return r.json(); }).then(function(res) {
-        if (res.success) {
-            var input = document.getElementById('feed-url-input');
-            if (input) input.value = res.url;
-            if (typeof markDataDirty === 'function') markDataDirty();
-            showToast('令牌已更新，请重新复制订阅地址', 'success');
-        } else {
-            showToast(res.error || '令牌更新失败', 'error');
-        }
-    }).catch(function() {
-        showToast('令牌更新失败，请重试', 'error');
-    });
-}
-
-// 预设主题数据
-var PRESET_DATA = {
-    {% for preset in preset_themes %}
-    '{{ preset.id }}': {
-        {% for k, v in preset.colors.items() %}'{{ k }}': '{{ v }}',{% endfor %}
-    },{% endfor %}
+// Spec 54（卡 243）：设置页逻辑已迁 static/js/settings.js（settingsPageInit）。
+// Jinja 渲染数据经 __pageConfig 传递；页面初始化经 __pageInit 转调
+// （app.js runPageInit 统一入口，DOMContentLoaded / boosted / historyRestore 三路径）。
+window.__pageConfig = {
+    preset_themes: { {% for preset in preset_themes %}'{{ preset.id }}': {{ preset.colors|tojson }},{% endfor %} },
+    commission_active_counts: {{ commission_active_counts|tojson }},
+    source_active_counts: {{ source_active_counts|tojson }},
+    stage_flows: {{ STAGE_FLOWS|tojson }},
+    stage_label_map: {{ ENUM_LABELS.stage|tojson }},
+    flow_order_counts: {{ (flow_order_counts or {})|tojson }},
+    default_flow_id: {{ (default_flow_id or '')|tojson }},
+    active_cal_mode: {{ (active_cal_mode or cal_modes[0].id)|tojson }},
+    display_schemes: {{ (display_schemes or {})|tojson }},
+    display_catalog: {{ (display_catalog or {})|tojson }},
+    display_sections: {{ (display_sections or [])|tojson }},
 };
-
-// 对比色计算
-function _contrastColor(hex) {
-    hex = hex.replace('#', '');
-    if (hex.length !== 6) return '#fff';
-    var r = parseInt(hex.substr(0,2), 16);
-    var g = parseInt(hex.substr(2,2), 16);
-    var b = parseInt(hex.substr(4,2), 16);
-    var lum = (0.299*r + 0.587*g + 0.114*b) / 255;
-    return lum > 0.55 ? '#000' : '#fff';
-}
-
-// Spec 32 卡 149：WCAG 相对亮度（gamma 2.2 近似），与后端 app._relative_luminance 同口径；解析失败返回 null
-function _relLuminance(hex) {
-    hex = (hex || '').replace('#', '');
-    if (hex.length === 3) hex = hex.split('').map(function(c) { return c + c; }).join('');
-    if (hex.length !== 6) return null;
-    var r = parseInt(hex.substr(0,2), 16) / 255,
-        g = parseInt(hex.substr(2,2), 16) / 255,
-        b = parseInt(hex.substr(4,2), 16) / 255;
-    return 0.2126 * Math.pow(r, 2.2) + 0.7152 * Math.pow(g, 2.2) + 0.0722 * Math.pow(b, 2.2);
-}
-// Spec 32 卡 154：浅色主题下亮琥珀黄不可见（ratio≈1.8）→ 压暗为深琥珀（ratio≈5.2），
-// 与后端 theme_css 注入同口径；深浅判定用当前生效的 --color-bg（computed 兼容 hex/rgb）
-function _relLuminanceAny(colorStr) {
-    if (!colorStr) return null;
-    var s = colorStr.trim();
-    var r, g, b;
-    if (s.indexOf('rgb') === 0) {
-        var m = s.match(/rgba?\(([^)]+)\)/);
-        if (!m) return null;
-        var parts = m[1].split(',');
-        r = parseInt(parts[0], 10); g = parseInt(parts[1], 10); b = parseInt(parts[2], 10);
-    } else {
-        s = s.replace('#', '');
-        if (s.length !== 6) return null;
-        r = parseInt(s.substr(0,2), 16); g = parseInt(s.substr(2,2), 16); b = parseInt(s.substr(4,2), 16);
-    }
-    r /= 255; g /= 255; b /= 255;
-    return 0.2126 * Math.pow(r, 2.2) + 0.7152 * Math.pow(g, 2.2) + 0.0722 * Math.pow(b, 2.2);
-}
-function _warningEffective(hex) {
-    var bg = getComputedStyle(document.documentElement).getPropertyValue('--color-bg');
-    var lum = _relLuminanceAny(bg);
-    return (lum !== null && lum < 0.35) ? hex : 'color-mix(in srgb, ' + hex + ' 55%, #000)';
-}
-// Spec 32 卡 149：color-scheme 深浅判定，与后端 _is_dark_theme 同口径（theme_bg 亮度 <0.35 判深）
-function _syncColorScheme(bgHex) {
-    var lum = _relLuminance(bgHex);
-    if (lum === null) return;
-    document.documentElement.style.setProperty('color-scheme', lum < 0.35 ? 'dark' : 'light');
-}
-// Spec 32 卡 149：accent 派生变量，与后端 db._contrast_text_color 黑白二值口径对齐
-// （白字对比度 >= 黑字对比度 → #fff，否则 #1a1a1a），hover 向对比极混合 15%
-function _syncAccentDerived(accentHex) {
-    var lum = _relLuminance(accentHex);
-    if (lum === null) return;
-    var contrastWhite = 1.05 / (lum + 0.05);
-    var contrastBlack = (lum + 0.05) / 0.05;
-    var accentText = contrastWhite >= contrastBlack ? '#fff' : '#1a1a1a';
-    var root = document.documentElement;
-    root.style.setProperty('--color-accent-text', accentText);
-    root.style.setProperty('--color-accent-hover',
-        'color-mix(in srgb, ' + accentHex + ' 85%, ' + accentText + ' 15%)');
-}
-// Spec 32 卡 149：单色微调（accent/bg）同步派生变量，保持预览态与保存后一致
-function _syncDerivedForKey(name, hex) {
-    if (name === 'theme_accent') {
-        document.documentElement.style.setProperty('--color-accent', hex);
-        _syncAccentDerived(hex);
-    } else if (name === 'theme_bg') {
-        document.documentElement.style.setProperty('--color-bg', hex);
-        _syncColorScheme(hex);
-    } else if (name === 'theme_warning') {
-        // Spec 32 卡 154：单色微调同步 warning 主题派生，与后端注入一致
-        document.documentElement.style.setProperty('--color-warning', _warningEffective(hex));
-    }
-}
-
-// CSS 变量名映射
-var PRESET_CSS_MAP = {
-    'theme_bg': '--color-bg', 'theme_surface': '--color-surface',
-    'theme_sidebar': '--color-sidebar', 'theme_text': '--color-text',
-    'theme_text_secondary': '--color-text-secondary', 'theme_border': '--color-border',
-    'theme_accent': '--color-accent', 'theme_link': '--color-link',
-    'theme_success': '--color-success', 'theme_warning': '--color-warning',
-    'theme_danger': '--color-danger',
-    'stage_pending': '--stage-pending', 'stage_sketch': '--stage-sketch',
-    'stage_lineart': '--stage-lineart', 'stage_detail': '--stage-detail',
-    'stage_finish': '--stage-finish', 'stage_completed': '--stage-completed',
-    'stage_cancelled': '--stage-cancelled',
-};
-
-// Spec33 卡 163：code=slug 塌缩后，cal_stage_<slug> 直接可用，删 SLUG_TO_LABEL
-// 应用预设主题（写入下方隐藏 input + 色块预览 + 实时预览 CSS 变量）
-function applyPreset(presetId) {
-    var preset = PRESET_DATA[presetId];
-    if (!preset) return;
-    // P16j：选内置预设时清空已选用的自定义主题，保存后内置配色生效
-    var acInput = document.getElementById('active-custom-theme-input');
-    if (acInput) acInput.value = '';
-    var form = document.getElementById('settings-form');
-    var root = document.documentElement;
-
-    Object.keys(preset).forEach(function(key) {
-        // 1. 写入隐藏 input + 色块 trigger（Spec33：stage_* 键直接映射 cal_stage_<slug>）
-        var inputName = key;
-        if (key.indexOf('stage_') === 0) {
-            inputName = 'cal_stage_' + key.slice(6);
-        }
-        var input = form.querySelector('input[name="' + inputName + '"]');
-        if (input) {
-            input.value = preset[key];
-            var row = input.closest('.color-simple-row') || input.closest('.color-row');
-            if (row) {
-                var trigger = row.querySelector('.cp-trigger');
-                if (trigger) {
-                    trigger.style.background = preset[key];
-                    trigger.dataset.hex = preset[key];
-                    if (trigger._picker && trigger._picker.setHex) trigger._picker.setHex(preset[key]);
-                }
-            }
-        }
-        // 2. 实时预览：更新 CSS 变量
-        var cssVar = PRESET_CSS_MAP[key];
-        if (cssVar) {
-            root.style.setProperty(cssVar, preset[key]);
-            if (key.startsWith('stage_')) {
-                root.style.setProperty(cssVar + '-bg', 'color-mix(in srgb, ' + preset[key] + ' 12%, transparent)');
-            } else if (key === 'theme_success') {
-                root.style.setProperty('--color-success-bg', 'color-mix(in srgb, ' + preset[key] + ' 12%, transparent)');
-            } else if (key === 'theme_warning') {
-                root.style.setProperty('--color-warning-bg', 'color-mix(in srgb, ' + preset[key] + ' 12%, transparent)');
-            } else if (key === 'theme_danger') {
-                root.style.setProperty('--color-danger-bg', 'color-mix(in srgb, ' + preset[key] + ' 12%, transparent)');
-            }
-            if (key === 'theme_accent') root.style.setProperty('--color-on-accent', _contrastColor(preset[key]));
-            else if (key === 'theme_danger') root.style.setProperty('--color-on-danger', _contrastColor(preset[key]));
-            else if (key === 'theme_success') root.style.setProperty('--color-on-success', _contrastColor(preset[key]));
-            else if (key === 'theme_warning') root.style.setProperty('--color-on-warning', _contrastColor(preset[key]));
-            else if (key === 'theme_text') root.style.setProperty('--color-on-text', _contrastColor(preset[key]));
-        }
-    });
-
-    // 2.5 Spec 32 卡 149：预览态补齐派生变量（对齐卡 148 后端注入：accent-text/hover + color-scheme）
-    if (preset['theme_accent']) _syncAccentDerived(preset['theme_accent']);
-    if (preset['theme_bg']) _syncColorScheme(preset['theme_bg']);
-    // Spec 32 卡 154：浅色主题下 warning 压暗（循环内已写原值，此处统一按 preset bg 覆盖，同后端口径）
-    if (preset['theme_warning']) root.style.setProperty('--color-warning', _warningEffective(preset['theme_warning']));
-
-    // 3. 更新预设卡片高亮
-    document.querySelectorAll('.preset-card').forEach(function(card) {
-        var isActive = card.dataset.presetId === presetId;
-        card.style.borderColor = isActive ? 'var(--color-accent)' : 'var(--color-border)';
-        card.style.background = isActive ? 'color-mix(in srgb, var(--color-accent) 6%, transparent)' : '';
-        var oldBadge = card.querySelector('.preset-badge');
-        if (oldBadge) oldBadge.remove();
-        if (isActive) {
-            var badge = document.createElement('div');
-            badge.className = 'preset-badge';
-            badge.style.cssText = 'font-size:0.7rem;color:var(--color-accent);margin-top:4px;font-weight:600;';
-            badge.textContent = '\u2713 \u5f53\u524d';
-            card.appendChild(badge);
-        }
-    });
-
-    // 4. 更新日历色条
-    if (typeof updateStripColors === 'function') updateStripColors(activeMode);
-    showToast('\u5df2\u5e94\u7528\u9884\u8bbe\u4e3b\u9898\u9884\u89c8\uff0c\u70b9\u51fb\u300c\u4fdd\u5b58\u5168\u90e8\u300d\u751f\u6548', 'success');
-}
-
-// 初始化所有色块选色器
-(function() {
-    var triggers = document.querySelectorAll('#panel-theme .cp-trigger');
-    triggers.forEach(function(trigger) {
-        var row = trigger.closest('.color-row') || trigger.closest('.color-simple-row');
-        var textInput = row ? row.querySelector('input[type="text"]') : null;
-        var hiddenInput = row ? row.querySelector('input[type="hidden"]') : null;  // #44：表单实际提交的字段
-        var hexVal = row ? row.querySelector('.hex-val') : null;
-        ColorPicker.create(trigger, {
-            hex: trigger.dataset.hex || '#b0b0aa',
-            onChange: function(hex) {
-                if (textInput) textInput.value = hex;
-                if (hiddenInput) hiddenInput.value = hex;  // #44：改色写回 hidden，否则「保存全部」提交旧值
-                if (hexVal) hexVal.textContent = hex;
-                if (hiddenInput) _syncDerivedForKey(hiddenInput.name, hex);  // Spec 32 卡 149
-                updateStripColors(activeMode);
-            }
-        });
-    });
-})();
-
-// 文本输入同步色块
-function syncPickerText(input) {
-    var v = input.value.trim();
-    if (!v.startsWith('#')) v = '#' + v;
-    if (!/^#[0-9a-fA-F]{6}$/.test(v)) return;
-    var row = input.closest('.color-row') || input.closest('.color-simple-row');
-    var trigger = row ? row.querySelector('.cp-trigger') : null;
-    var hiddenInput = row ? row.querySelector('input[type="hidden"]') : null;
-    var hexVal = row ? row.querySelector('.hex-val') : null;
-    if (trigger) { trigger.style.background = v; trigger.dataset.hex = v; }
-    if (hiddenInput) hiddenInput.value = v;  // #44：同步表单字段
-    if (hexVal) hexVal.textContent = v;
-    if (hiddenInput) _syncDerivedForKey(hiddenInput.name, v);  // Spec 32 卡 149
-    updateStripColors(activeMode);
-}
-
-// 重置颜色
-function resetPickerColor(btn, defaultHex) {
-    var row = btn.closest('.color-row') || btn.closest('.color-simple-row');
-    var trigger = row ? row.querySelector('.cp-trigger') : null;
-    var textInput = row ? row.querySelector('input[type="text"]') : null;
-    var hiddenInput = row ? row.querySelector('input[type="hidden"]') : null;
-    var hexVal = row ? row.querySelector('.hex-val') : null;
-    if (trigger) { trigger.style.background = defaultHex; trigger.dataset.hex = defaultHex; }
-    if (textInput) textInput.value = defaultHex;
-    if (hiddenInput) hiddenInput.value = defaultHex;  // #44：重置也要写回表单字段
-    if (hexVal) hexVal.textContent = defaultHex;
-    if (hiddenInput) _syncDerivedForKey(hiddenInput.name, defaultHex);  // Spec 32 卡 149
-    updateStripColors(activeMode);
-}
-
-// P16j：自定义 CSS 主题（导入 / 选用 / 删除，均以独立 POST 提交，避免嵌入 #settings-form）
-function _postThemeForm(action, fields) {
-    var f = document.createElement('form');
-    f.method = 'POST';
-    f.action = action;
-    Object.keys(fields).forEach(function(k) {
-        var inp = document.createElement('input');
-        inp.type = 'hidden';
-        inp.name = k;
-        inp.value = fields[k];
-        f.appendChild(inp);
-    });
-    document.body.appendChild(f);
-    f.submit();
-}
-function saveCustomTheme() {
-    var name = document.getElementById('custom-theme-name').value.trim();
-    var css = document.getElementById('custom-theme-css').value;
-    if (!name) { showToast('\u8bf7\u586b\u5199\u4e3b\u9898\u540d\u79f0', 'error'); return; }
-    if (!css.trim()) { showToast('\u8bf7\u7c98\u8d34 CSS \u5185\u5bb9', 'error'); return; }
-    _postThemeForm('/settings/theme/import', {theme_name: name, theme_css: css});
-}
-function applyCustomTheme(id) {
-    _postThemeForm('/settings/theme/apply', {theme_id: id});
-}
-function deleteCustomTheme(id) {
-    if (!confirm('\u786e\u5b9a\u5220\u9664\u8be5\u81ea\u5b9a\u4e49\u4e3b\u9898\uff1f')) return;
-    _postThemeForm('/settings/theme/delete', {theme_id: id});
-}
-
-// #45 R5：配色预设（保存 / 选用 / 删除，复用 _postThemeForm 独立提交，避免嵌套表单）
-function savePalettePreset() {
-    var name = document.getElementById('palette-preset-name').value.trim();
-    if (!name) { showToast('\u8bf7\u586b\u5199\u9884\u8bbe\u540d\u79f0', 'error'); return; }
-    _postThemeForm('/settings/palette/save', {palette_name: name});
-}
-function applyPalettePreset(id) {
-    _postThemeForm('/settings/palette/apply', {palette_id: id});
-}
-// #47：把当前已保存的配色覆盖写回该预设（原地更新，名称不变）
-function updatePalettePreset(id) {
-    if (!confirm('\u786e\u5b9a\u7528\u5f53\u524d\u914d\u8272\u8986\u76d6\u66f4\u65b0\u8be5\u9884\u8bbe\uff1f\u4ee5\u5df2\u300c\u4fdd\u5b58\u5168\u90e8\u300d\u7684\u503c\u4e3a\u51c6\u3002')) return;
-    _postThemeForm('/settings/palette/update', {palette_id: id});
-}
-function deletePalettePreset(id) {
-    if (!confirm('\u786e\u5b9a\u5220\u9664\u8be5\u914d\u8272\u9884\u8bbe\uff1f\u5f53\u524d\u751f\u6548\u989c\u8272\u4e0d\u53d7\u5f71\u54cd\u3002')) return;
-    _postThemeForm('/settings/palette/delete', {palette_id: id});
-}
-
-// Tab 切换
-function switchTab(name) {
-    document.querySelectorAll('.settings-tab').forEach(function(t) {
-        var active = t.id === 'tab-' + name;
-        t.style.color = active ? 'var(--color-text)' : 'var(--color-text-secondary)';
-        t.style.fontWeight = active ? '600' : '500';
-        t.style.borderBottomColor = active ? 'var(--color-text)' : 'transparent';
-    });
-    ['theme','source','appearance','system'].forEach(function(n) {
-        var el = document.getElementById('panel-' + n);
-        if (el) el.style.display = n === name ? '' : 'none';
-    });
-    if (name === 'system') renderErrorLogs();
-}
-
-// 稿件类别（卡 168：data-name=code 供合并/删除传参，data-label=中文供显示）
-// #50：订单使用计数（按 code），用于删除保护
-var _commissionActiveCounts = {{ commission_active_counts | tojson }};
-function _commissionTags() { return document.querySelectorAll('#commission-type-tags .commission-tag'); }
-function addCommissionTag() {
-    var input = document.getElementById('new-commission-name');
-    var name = input.value.trim(); if (!name) return;
-    var container = document.getElementById('commission-type-tags');
-    var existing = _commissionTags();
-    for (var i = 0; i < existing.length; i++) {
-        if ((existing[i].dataset.label || existing[i].dataset.name) === name) { showToast('已存在', 'error'); return; }
-    }
-    var tag = document.createElement('span');
-    tag.className = 'settings-tag commission-tag';
-    // 新值还没有 code，先把中文名当 token 提交，保存时后端 reconcile 补建行
-    tag.dataset.name = name;
-    tag.dataset.label = name;
-    tag.innerHTML = escHtml(name) + '<button type="button" class="settings-tag-remove" onclick="removeCommissionTag(this)" title="删除">×</button>';
-    container.appendChild(tag); input.value = ''; updateCommissionHidden();
-}
-function removeCommissionTag(btn) {
-    var tag = btn.parentElement;
-    var code = tag.dataset.name;
-    var label = tag.dataset.label || code;
-    if (!code) return;
-    var cnt = _commissionActiveCounts[code] || 0;
-    if (cnt > 0) {
-        showToast('「' + label + '」仍被 ' + cnt + ' 个订单使用，无法删除。请先将相关订单改为其他类别。', 'error');
-        return;
-    }
-    tag.remove(); updateCommissionHidden();
-}
-function updateCommissionHidden() {
-    var names = []; _commissionTags().forEach(function(t) { if (t.dataset.name) names.push(t.dataset.name); });
-    document.getElementById('commission-type-hidden').value = names.join(',');
-    renderMergeCheckboxes();
-}
-// 类别合并（卡 168：勾选框传 code，目标名是中文，由后端解析/建行）
-function renderMergeCheckboxes() {
-    var box = document.getElementById('merge-checkboxes');
-    if (!box) return;
-    box.innerHTML = '';
-    _commissionTags().forEach(function(t) {
-        var code = t.dataset.name, label = t.dataset.label || code;
-        if (!code) return;
-        var lbl = document.createElement('label');
-        lbl.style.cssText = 'display:inline-flex;align-items:center;gap:4px;font-size:0.82rem;padding:4px 8px;border:1px solid var(--color-border);border-radius:var(--radius-sm);cursor:pointer;';
-        lbl.innerHTML = '<input type="checkbox" class="merge-ct-cb" value="' + escHtml(code) + '"> ' + escHtml(label);
-        box.appendChild(lbl);
-    });
-}
-function doMergeCommission() {
-    var cbs = document.querySelectorAll('.merge-ct-cb:checked');
-    var oldNames = []; cbs.forEach(function(cb) { oldNames.push(cb.value); });
-    var newName = (document.getElementById('merge-target-name').value || '').trim();
-    if (oldNames.length < 2) { showToast('请至少勾选 2 个类别', 'warning'); return; }
-    if (!newName) { showToast('请输入合并后的目标名称', 'warning'); return; }
-    if (!confirm('确定将所选 ' + oldNames.length + ' 个类别合并为「' + newName + '」？\n此操作将更新所有相关订单，不可撤销。')) return;
-    fetch('/settings/commission-merge', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({old_names: oldNames, new_name: newName})
-    }).then(function(r) { return r.json(); }).then(function(d) {
-        if (d.success) {
-            showToast(d.message, 'success');
-            setTimeout(function() { location.reload(); }, 800);
-        } else {
-            showToast('合并失败: ' + (d.error || '未知错误'), 'error');
-        }
-    }).catch(function() { showToast('网络错误', 'error'); });
-}
-// 初始化合并复选框（卡 156：并入末尾 window.__pageInit，由 app.js runPageInit 统一触发）
-function initCommissionMerge() { renderMergeCheckboxes(); }
-
-// 来源管理
-function toggleFeeInput(cb) { cb.closest('.source-item').querySelector('.fee-input').style.display = cb.checked ? '' : 'none'; }
-// Spec 28 phase-14（task-133）：来源删除（D9 确认保护）+ 合并（D10）
-// 卡 168：data-name=code 供合并/删除传参，data-label=中文供显示
-var _sourceActiveCounts = {{ source_active_counts | tojson }};
-function _sourceItems() { return document.querySelectorAll('#panel-source .source-item'); }
-function removeSourceTag(btn) {
-    var item = btn.closest('.source-item');
-    var code = item.dataset.name;
-    var label = item.dataset.label || code;
-    if (!code) return;
-    var cnt = _sourceActiveCounts[code] || 0;
-    if (cnt > 0 && !confirm('该来源被 ' + cnt + ' 个订单使用，删除后这些订单的来源将变为空。确认删除？')) return;
-    if (cnt > 0) {
-        // D9：确认删除的被引用来源登记 code，保存时后端置空 orders.source
-        var ch = document.getElementById('confirmed-source-deletes');
-        var arr = ch.value ? ch.value.split(',') : [];
-        if (arr.indexOf(code) === -1) { arr.push(code); ch.value = arr.join(','); }
-    }
-    item.remove();
-    updateSourceHidden();
-    showToast(cnt > 0 ? '已标记删除「' + label + '」，保存设置后相关订单来源将置空'
-                     : '已移除「' + label + '」，保存设置后生效', 'success');
-}
-function updateSourceHidden() {
-    var list = [];
-    _sourceItems().forEach(function(it) { if (it.dataset.name) list.push(it.dataset.name); });
-    document.getElementById('source-list-hidden').value = list.join(',');
-    renderSourceMergeCheckboxes();
-    return list;
-}
-function renderSourceMergeCheckboxes() {
-    var box = document.getElementById('source-merge-checkboxes');
-    if (!box) return;
-    box.innerHTML = '';
-    _sourceItems().forEach(function(it) {
-        var code = it.dataset.name, label = it.dataset.label || code;
-        if (!code) return;
-        var lbl = document.createElement('label');
-        lbl.style.cssText = 'display:inline-flex;align-items:center;gap:4px;font-size:0.82rem;padding:4px 8px;border:1px solid var(--color-border);border-radius:var(--radius-sm);cursor:pointer;';
-        var cb = document.createElement('input');
-        cb.type = 'checkbox'; cb.className = 'merge-src-cb'; cb.value = code;
-        cb.addEventListener('change', updateSourceMergeBtnState);
-        lbl.appendChild(cb); lbl.appendChild(document.createTextNode(' ' + label));
-        box.appendChild(lbl);
-    });
-    updateSourceMergeBtnState();
-}
-function updateSourceMergeBtnState() {
-    var btn = document.getElementById('source-merge-btn');
-    if (!btn) return;
-    var any = document.querySelectorAll('.merge-src-cb:checked').length > 0;
-    var name = (document.getElementById('source-merge-target').value || '').trim();
-    btn.disabled = !(any && name);
-}
-function doMergeSources() {
-    var oldNames = [];
-    var oldLabels = [];
-    document.querySelectorAll('.merge-src-cb:checked').forEach(function(cb) {
-        oldNames.push(cb.value);
-        var it = cb.closest('label');
-        if (it) oldLabels.push(it.textContent.trim());
-    });
-    var newName = (document.getElementById('source-merge-target').value || '').trim();
-    if (oldNames.length < 1) { showToast('请至少勾选 1 个来源', 'warning'); return; }
-    if (!newName) { showToast('请输入合并后的目标名称', 'warning'); return; }
-    if (oldLabels.indexOf(newName) !== -1) { showToast('目标名称不能与被合并来源相同', 'warning'); return; }
-    if (!confirm('确定将「' + oldLabels.join('、') + '」合并为「' + newName + '」？\n此操作将更新所有相关订单与费率/颜色配置，不可撤销。')) return;
-    fetch('/settings/source-merge', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({old_names: oldNames, new_name: newName})
-    }).then(function(r) { return r.json(); }).then(function(d) {
-        if (d.success) {
-            showToast(d.message, 'success');
-            setTimeout(function() { location.reload(); }, 800);
-        } else {
-            showToast('合并失败: ' + (d.error || '未知错误'), 'error');
-        }
-    }).catch(function() { showToast('网络错误', 'error'); });
-}
-// 来源合并初始化（卡 156：并入末尾 window.__pageInit）
-function initSourceMerge() {
-    renderSourceMergeCheckboxes();
-    var tgt = document.getElementById('source-merge-target');
-    if (tgt) tgt.addEventListener('input', updateSourceMergeBtnState);
-}
-
-// Spec19 VIP 折扣预设（编辑模式同稿件类别：标签增删 + hidden 逗号串提交）
-function addVipPreset() {
-    var input = document.getElementById('new-vip-preset');
-    var val = parseFloat(input.value);
-    if (isNaN(val) || val <= 0 || val > 100) { showToast('折扣值须在 0~100 之间', 'error'); return; }
-    val = Math.round(val * 100) / 100;
-    var container = document.getElementById('vip-preset-tags');
-    var existing = container.querySelectorAll('.vip-preset-tag');
-    for (var i = 0; i < existing.length; i++) {
-        if (parseFloat(existing[i].dataset.value) === val) { showToast('该预设已存在', 'error'); return; }
-    }
-    var tag = document.createElement('span');
-    tag.className = 'settings-tag vip-preset-tag';
-    tag.dataset.value = val;
-    tag.innerHTML = val + '<button type="button" class="settings-tag-remove" onclick="removeVipPreset(this)" title="删除">×</button>';
-    container.appendChild(tag); input.value = ''; updateVipPresetHidden();
-}
-function removeVipPreset(btn) { btn.parentElement.remove(); updateVipPresetHidden(); }
-function updateVipPresetHidden() {
-    var vals = [];
-    document.querySelectorAll('#vip-preset-tags .vip-preset-tag').forEach(function(t) { vals.push(t.dataset.value); });
-    document.getElementById('vip-preset-hidden').value = vals.join(',');
-}
-
-// Spec12 阶段流程管理（按钮导航 + 单卡编辑）
-var _stageFlows = {{ STAGE_FLOWS | tojson }};
-var _activeFlowIdx = 0;
-var _stageFlowStageCounter = 0;
-// Spec33 卡171：流程编辑器存 code、显示 label（沿卡168 表单模板模式）。
-// STAGE_LABEL_MAP: code→中文；STAGE_CODE_MAP: 中文→code（前端翻转，自定义名双向直通）。
-var STAGE_LABEL_MAP = {{ ENUM_LABELS.stage | tojson }};
-var STAGE_CODE_MAP = {};
-for (var _sk in STAGE_LABEL_MAP) { if (Object.prototype.hasOwnProperty.call(STAGE_LABEL_MAP, _sk)) STAGE_CODE_MAP[STAGE_LABEL_MAP[_sk]] = _sk; }
-
-function renderStageFlows() {
-    var nav = document.getElementById('stage-flows-nav');
-    var host = document.getElementById('stage-flows-editor');
-    if (!nav || !host) return;
-    // Clamp active index
-    if (_activeFlowIdx >= _stageFlows.length) _activeFlowIdx = 0;
-    if (_activeFlowIdx < 0) _activeFlowIdx = 0;
-    // Render nav buttons
-    nav.innerHTML = '';
-    _stageFlows.forEach(function(f, fi) {
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.textContent = f.name || ('流程 ' + (fi + 1));
-        btn.style.cssText = 'padding:6px 14px;border-radius:var(--radius-sm);font-size:0.85rem;font-weight:' +
-            (fi === _activeFlowIdx ? '600' : '500') + ';cursor:pointer;transition:all 0.15s;' +
-            (fi === _activeFlowIdx
-                // Spec 32 卡 151：active 态改 token 组合（原 var(--color-text) 底 + 白字在深色主题下不可读）
-                ? 'background:var(--color-active);color:var(--color-text);border:1px solid var(--color-border-strong);'
-                : 'background:var(--color-surface);color:var(--color-text);border:1px solid var(--color-border);');
-        btn.addEventListener('click', function() { selectFlow(fi); });
-        nav.appendChild(btn);
-    });
-    // "+" new flow button
-    var addBtn = document.createElement('button');
-    addBtn.type = 'button';
-    addBtn.textContent = '+';
-    addBtn.title = '新增流程';
-    addBtn.style.cssText = 'padding:6px 12px;border-radius:var(--radius-sm);font-size:0.9rem;font-weight:600;cursor:pointer;' +
-        'background:transparent;color:var(--color-text-secondary);border:1px dashed var(--color-border);transition:all 0.15s;';
-    addBtn.addEventListener('click', function() { addStageFlow(); });
-    nav.appendChild(addBtn);
-    // Render single card for active flow
-    host.innerHTML = '';
-    if (_stageFlows.length > 0) {
-        host.appendChild(buildStageFlowCard(_stageFlows[_activeFlowIdx], _activeFlowIdx));
-    } else {
-        host.innerHTML = '<p style="color:var(--color-text-tertiary);font-size:0.82rem;">暂无流程，请点击上方「+」新增。</p>';
-    }
-}
-
-function selectFlow(idx) {
-    // Save current card data before switching
-    _saveActiveCardToModel();
-    _activeFlowIdx = idx;
-    renderStageFlows();
-}
-
-function _saveActiveCardToModel() {
-    var card = document.querySelector('#stage-flows-editor .stage-flow-card');
-    if (!card || _activeFlowIdx < 0 || _activeFlowIdx >= _stageFlows.length) return;
-    var nameInp = card.querySelector('.stage-flow-name');
-    if (nameInp) _stageFlows[_activeFlowIdx].name = nameInp.value.trim();
-    var stages = [];
-    card.querySelectorAll('.stage-flow-row').forEach(function(r) {
-        var rawName = r.querySelector('.stage-name').value.trim();
-        stages.push({
-            // Spec33 卡171：输入框显示中文，回存翻回 code（自定义名不在表中则原样）
-            name: STAGE_CODE_MAP[rawName] || rawName,
-            progress: parseInt(r.querySelector('.stage-progress').value, 10) || 0
-        });
-    });
-    _stageFlows[_activeFlowIdx].stages = stages;
-}
-
-function buildStageFlowCard(flow, fi) {
-    var card = document.createElement('div');
-    card.className = 'stage-flow-card';
-    card.style.cssText = 'border:1px solid var(--color-border);border-radius:var(--radius-sm);padding:var(--space-md);background:var(--color-surface);';
-    var header = document.createElement('div');
-    header.style.cssText = 'display:flex;gap:var(--space-sm);align-items:center;margin-bottom:var(--space-sm);';
-    header.innerHTML =
-        '<input type="text" class="stage-flow-name" value="' + escHtml(flow.name || '') + '" placeholder="流程名称" ' +
-        'style="flex:1;padding:6px 10px;border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:0.88rem;">' +
-        '<button type="button" class="btn btn-sm" onclick="removeStageFlowCard(this)" title="删除整条流程" ' +
-        (_stageFlows.length <= 1 ? 'disabled style="opacity:0.3;cursor:not-allowed;"' : '') + '>删除</button>';
-    card.appendChild(header);
-    var stageList = document.createElement('div');
-    stageList.className = 'stage-flow-stages';
-    stageList.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
-    (flow.stages || []).forEach(function(s) { stageList.appendChild(buildStageRow(s)); });
-    card.appendChild(stageList);
-    var footer = document.createElement('div');
-    footer.style.cssText = 'margin-top:var(--space-sm);display:flex;gap:var(--space-sm);';
-    footer.innerHTML = '<button type="button" class="btn btn-sm" onclick="addStageRow(this)">+ 中间阶段</button>';
-    card.appendChild(footer);
-    // 初始化 SortableJS 拖拽排序
-    Sortable.create(stageList, {
-        handle: '.stage-drag-handle',
-        filter: '.is-anchor',
-        animation: 150,
-        ghostClass: 'stage-flow-ghost',
-        onEnd: function() {
-            _saveActiveCardToModel();
-            _redistributeProgress(_activeFlowIdx);
-            renderStageFlows();
-        }
-    });
-    return card;
-}
-function buildStageRow(stage) {
-    var isAnchor = (stage.name === 'pending' || stage.name === 'completed');
-    var row = document.createElement('div');
-    row.className = 'stage-flow-row' + (isAnchor ? ' is-anchor' : '');
-    row.style.cssText = 'display:flex;gap:var(--space-sm);align-items:center;';
-    // 拖拽手柄 / 锚点占位
-    var handle = document.createElement('span');
-    if (isAnchor) {
-        handle.className = 'stage-drag-handle-placeholder';
-        handle.style.cssText = 'min-width:20px;display:inline-block;';
-    } else {
-        handle.className = 'stage-drag-handle';
-        handle.textContent = '≡';
-    }
-    row.appendChild(handle);
-    // 名称输入
-    var nameInp = document.createElement('input');
-    nameInp.type = 'text'; nameInp.className = 'stage-name';
-    // Spec33 卡171：模型存 code，输入框显示中文（锚点也显示 待开始/完成；自定义名直通）
-    nameInp.value = STAGE_LABEL_MAP[stage.name] || stage.name || ''; nameInp.placeholder = '阶段名称';
-    nameInp.style.cssText = 'flex:1;padding:6px 10px;border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:0.88rem;';
-    if (isAnchor) { nameInp.readOnly = true; nameInp.style.background = 'var(--color-bg)'; nameInp.style.color = 'var(--color-text-secondary)'; }
-    row.appendChild(nameInp);
-    // 百分比输入
-    var progInp = document.createElement('input');
-    progInp.type = 'number'; progInp.className = 'stage-progress';
-    progInp.value = stage.progress != null ? stage.progress : '';
-    progInp.min = 0; progInp.max = 100; progInp.step = 1;
-    progInp.style.cssText = 'width:60px;padding:6px 10px;border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:0.88rem;text-align:right;';
-    if (isAnchor) { progInp.readOnly = true; progInp.style.background = 'var(--color-bg)'; progInp.style.color = 'var(--color-text-secondary)'; }
-    row.appendChild(progInp);
-    var unitSpan = document.createElement('span');
-    unitSpan.textContent = '%'; unitSpan.style.cssText = 'font-size:0.82rem;color:var(--color-text-secondary);min-width:14px;';
-    row.appendChild(unitSpan);
-    // 迷你进度条
-    var bar = document.createElement('div');
-    bar.className = 'stage-progress-bar';
-    var fill = document.createElement('div');
-    fill.className = 'stage-progress-fill';
-    var pct = Math.max(0, Math.min(100, stage.progress || 0));
-    fill.style.width = pct + '%';
-    fill.style.background = isAnchor ? 'var(--color-success)' : 'var(--color-link)';
-    bar.appendChild(fill);
-    row.appendChild(bar);
-    // 删除按钮
-    var rmBtn = document.createElement('button');
-    rmBtn.type = 'button'; rmBtn.textContent = '×'; rmBtn.title = '删除';
-    rmBtn.style.cssText = 'padding:4px 10px;border:1px solid var(--color-border);background:transparent;border-radius:var(--radius-sm);cursor:pointer;';
-    if (isAnchor) { rmBtn.disabled = true; rmBtn.style.opacity = '0.3'; rmBtn.style.cursor = 'not-allowed'; }
-    rmBtn.addEventListener('click', function() {
-        if (isAnchor) return;
-        row.remove();
-        _saveActiveCardToModel();
-        _redistributeProgress(_activeFlowIdx);
-        renderStageFlows();
-    });
-    row.appendChild(rmBtn);
-    return row;
-}
-function addStageFlow() {
-    _saveActiveCardToModel();
-    _stageFlows.push({
-        name: '新流程',
-        stages: [
-            {name: 'pending', progress: 0},
-            {name: 'completed', progress: 100}
-        ]
-    });
-    _activeFlowIdx = _stageFlows.length - 1;
-    renderStageFlows();
-}
-function removeStageFlowCard(btn) {
-    if (_stageFlows.length <= 1) { showToast('至少保留一条流程', 'error'); return; }
-    _saveActiveCardToModel();
-    _stageFlows.splice(_activeFlowIdx, 1);
-    if (_activeFlowIdx >= _stageFlows.length) _activeFlowIdx = _stageFlows.length - 1;
-    renderStageFlows();
-}
-function addStageRow(btn) {
-    _saveActiveCardToModel();
-    // 在「完成」锚点之前插入新阶段
-    var stages = _stageFlows[_activeFlowIdx].stages;
-    stages.splice(stages.length - 1, 0, {name: '', progress: 50});
-    _redistributeProgress(_activeFlowIdx);
-    renderStageFlows();
-}
-function _redistributeProgress(idx) {
-    var stages = _stageFlows[idx].stages;
-    var n = stages.length;
-    if (n <= 1) return;
-    for (var i = 0; i < n; i++) {
-        stages[i].progress = Math.round(i * 100 / (n - 1));
-    }
-    stages[0].progress = 0;
-    stages[n - 1].progress = 100;
-}
-function _collectStageFlows() {
-    // Save current visible card to model first
-    _saveActiveCardToModel();
-    // Validate all flows from model
-    for (var i = 0; i < _stageFlows.length; i++) {
-        var flow = _stageFlows[i];
-        if (!flow.name) { showToast('流程名称不能为空', 'error'); _activeFlowIdx = i; renderStageFlows(); return null; }
-        var nameSet = {};
-        for (var j = 0; j < flow.stages.length; j++) {
-            var s = flow.stages[j];
-            if (!s.name) { showToast('流程「' + flow.name + '」阶段名称不能为空', 'error'); _activeFlowIdx = i; renderStageFlows(); return null; }
-            if (nameSet[s.name]) { showToast('流程「' + flow.name + '」存在重复阶段「' + s.name + '」', 'error'); _activeFlowIdx = i; renderStageFlows(); return null; }
-            nameSet[s.name] = true;
-            if (isNaN(s.progress) || s.progress < 0 || s.progress > 100) { showToast('流程「' + flow.name + '」进度需为 0-100 的整数', 'error'); _activeFlowIdx = i; renderStageFlows(); return null; }
-        }
-        for (var k = 1; k < flow.stages.length; k++) {
-            if (flow.stages[k].progress <= flow.stages[k-1].progress) {
-                showToast('流程「' + flow.name + '」阶段进度需严格递增', 'error'); _activeFlowIdx = i; renderStageFlows(); return null;
-            }
-        }
-        if (flow.stages[0].name !== 'pending' || flow.stages[0].progress !== 0 ||
-            flow.stages[flow.stages.length-1].name !== 'completed' || flow.stages[flow.stages.length-1].progress !== 100) {
-            showToast('流程「' + flow.name + '」首尾锚点不可改名/改值', 'error'); _activeFlowIdx = i; renderStageFlows(); return null;
-        }
-    }
-    return _stageFlows;
-}
-function saveStageFlows() {
-    var flows = _collectStageFlows();
-    if (!flows) return;
-    fetch('/settings/stage-flows', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(flows)
-    }).then(function(r) {
-        return r.json().then(function(d) { return {ok: r.ok, data: d}; });
-    }).then(function(res) {
-        if (!res.ok) {
-            showToast(res.data.error || '保存失败', 'error');
-            return;
-        }
-        _stageFlows = flows;
-        showToast('已保存 ' + flows.length + ' 条流程预设，刷新以同步着色面板', 'success');
-        // 刷新页面以重建着色面板（自定义阶段增删需同步 cal_stage_* 输入项）
-        setTimeout(function() { window.location.reload(); }, 600);
-    }).catch(function(err) {
-        showToast('网络错误: ' + err.message, 'error');
-    });
-}
-// 阶段流程初始化（卡 156：并入末尾 window.__pageInit）
-function initStageFlows() {
-    if (document.getElementById('stage-flows-editor')) renderStageFlows();
-}
-function addSource() {
-    var input = document.getElementById('new-source-name');
-    var name = input.value.trim(); if (!name) return;
-    var existing = _sourceItems();
-    for (var i = 0; i < existing.length; i++) {
-        if ((existing[i].dataset.label || existing[i].dataset.name) === name) { showToast('该来源已存在', 'error'); return; }
-    }
-    var e = escHtml(name);
-    var grid = document.querySelector('#panel-source [style*="display:grid"]');
-    // 新值还没有 code，先把中文名当 token 提交，保存时后端 reconcile 补建行
-    var div = document.createElement('div'); div.className = 'source-item';
-    div.dataset.name = name; div.dataset.label = name;
-    div.style.cssText = 'display:flex;align-items:center;gap:var(--space-sm);padding:10px 14px;border:1px solid var(--color-border);border-radius:var(--radius-sm);';
-    div.innerHTML = '<span style="flex:1;font-weight:500;min-width:60px;">'+e+'</span><label style="display:flex;align-items:center;gap:4px;font-size:0.78rem;cursor:pointer;white-space:nowrap;"><input type="checkbox" name="platform_'+e+'" value="'+e+'" onchange="toggleFeeInput(this)" style="width:15px;height:15px;cursor:pointer;"> 平台</label><input type="number" name="default_fee_'+e+'" value="5" step="0.5" min="0" max="100" class="fee-input" style="display:none;width:52px;padding:3px 5px;border:1px solid var(--color-border);border-radius:3px;font-size:0.78rem;text-align:center;"><span style="font-size:0.72rem;color:var(--color-text-tertiary);">%</span><button type="button" class="settings-tag-remove source-del-btn" onclick="removeSourceTag(this)" title="删除">×</button>';
-    grid.appendChild(div);
-    updateSourceHidden();
-    input.value = '';
-}
-
-// 日历模式切换
-var activeMode = '{{ cal_modes[0].id }}';
-function switchModeTab(mid) {
-    activeMode = mid;
-    document.querySelectorAll('.mode-tab').forEach(function(b) {
-        var a = b.dataset.mode === mid;
-        // Spec 32 卡 151：active 态改 token 组合（原 var(--color-text) 底 + 白字在深色主题下白字浅底不可读）
-        b.style.background = a ? 'var(--color-active)' : 'var(--color-surface)';
-        b.style.color = 'var(--color-text)';
-        b.style.borderColor = a ? 'var(--color-border-strong)' : 'var(--color-border)';
-    });
-    document.querySelectorAll('.mode-panel').forEach(function(p) { p.style.display = p.id === 'cal-panel-' + mid ? '' : 'none'; });
-    updateStripColors(mid);
-}
-switchModeTab(activeMode);
-function updateStripColors(mid) {
-    var panel = document.getElementById('cal-panel-' + mid); if (!panel) return;
-    var rows = panel.querySelectorAll('.color-row'), strips = panel.querySelectorAll('.mode-panel [style*="flex:1;background:"]');
-    // 更新色条
-    var stripParent = panel.querySelector('[style*="border-radius:var(--radius-md)"]');
-    if (stripParent) {
-        var swatches = stripParent.children;
-        rows.forEach(function(r, i) {
-            var t = r.querySelector('input[type="text"]');
-            if (t && swatches[i]) swatches[i].style.background = t.value;
-        });
-    }
-}
-
-document.querySelectorAll('.appearance-option').forEach(function(lbl) {
-    lbl.addEventListener('click', function() {
-        lbl.parentNode.querySelectorAll('.appearance-option').forEach(function(s) { s.style.borderColor = 'var(--color-border)'; });
-        lbl.style.borderColor = 'var(--color-text)';
-    });
-});
-
-// P18-F4.2：自定义 CSS 主题折叠（默认折叠，状态存 localStorage）
-function _setCssTheme(open) {
-    var body = document.getElementById('css-theme-body');
-    var chev = document.getElementById('css-theme-chevron');
-    if (!body) return;
-    body.style.display = open ? '' : 'none';
-    if (chev) chev.style.transform = open ? 'rotate(180deg)' : '';
-    try { localStorage.setItem('settings_css_open', open ? '1' : '0'); } catch (e) {}
-}
-function toggleCssTheme() {
-    var body = document.getElementById('css-theme-body');
-    if (!body) return;
-    _setCssTheme(body.style.display === 'none');
-}
-(function () {
-    var open = false;
-    try { open = localStorage.getItem('settings_css_open') === '1'; } catch (e) {}
-    _setCssTheme(open);
-})();
-
-// P18-F4.3：提交前把快捷键输入序列化为 hidden shortcuts_json
-(function () {
-    var form = document.getElementById('settings-form');
-    if (!form) return;
-    form.addEventListener('submit', function () {
-        var out = {};
-        document.querySelectorAll('.shortcut-input').forEach(function (inp) {
-            var k = inp.dataset.shortcutKey;
-            var v = (inp.value || '').trim();
-            if (k && v) out[k] = v;
-        });
-        var hidden = document.getElementById('shortcuts-json-input');
-        if (hidden) hidden.value = JSON.stringify(out);
-    });
-})();
-</script>
-<script>
-// Portal Tooltip — 渲染到 body，脱离 overflow:hidden 裁切
-(function() {
-    var tipEl = null, showTimer = null;
-
-    function getTip() {
-        if (!tipEl) {
-            tipEl = document.createElement('div');
-            tipEl.className = 'portal-tooltip';
-            document.body.appendChild(tipEl);
-        }
-        return tipEl;
-    }
-
-    function hideTip() {
-        clearTimeout(showTimer);
-        if (tipEl) tipEl.classList.remove('show');
-    }
-
-    function positionTip(trigger, text) {
-        var tip = getTip();
-        tip.textContent = text;
-        tip.className = 'portal-tooltip';
-        tip.style.left = '0px';
-        tip.style.top = '0px';
-        tip.style.opacity = '0';
-        tip.style.maxWidth = '';
-
-        var gap = 10;
-        var rect = trigger.getBoundingClientRect();
-        var cx = rect.left + rect.width / 2;
-        var spaceBelow = window.innerHeight - rect.bottom;
-        var spaceAbove = rect.top;
-
-        // 估算高度
-        tip.style.maxWidth = '360px';
-        var estH = tip.offsetHeight || 50;
-
-        var placeBelow = spaceBelow > estH + gap + 8 || spaceBelow > spaceAbove;
-
-        if (placeBelow) {
-            tip.style.top = (rect.bottom + gap) + 'px';
-            tip.classList.add('arrow-up');
-        } else {
-            tip.style.top = (rect.top - estH - gap) + 'px';
-            tip.classList.add('arrow-down');
-        }
-
-        // 水平居中，限制不超出视口
-        var maxW = 360;
-        var minLeft = 12;
-        var maxLeft = window.innerWidth - maxW - 12;
-        var left = Math.max(minLeft, Math.min(maxLeft, cx - maxW / 2));
-        tip.style.left = left + 'px';
-        tip.style.maxWidth = maxW + 'px';
-        tip.style.opacity = '';
-    }
-
-    function bind(trigger) {
-        trigger.addEventListener('mouseenter', function() {
-            clearTimeout(showTimer);
-            var inner = trigger.querySelector('.header-tip') || trigger.querySelector('.inline-tip-text');
-            if (!inner) return;
-            var text = inner.textContent || inner.innerText;
-            showTimer = setTimeout(function() {
-                positionTip(trigger, text);
-                var tip = getTip();
-                requestAnimationFrame(function() { tip.classList.add('show'); });
-            }, 220);
-        });
-        trigger.addEventListener('mouseleave', hideTip);
-    }
-
-    document.querySelectorAll('.tip-trigger, .inline-tip').forEach(bind);
-})();
-
-// Spec 30 D8：孤立图片清理
-function cleanupOrphanImages(btn) {
-    if (btn.disabled) return;
-    btn.disabled = true;
-    var resultEl = document.getElementById('cleanup-result');
-    resultEl.textContent = '扫描中…';
-    resultEl.style.color = 'var(--color-text-secondary)';
-    fetch('/api/maintenance/cleanup-images', { method: 'POST', headers: { 'Content-Type': 'application/json' } })
-        .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, data: d }; }); })
-        .then(function(res) {
-            if (res.ok) {
-                var d = res.data;
-                if (d.deleted > 0) {
-                    resultEl.textContent = '已清理 ' + d.deleted + ' 个孤立文件，释放 ' + d.freed_mb + ' MB';
-                    resultEl.style.color = 'var(--color-success)';
-                } else {
-                    resultEl.textContent = '未发现孤立文件';
-                    resultEl.style.color = 'var(--color-text-secondary)';
-                }
-            } else {
-                resultEl.textContent = '清理失败：' + (res.data.error || '未知错误');
-                resultEl.style.color = 'var(--color-danger)';
-            }
-        })
-        .catch(function(err) {
-            resultEl.textContent = '请求失败：' + err.message;
-            resultEl.style.color = 'var(--color-danger)';
-        })
-        .then(function() { btn.disabled = false; });
-}
-
-// 卡 156：页面初始化统一入口（DOMContentLoaded → __pageInit，整页加载与 boosted 导航两路径由 app.js runPageInit 触发）
-window.__pageInit = function() {
-    initCommissionMerge();
-    initSourceMerge();
-    initStageFlows();
-};
+window.__pageInit = function () { settingsPageInit(); };
 </script>
 {% endblock %}

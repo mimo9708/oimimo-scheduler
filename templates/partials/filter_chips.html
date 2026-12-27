@@ -1,0 +1,12 @@
+{# 筛选 chips（由 filters 派生，D6 单一真源；标签服务端反查 R16 禁裸 code） #}
+{% if filter_chips %}
+  {% for c in filter_chips %}
+  <span class="filter-chip">
+    <span class="chip-label">{{ c.label }}</span>{% if c.value %}<span class="chip-value">{{ c.value }}</span>{% endif %}
+    <button type="button" class="chip-remove" data-clear-key="{{ c.key }}" title="清除该筛选">×</button>
+  </span>
+  {% endfor %}
+  <button type="button" class="chip-clear-all" onclick="clearAllFilters()">一键清空</button>
+{% else %}
+  <span class="filter-chips-empty" style="display:none;"></span>
+{% endif %}

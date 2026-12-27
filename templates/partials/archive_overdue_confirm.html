@@ -2,7 +2,7 @@
 <div style="padding:8px 4px;">
     <h2 style="font-size:1.15rem;margin-bottom:8px;">归档确认</h2>
     <p style="color:var(--color-text-secondary);margin-bottom:16px;line-height:1.6;">
-        完成的时间大于原订单排期的时间（排期截止：{{ order.scheduled_end }}），是否保存？
+        该订单排期已过期（截止：{{ order.scheduled_end }}）且尚未归档，保存后将按逾期归档处理，是否继续？
     </p>
     <div style="display:flex;flex-direction:column;gap:var(--space-sm);">
         <button class="btn btn-primary"

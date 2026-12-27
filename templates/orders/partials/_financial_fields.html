@@ -1,0 +1,312 @@
+{# Spec 44 阶段 1：财务字段公共片段（五套订单/模板表单共用，A02）。
+   入参：
+     F        — 值来源（None=空表单；dict=模板 data/prefill；Row=订单行）
+     PFX      — 元素 id 前缀（page/inline/modal/modal-edit/tpl）
+     LAYOUT   — split（平台/直接双块 + 隐藏块 disabled，form/inline/modal_edit）
+                merged（定金尾款同显 + 费率字段显隐，form_modal）
+                plain（无预览无 JS 钩子，templates_form）
+                workflow（订单编辑整页：原型 price-editor 三列结构，钩子与 split 同构，Spec 69 卡 308）
+     PREVIEW  — 是否渲染试算预览格（split/merged 开，plain 关）
+   平台判定：来源值可能是 code（存量订单）或中文标签（新建默认），统一翻标签后
+   与 PLATFORM_SOURCES（标签集）比较——与前端 JS 同口径。
+   隐藏块必须 disabled：否则隐藏的 deposit/balance 仍随表单提交，重复 name
+   覆盖可见输入导致金额膨胀（既有实证 bug，form.html 历史注释）。
+   试算预览统一走 POST /api/finance/preview（后端 _calc_financials 唯一事实源）。 #}
+{% set _v = F if F is defined and F else None %}
+{% set _src = _v.source if _v and _v.source else '米画师' %}
+{% set _is_plat = (_src|source_label) in PLATFORM_SOURCES %}
+{# dict F（模板/预填）可能缺键 → 统一 |default(None) 归一（None=用回落默认值）；
+   避免 Undefined 流入 format 过滤器（模板编辑实证 UndefinedError）或缺键渲染空串。
+   模板快照数值字段为表单原始字符串（'5'），订单 Row 为 SQLite REAL（float）——
+   '%.1f'|format 拒收 str（模板编辑实证 TypeError），故 str→float 二次归一；
+   空串/NULL 保持 None 走回落默认，0 为合法费率快照禁用真假值守卫。 #}
+{% set _pct = (_v.platform_fee_pct|default(None)) if _v else None %}
+{% set _pct = _pct|float if _pct is string and _pct != '' else _pct %}
+{% set _income = (_v.income|default(None)) if _v else None %}
+{% set _deposit = (_v.deposit|default(None)) if _v else None %}
+{% set _balance = (_v.balance|default(None)) if _v else None %}
+{% set _disc = (_v.discount_pct|default(None)) if _v else None %}
+{# Spec 87 方向 B：平台留档金额（平台单：走平台交手续费的部分；其余线下私转 0 手续费） #}
+{% set _pa = (_v.platform_amount|default(None)) if _v else None %}
+{% set _has_pa = _pa is not none and _pa != '' and (_pa|float) > 0 %}
+{# Spec 83：折扣取整方式（订单级快照；缺省取设置页默认档 vip_discount_rounding） #}
+{% set _disc_rnd = ((_v.discount_rounding|default(None)) if _v else None) %}
+{# 有折扣快照时：已存订单/模板没有取整列（老单/老模板）→ 已存折扣一律按 cent2 回显（不引设置默认值，防老单老模板被新设置悄悄改口径）；空表单（新建/新建弹窗）才用设置页默认档 #}
+{% if _disc is not none %}{% set _disc_rnd = _disc_rnd or 'cent2' %}{% else %}{% set _disc_rnd = vip_discount_rounding if vip_discount_rounding is defined and vip_discount_rounding else 'cent2' %}{% endif %}
+{% set _fee_val = '%.1f'|format(_pct if _pct is not none and _pct != '' else DEFAULT_FEES.get(_src|source_label, 5)) %}
+{# 统一「实收怎么算」计算公式条：替换原四格/三格试算灰框；步骤由后端 /api/finance/preview
+   的 steps 唯一事实源驱动，保留四角色 data-preview 钩子满足 Spec 44 契约。 #}
+{% macro formula_preview() -%}
+<div class="finance-formula" data-finance-formula>
+    <div class="calc-title">应收净额怎么算</div>
+    <div class="calc-steps" data-preview-steps></div>
+    <span data-preview="income" hidden>0</span>
+    <span data-preview="discounted_income" hidden>0</span>
+    <span data-preview="platform_fee" hidden>0</span>
+    <span data-preview="actual_received" hidden>0</span>
+</div>
+{%- endmacro %}
+{% if LAYOUT == 'workflow' %}
+{# ── workflow（Spec 69 卡 308）：订单编辑整页的价格编辑器，按原型 price-editor 结构。
+   输入的 name / id / data-* 与 split 完全同构——threePriceInit、financeToggleMode、试算预览
+   三处 JS 钩子零改动；两块经 .wf 作用域内的 display:contents 融入页面三列网格，
+   显隐与 disabled 仍由 financeToggleMode 控制（隐藏块必须 disabled，防重复 name 提交）。 ── #}
+<div class="price-editor" data-price-editor="{{ PFX }}">
+<div id="{{ PFX }}-finance-platform" data-finance-block="platform" style="{{ 'display:none;' if not _is_plat else '' }}">
+    <div class="form-group"><label for="{{ PFX }}-deposit-plat">平台收入 (¥)</label>
+        <input type="number" name="deposit" id="{{ PFX }}-deposit-plat" step="0.01" min="0"
+               value="{{ _income if _income is not none else '0' }}" {{ 'disabled' if not _is_plat }}>
+    </div>
+    {# 平台单语义：deposit=平台收入（全额），balance 恒为 0（无「定金+尾款」拆分）。
+       历史脏数据可能存了「定金+尾款」语义（deposit+balance=income），若不清零 balance，
+       保存时 income 会被重复累计。隐藏提交 balance=0 强制归零；平台→直接切换时
+       financeToggleMode 会禁用本块、启用 direct 块的 balance，互不冲突。 #}
+    <input type="hidden" name="balance" value="0" {{ 'disabled' if not _is_plat }}>
+    <div class="form-group"><label for="{{ PFX }}-platform-fee-pct">手续费 (%) <span class="tip-trigger">?<span class="header-tip">手续费按来源默认费率带入，可按本单调整；应收净额 = 平台收入 − 手续费。<br>手续费率随订单保存为快照，不影响其他订单；留空折扣即按原价计。</span></span></label>
+        <input type="number" name="platform_fee_pct" id="{{ PFX }}-platform-fee-pct" step="0.1" min="0" max="100"
+               value="{{ _fee_val }}" {{ 'disabled' if not _is_plat }}>
+    </div>
+    {# Spec 87 方向 B：平台留档金额——先勾「有留档」才出现填写框；不勾=不显示 #}
+    <div class="form-group form-group--check">
+        <label class="pf-check"><input type="checkbox" data-platform-amount-toggle {% if _has_pa %}checked{% endif %} {{ 'disabled' if not _is_plat }}> <span>有平台留档</span><span class="tip-trigger">?<span class="header-tip">勾选后填留档金额：留档部分交手续费，其余私下转账不收手续费。</span></span></label>
+    </div>
+    <div class="form-group" data-platform-amount-wrap style="{{ '' if _has_pa else 'display:none;' }}">
+        <label for="{{ PFX }}-platform-amount">平台留档金额 (¥)</label>
+        <input type="number" name="platform_amount" id="{{ PFX }}-platform-amount" step="0.01" min="0"
+               value="{{ _pa if _has_pa else '' }}" placeholder="填留在平台的金额" {{ 'disabled' if not _is_plat }}>
+    </div>
+</div>
+<div id="{{ PFX }}-finance-direct" data-finance-block="direct" style="{{ '' if not _is_plat else 'display:none;' }}">
+    {# Spec 69 卡 301：直接单三价联动——「总价」为联动量（无 name 不提交，与交付天数同模式），
+       落库仍 deposit + balance；改总价/定金自动预填尾款，改尾款回写总价。 #}
+    <div class="form-group">
+        <label for="{{ PFX }}-total">总价 (¥) <span class="tip-trigger">?<span class="header-tip">修改总价或定金会自动预填尾款；手动修改尾款会同步修改总价。尾款大于当前总价时需要再次确认。</span></span></label>
+        <input type="number" data-total id="{{ PFX }}-total" step="0.01" min="0"
+               value="" {{ 'disabled' if _is_plat }}>
+    </div>
+    <div class="form-group"><label for="{{ PFX }}-deposit-direct">定金 (¥)</label>
+        <input type="number" name="deposit" id="{{ PFX }}-deposit-direct" step="0.01" min="0"
+               value="{{ _deposit if _deposit is not none else '0' }}" {{ 'disabled' if _is_plat }}>
+    </div>
+    <div class="form-group"><label for="{{ PFX }}-balance-direct">尾款 (¥) <span class="auto-tag">自动预填</span></label>
+        <input type="number" name="balance" id="{{ PFX }}-balance-direct" step="0.01" min="0"
+               value="{{ _balance if _balance is not none else '0' }}" {{ 'disabled' if _is_plat }}>
+    </div>
+    {% set _dep_paid = _v and _v.payment_status in RECEIVED_STATUSES %}
+    <div class="price-feedback">
+        <span>
+            {%- if _dep_paid %}部分到账：约定 <strong>¥{{ "%.2f"|format(_deposit or 0) }}</strong>{% if payments_received is defined and payments_received %} · 实际到账 ¥{{ "%.2f"|format(payments_received) }}{% endif -%}
+            {%- else %}定金未收 · 当前约定 <strong>¥{{ "%.2f"|format(_deposit or 0) }}</strong>{% endif -%}
+        </span>
+        <span class="three-price-feedback" data-three-price-feedback data-default="尾款 = 总价 − 定金" style="display:none;">尾款 = 总价 − 定金</span>
+    </div>
+</div>
+<div class="form-group">
+    <label for="{{ PFX }}-discount-pct">折扣 (%)</label>
+    <input type="number" name="discount_pct" id="{{ PFX }}-discount-pct" step="0.1" min="1" max="100"
+           value="{{ _disc if _disc is not none else '' }}"
+           placeholder="留空">
+</div>
+    {# Spec 83：折后取整（订单级快照） #}
+    <div class="form-group">
+        <label for="{{ PFX }}-discount-rounding">折后取整</label>
+        <select name="discount_rounding" id="{{ PFX }}-discount-rounding">
+            <option value="cent2" {% if _disc_rnd == 'cent2' %}selected{% endif %}>不取整（保留两位小数）</option>
+            <option value="floor_yuan" {% if _disc_rnd == 'floor_yuan' %}selected{% endif %}>向下取整到元</option>
+            <option value="round_yuan" {% if _disc_rnd == 'round_yuan' %}selected{% endif %}>四舍五入到元</option>
+        </select>
+    </div>
+{% if PREVIEW is not defined or PREVIEW %}
+<div class="subsection">
+    {{ formula_preview() }}
+</div>
+{% endif %}
+</div>
+{% elif LAYOUT == 'split' %}
+{# ── split：平台块 + 直接块 + 折扣 + 折后取整（Spec 91 后：顺序与 workflow 布局对齐——
+   平台收入/手续费置顶，其后再总价/定金/尾款与折扣） ── #}
+<div id="{{ PFX }}-finance-platform" data-finance-block="platform" style="{{ 'display:none;' if not _is_plat else '' }}">
+    <div class="form-row">
+        <div class="form-group"><label>平台收入 (¥)</label>
+            <input type="number" name="deposit" id="{{ PFX }}-deposit-plat" step="0.01" min="0"
+                   value="{{ _income if _income is not none else '0' }}" {{ 'disabled' if not _is_plat }}>
+        </div>
+        <div class="form-group"><label>手续费 (%)</label>
+            <input type="number" name="platform_fee_pct" id="{{ PFX }}-platform-fee-pct" step="0.1" min="0" max="100"
+                   value="{{ _fee_val }}" {{ 'disabled' if not _is_plat }}>
+        </div>
+    </div>
+    {# Spec 87 方向 B：平台留档金额——先勾「有平台留档」才出现填写框 #}
+    <div class="form-group">
+        <label class="pf-check"><input type="checkbox" data-platform-amount-toggle {% if _has_pa %}checked{% endif %} {{ 'disabled' if not _is_plat }}> <span>有平台留档</span><span class="tip-trigger">?<span class="header-tip">勾选后填留档金额：留档部分交手续费，其余私下转账不收手续费。</span></span></label>
+    </div>
+    <div class="form-group" data-platform-amount-wrap style="{{ '' if _has_pa else 'display:none;' }}">
+        <label for="{{ PFX }}-platform-amount">平台留档金额 (¥)</label>
+        <input type="number" name="platform_amount" id="{{ PFX }}-platform-amount" step="0.01" min="0"
+               value="{{ _pa if _has_pa else '' }}" placeholder="填留在平台的金额" {{ 'disabled' if not _is_plat }}>
+    </div>
+    {# 平台单 balance 恒为 0（与 workflow 布局同口径）：历史脏数据清零，防 income 重复累计。 #}
+    <input type="hidden" name="balance" value="0" {{ 'disabled' if not _is_plat }}>
+    {% if PREVIEW is not defined or PREVIEW %}
+    {{ formula_preview() }}
+    {% endif %}
+</div>
+<div id="{{ PFX }}-finance-direct" data-finance-block="direct" style="{{ '' if not _is_plat else 'display:none;' }}">
+    {# Spec 69：直接单三价联动——「总价」为联动量（无 name 不提交，与交付天数同模式），
+       落库仍 deposit + balance；改总价/定金自动预填尾款，改尾款回写总价。 #}
+    <div class="form-group">
+        <label for="{{ PFX }}-total">总价 (¥) <span class="tip-trigger">?<span class="header-tip">修改总价或定金会自动预填尾款；手动修改尾款会同步修改总价。尾款大于当前总价时需要再次确认。</span></span></label>
+        <input type="number" data-total id="{{ PFX }}-total" step="0.01" min="0"
+               value="" {{ 'disabled' if _is_plat }}>
+    </div>
+    <div class="form-row">
+        <div class="form-group"><label>定金 (¥)</label>
+            <input type="number" name="deposit" id="{{ PFX }}-deposit-direct" step="0.01" min="0"
+                   value="{{ _deposit if _deposit is not none else '0' }}" {{ 'disabled' if _is_plat }}>
+        </div>
+        <div class="form-group"><label>尾款 (¥)</label>
+            <input type="number" name="balance" id="{{ PFX }}-balance-direct" step="0.01" min="0"
+                   value="{{ _balance if _balance is not none else '0' }}" {{ 'disabled' if _is_plat }}>
+        </div>
+    </div>
+    <div class="three-price-feedback" data-three-price-feedback style="display:none;margin-top:4px;font-size:0.75rem;color:var(--color-text-tertiary);"></div>
+    {% if PREVIEW is not defined or PREVIEW %}
+    {{ formula_preview() }}
+    {% endif %}
+</div>
+{# Spec 91：折扣 / 折后取整 —— 移到底部（与 workflow 布局一致：平台收入/手续费置顶） #}
+<div class="form-group">
+    <label for="{{ PFX }}-discount-pct">折扣 (%)</label>
+    <input type="number" name="discount_pct" id="{{ PFX }}-discount-pct" step="0.1" min="1" max="100"
+           value="{{ _disc if _disc is not none else '' }}"
+           placeholder="留空 = 不打折">
+</div>
+    {# Spec 83：折后取整（订单级快照） #}
+    <div class="form-group">
+        <label for="{{ PFX }}-discount-rounding">折后取整</label>
+        <select name="discount_rounding" id="{{ PFX }}-discount-rounding">
+            <option value="cent2" {% if _disc_rnd == 'cent2' %}selected{% endif %}>不取整（保留两位小数）</option>
+            <option value="floor_yuan" {% if _disc_rnd == 'floor_yuan' %}selected{% endif %}>向下取整到元</option>
+            <option value="round_yuan" {% if _disc_rnd == 'round_yuan' %}selected{% endif %}>四舍五入到元</option>
+        </select>
+    </div>
+{% elif LAYOUT == 'merged' %}
+{# ── merged：定金/尾款同显 + 费率字段显隐 + 两块预览显隐 ──
+    2026-12-24 用户反馈：新建弹窗（merged）缺独立「平台收入」字段——平台单
+    deposit 即平台收入，与详情页/编辑页（平台收入置顶）不同。补该字段并置顶；
+    平台单显示「平台收入」、隐藏定金/尾款；直接单反之。由 orders-form.js
+    financeToggleMode 的 merged 分支切换显隐（不 disable 平台收入，直接单仍
+    提交该字段=0 不影响：后端平台判定取 source）。 #}
+<div class="form-row" data-merged-plat-row style="{{ '' if _is_plat else 'display:none;' }}">
+    <div class="form-group">
+        <label for="{{ PFX }}-deposit-plat">平台收入 (¥)</label>
+        <input type="number" name="deposit" id="{{ PFX }}-deposit-plat" step="0.01" min="0"
+               value="{{ _income if _income is not none else (_deposit or 0) }}"
+               {{ 'disabled' if not _is_plat }}>
+    </div>
+</div>
+<div class="form-row" data-merged-direct-row style="{{ 'display:none;' if _is_plat else '' }}">
+    {# 补充 A（2026-12-24）：非平台单先填「总价」，定金/尾款据此联动。
+       总价 data-total 无 name 不提交；落库仍是 deposit + balance（口径同 split/workflow）。 #}
+    <div class="form-group">
+        <label for="{{ PFX }}-total">总价 (¥)</label>
+        <input type="number" data-total id="{{ PFX }}-total" step="0.01" min="0"
+               value="" {{ 'disabled' if _is_plat }}>
+    </div>
+    <div class="form-group">
+        <label for="{{ PFX }}-deposit">定金 (¥)</label>
+        <input type="number" name="deposit" id="{{ PFX }}-deposit" step="0.01" min="0"
+               value="{{ _deposit or 0 }}" {{ 'disabled' if _is_plat }}>
+    </div>
+    <div class="form-group">
+        <label for="{{ PFX }}-balance">尾款 (¥) <span class="auto-tag">自动预填</span></label>
+        <input type="number" name="balance" id="{{ PFX }}-balance" step="0.01" min="0"
+               value="{{ _balance or 0 }}" {{ 'disabled' if _is_plat }}>
+    </div>
+</div>
+{# 补充 A：三价联动提示/报错（同 split/workflow 的 three-price-feedback）；跟随直接行显隐 #}
+<div class="three-price-feedback" data-three-price-feedback
+     style="display:none;margin-top:4px;font-size:0.75rem;color:var(--color-text-tertiary);{{ 'display:none;' if _is_plat else '' }}"></div>
+<div class="form-row">
+    <div class="form-group" id="{{ PFX }}-fee-field" data-finance-fee-field
+         style="{{ 'display:none;' if not _is_plat else '' }}">
+        <label for="{{ PFX }}-platform-fee-pct">手续费 (%)</label>
+        <input type="number" name="platform_fee_pct" id="{{ PFX }}-platform-fee-pct" step="0.1" min="0" max="100"
+               value="{{ _fee_val }}">
+    </div>
+    {# Spec 87 方向 B：平台留档金额——先勾「有平台留档」才出现填写框 #}
+    <div class="form-group" id="{{ PFX }}-platform-amount-field" data-finance-fee-field
+         style="{{ 'display:none;' if not _is_plat else '' }}">
+        <label class="pf-check"><input type="checkbox" data-platform-amount-toggle {% if _has_pa %}checked{% endif %}> <span>有平台留档</span><span class="tip-trigger">?<span class="header-tip">勾选后填留档金额：留档部分交手续费，其余私下转账不收手续费。</span></span></label>
+    </div>
+    <div class="form-group" data-platform-amount-wrap style="{{ '' if _has_pa else 'display:none;' }}{{ ' display:none;' if not _is_plat else '' }}">
+        <label for="{{ PFX }}-platform-amount">平台留档金额 (¥)</label>
+        <input type="number" name="platform_amount" id="{{ PFX }}-platform-amount" step="0.01" min="0"
+               value="{{ _pa if _has_pa else '' }}" placeholder="填留在平台的金额">
+    </div>
+    {# Spec19：订单级折扣（留空 = 不打折；选客户自动带出） #}
+    <div class="form-group">
+        <label for="{{ PFX }}-discount-pct">折扣 (%)</label>
+        <input type="number" name="discount_pct" id="{{ PFX }}-discount-pct" step="0.1" min="1" max="100"
+               value="{{ _disc if _disc is not none else '' }}"
+               placeholder="留空 = 不打折">
+    </div>
+        {# Spec 83：折后取整（订单级快照） #}
+        <div class="form-group">
+            <label for="{{ PFX }}-discount-rounding">折后取整</label>
+            <select name="discount_rounding" id="{{ PFX }}-discount-rounding">
+                <option value="cent2" {% if _disc_rnd == 'cent2' %}selected{% endif %}>不取整（保留两位小数）</option>
+                <option value="floor_yuan" {% if _disc_rnd == 'floor_yuan' %}selected{% endif %}>向下取整到元</option>
+                <option value="round_yuan" {% if _disc_rnd == 'round_yuan' %}selected{% endif %}>四舍五入到元</option>
+            </select>
+        </div>
+</div>
+{% if PREVIEW is not defined or PREVIEW %}
+<div id="{{ PFX }}-preview-platform" data-preview-block="platform"
+     style="{{ 'display:none;' if not _is_plat else '' }}">
+    {{ formula_preview() }}
+</div>
+<div id="{{ PFX }}-preview-direct" data-preview-block="direct"
+     style="{{ '' if not _is_plat else 'display:none;' }}">
+    {{ formula_preview() }}
+</div>
+{% endif %}
+{% else %}
+{# ── plain：定金/尾款/费率一行 + 折扣，无预览无钩子（模板快照表单） ── #}
+<div class="form-row">
+    <div class="form-group">
+        <label for="{{ PFX }}-deposit">定金 (¥)</label>
+        <input type="number" name="deposit" id="{{ PFX }}-deposit" step="0.01" min="0"
+               value="{{ _deposit or '' }}">
+    </div>
+    <div class="form-group">
+        <label for="{{ PFX }}-balance">尾款 (¥)</label>
+        <input type="number" name="balance" id="{{ PFX }}-balance" step="0.01" min="0"
+               value="{{ _balance or '' }}">
+    </div>
+    <div class="form-group">
+        <label for="{{ PFX }}-platform-fee-pct">手续费 (%)</label>
+        <input type="number" name="platform_fee_pct" id="{{ PFX }}-platform-fee-pct" step="0.1" min="0" max="100"
+               value="{{ _pct if _pct is not none else '' }}">
+    </div>
+    <div class="form-group">
+        <label for="{{ PFX }}-platform-amount">平台留档金额 (¥)</label>
+        <input type="number" name="platform_amount" id="{{ PFX }}-platform-amount" step="0.01" min="0"
+               value="{{ _pa if _pa is not none else '' }}" placeholder="留空 = 全部走平台">
+    </div>
+</div>
+<div class="form-group">
+    <label for="{{ PFX }}-discount-pct">折扣 (%)</label>
+    <input type="number" name="discount_pct" id="{{ PFX }}-discount-pct" step="0.1" min="1" max="100"
+           value="{{ _disc if _disc is not none else '' }}" placeholder="留空 = 不打折">
+</div>
+    {# Spec 83：折后取整（订单级快照） #}
+    <div class="form-group">
+        <label for="{{ PFX }}-discount-rounding">折后取整</label>
+        <select name="discount_rounding" id="{{ PFX }}-discount-rounding">
+            <option value="cent2" {% if _disc_rnd == 'cent2' %}selected{% endif %}>不取整（保留两位小数）</option>
+            <option value="floor_yuan" {% if _disc_rnd == 'floor_yuan' %}selected{% endif %}>向下取整到元</option>
+            <option value="round_yuan" {% if _disc_rnd == 'round_yuan' %}selected{% endif %}>四舍五入到元</option>
+        </select>
+    </div>
+{% endif %}

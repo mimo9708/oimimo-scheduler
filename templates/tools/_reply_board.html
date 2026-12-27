@@ -29,10 +29,10 @@
             <button type="button" class="btn btn-ghost btn-sm" onclick="rt_copy(this)">复制</button>
             <button type="button" class="btn btn-ghost btn-sm"
                     onclick="openCenterModal('/tools/reply-templates/{{ t.id }}/edit', '编辑回复模板')">编辑</button>
-            <form hx-post="/tools/reply-templates/{{ t.id }}/delete" style="display:inline;"
+            <form hx-post="/tools/reply-templates/{{ t.id }}/delete" class="d-inline"
                   onsubmit="return confirm('删除模板「{{ t.title|e }}」？');">
                 <input type="hidden" name="return_group" value="{{ current_group|e }}">
-                <button type="submit" class="btn btn-ghost btn-sm" style="color:var(--color-danger);">删除</button>
+                <button type="submit" class="btn btn-ghost btn-sm c-danger">删除</button>
             </form>
         </div>
     </div>

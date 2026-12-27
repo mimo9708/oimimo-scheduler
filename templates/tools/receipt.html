@@ -5,9 +5,14 @@
 
 {% block tool_actions %}
 <a href="/tools/receipt/edit" class="btn btn-primary">编辑</a>
-<button type="button" class="btn btn-ghost" onclick="window.print()"><i data-lucide="printer"></i> 打印</button>
-<button type="button" class="btn btn-ghost" onclick="rc_downloadPng(this)">下载 PNG</button>
-<button type="button" class="btn btn-ghost" onclick="rc_copyImage(this)">复制图片</button>
+{# Spec 98（2026-12-26）：三裸按钮（打印/下载 PNG/复制图片）合并为「导出」+「复制图片」+ 整组「导出 ?」（对齐价目表形态） #}
+<div class="rc-export-group" role="group" aria-label="导出小票">
+    <button type="button" class="btn btn-ghost" id="rc-copy-btn" data-export-mode="copy" onclick="rc_openExportDialog('copy')">复制图片</button>
+    <button type="button" class="btn btn-ghost" id="rc-dl-btn" data-export-mode="dl" onclick="rc_openExportDialog('dl')">导出</button>
+    <span class="tip-trigger rc-export-tip" id="rc-export-tip" data-tip-key="export" title="导出说明"
+          onmouseenter="rc_exportShowTip(this,'export')" onmouseleave="rc_exportHideTip()"
+          onclick="event.stopPropagation();rc_exportShowTip(this,'export')">?</span>
+</div>
 {% endblock %}
 
 {% block tool_content %}
@@ -25,12 +30,52 @@
 <script src="{{ url_for('static', filename='receipt.js') }}?v={{ APP_VERSION }}"></script>
 <script>
     // D5：Jinja 注入草稿 JSON，receipt.js 单源渲染（编辑页同一入口）
+    // 2026-12-26 修：hx-boost 局部导航（首次从 /tools 点进来）会剥离响应中的 <head>、
+    // body 内的 <script src> 由 htmx 异步重新执行 → 本块内联脚本先于 receipt.js 执行 →
+    // rcRender 未定义 → 页面空白（按 F5 整页加载才正常）。改为依赖既有统一入口
+    // runPageInit（DOMContentLoaded / htmx:afterSettle(boosted) / htmx:historyRestore 三路径）。
     window.RC_DRAFT = {{ draft|tojson }};
     window.RC_TEMPLATES = {{ templates|tojson }};
-    rcRender(document.getElementById('rc-app'), window.RC_DRAFT);
-    rcPreviewSidebarInit();
+    window.__pageInit = function () {
+        var host = document.getElementById('rc-app');
+        if (!host) return;
+        // 正常路径：receipt.js 已在 head 之后执行完毕。若仍有延迟（极端），
+        // 用 rAF 重试几次；最终兜底：赋值后整页不依赖（避免白屏不报错）。
+        var tries = 0;
+        (function attempt() {
+            if (typeof window.rcRender === 'function') {
+                window.rcRender(host, window.RC_DRAFT);
+                if (typeof window.rcPreviewSidebarInit === 'function') window.rcPreviewSidebarInit();
+                return;
+            }
+            if (tries < 30) { tries += 1; requestAnimationFrame(attempt); }
+        })();
+    };
 </script>
+<template id="rc-export-tips">
+    <div data-tip-key="export">
+        <b>导出小票</b>——弹窗先选<b>导出方式</b>：<b>下载 PNG</b>（存成图片文件）或<b>打印</b>（走浏览器打印面板）；再选<b>尺寸</b>（320 迷你 / 480 小 / 640 中 / 960 大 / 1280 原尺寸 2×）、<b>格式</b>（PNG 无损 / JPG 更小）与<b>倍率</b>。导出不改小票数据，只影响这次的图。
+    </div>
+    <div data-tip-key="way">
+        <b>导出方式</b>：<b>下载 PNG</b> = 生成图片存到本地；<b>打印</b> = 调起浏览器打印面板（走 @media print 样式，只打小票区、白底黑字省墨）。两者共用同一套尺寸/格式设置。
+    </div>
+    <div data-tip-key="size">
+        <b>尺寸档位</b>：320 微信小图 / 480 社交配图 / 640 中（现默认，2× 出 1280px 宽）/ 960 大（1× 高清）/ 1280 原尺寸 2×（打印存档）。数值是成品像素宽，高度随内容。
+    </div>
+    <div data-tip-key="fmt">
+        <b>高级</b>：PNG 无损、JPG 更小（纯发图用）；倍率默认按档位（迷你/小/大 1×，中/原尺寸 2×），手动改成 2× 像素更清晰但文件约 4 倍。
+    </div>
+    <div data-tip-key="copy">
+        <b>复制图片</b>：和「导出」一样会先弹窗，可选<b>尺寸</b>；确认后把小票图<b>复制进剪贴板</b>（不产生文件），之后在聊天窗口 Ctrl+V 即可发送。选小/迷你发群聊更省流量；浏览器不支持剪贴板图片时会提示，请改用「导出」下载。
+    </div>
+</template>
 <style>
+    /* Spec 98：导出按钮组（组末一个「导出 ?」问号）—— 对齐价目表 .pl-export-group */
+    .tool-receipt .rc-export-group { display: inline-flex; align-items: center; }
+    .tool-receipt .rc-export-group .btn { border-radius: 0; }
+    .tool-receipt .rc-export-group .btn:first-child { border-radius: var(--radius-md) 0 0 var(--radius-md); }
+    .tool-receipt .rc-export-group .btn + .btn { margin-left: -1px; }
+    .tool-receipt .rc-export-tip { margin-left: 6px; }
     /* ── 模板侧边栏（2026-08-13 用户需求 2a）：点击即应用并落库 ── */
     .rc-preview-layout { display: flex; gap: var(--space-lg); align-items: flex-start; }
     .rc-tpl-sidebar {
@@ -65,7 +110,7 @@
     @media print {
         @page { margin: 10mm; }
         .app-layout { display: block !important; }
-        .sidebar, .tool-header, #center-modal, #edit-drawer, .receipt-overlay,
+        .sidebar, .tool-header, #center-modal, .receipt-overlay,
         #toast-container, .rc-tpl-sidebar { display: none !important; }
         .main-content {
             padding: 0 !important; margin: 0 !important; overflow: visible !important;

@@ -5,7 +5,7 @@
 
 {% block content %}
 <div class="tool-page tool-{{ tool.slug }}">
-    <div class="tool-header">
+    <div class="tool-header tool-header-sticky">
         <a href="/tools" class="tool-back" title="返回小工具">
             <i data-lucide="arrow-left"></i>
             <span>返回小工具</span>
@@ -13,7 +13,7 @@
         <div class="tool-header-main">
             <div class="tool-header-icon"><i data-lucide="{{ tool.icon|e }}"></i></div>
             <div>
-                <h1 class="page-title" style="margin:0;">{{ tool.name|e }}</h1>
+                <h1 class="page-title m-0">{{ tool.name|e }}</h1>
                 <div class="tool-header-desc">{{ tool.desc|e }}</div>
             </div>
         </div>

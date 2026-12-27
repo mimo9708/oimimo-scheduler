@@ -1,7 +1,7 @@
 {# P20c：工时字段 partial —— 四套表单共用（form_modal 无 order 变量，需双重容错） #}
 {% if hourly_rate_enabled %}
 {% set _o = order if order is defined and order else None %}
-<div class="schedule-group" style="margin-top:var(--space-md);">
+<div class="schedule-group mt-md">
     <div class="schedule-group-title">工时信息</div>
     <div class="form-row">
         <div class="form-group">
@@ -15,11 +15,31 @@
                    value="{{ _o.work_hours if _o and _o.work_hours is not none else '' }}">
         </div>
     </div>
-    <label style="display:flex;align-items:center;gap:6px;font-weight:normal;cursor:pointer;font-size:0.82rem;margin-top:var(--space-sm);">
-        <input type="checkbox" name="exclude_hourly" value="1" style="width:auto;"
+    {# wf-check：仅供 .wf 作用域（订单编辑整页）套原型只读勾选框样式；其他表单不受影响 #}
+    <label class="wf-check" style="display:flex;align-items:center;gap:6px;font-weight:normal;cursor:pointer;font-size:0.82rem;margin-top:var(--space-sm);">
+        <input type="checkbox" name="exclude_hourly" value="1" class="w-auto"
                {% if _o and _o.exclude_hourly %}checked{% endif %}>
         此订单不参与时薪统计
     </label>
+    {# 编辑态只读展示：单笔时薪 / 预估偏差（与详情页口径一致；新建表单无 _o.id 则不显示） #}
+    {% if _o and _o.id %}
+    <div class="form-row" style="margin-top:var(--space-sm);">
+        <div class="form-group">
+            <label>单笔时薪</label>
+            <div class="readonly-box mono">
+                {% if _o.exclude_hourly %}<span class="badge badge-neutral">已排除统计</span>
+                {% elif _o.current_stage is done_stage and _o.work_hours and _o.work_hours > 0 %}<span class="success">¥{{ "%.0f"|format((_o.actual_received or 0) / _o.work_hours) }}/h</span>
+                {% else %}<span class="muted">完成后计算</span>{% endif %}
+            </div>
+        </div>
+        <div class="form-group">
+            <label>预估偏差</label>
+            <div class="readonly-box mono">
+                {% if _o.estimated_hours and _o.work_hours %}{{ "%+.1f"|format(_o.work_hours - _o.estimated_hours) }} h{% else %}<span class="muted">—</span>{% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
     {# 报价建议条容器（数据联调见卡66 /api/quote-suggestion） #}
     <div class="quote-suggestion-bar"
          hx-get="/api/quote-suggestion"

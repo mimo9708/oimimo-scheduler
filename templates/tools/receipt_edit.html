@@ -28,6 +28,8 @@
             </div>
             <div class="rc-field"><label>联系方式</label><input id="rc-f-contact" class="form-input" maxlength="50" placeholder="QQ / 微信 / 邮箱"></div>
             <div class="rc-field"><label>footer 感谢语</label><input id="rc-f-footer" class="form-input" maxlength="100"></div>
+            {# Spec 40（R15）：「制品」名称自定义（表头列名/空态/倍率行后缀三处客户可见输出）#}
+            <div class="rc-field"><label>制品名称</label><input id="rc-f-itemlabel" class="form-input" maxlength="10" placeholder="制品"><div class="rc-seg-hint">留空或默认显示「制品」，影响明细表头、空态与倍率行「（全部制品）」</div></div>
             <!-- data-order-snapshot: 订单快照拉取挂载点（Spec 23 预留，未实现） -->
         </section>
 
@@ -98,7 +100,7 @@
         <section class="rc-card">
             <h3 class="rc-card-title">样式模板</h3>
             <div class="rc-field-row" style="align-items:center;gap:8px;">
-                <input id="rc-tpl-name" class="form-input" maxlength="50" placeholder="模板名称" style="flex:1;">
+                <input id="rc-tpl-name" class="form-input flex-1" maxlength="50" placeholder="模板名称">
                 <button type="button" class="btn btn-ghost" id="rc-tpl-save">保存为模板</button>
             </div>
             <div id="rc-tpl-list"></div>
@@ -170,7 +172,11 @@
     window.RC_TEMPLATES = {{ templates|tojson }};
     // 2026-08-13 用户需求 2a：单品倍率快捷预设（全局配置，编辑页内联增删改，防抖落库 settings）
     window.RC_MULT_PRESETS = {{ mult_presets|tojson }};
-    rcEditorInit();
+    // 2026-12-26 修：同 receipt.html —— boosted 导航下 receipt.js 脚本后执行，直接 rcEditorInit() 会
+    // ReferenceError（白屏）。改走 runPageInit 统一入口（三路径覆盖，整页/boosted/回退一致）。
+    window.__pageInit = function () {
+        if (typeof window.rcEditorInit === 'function') window.rcEditorInit();
+    };
 </script>
 <style>
     .tool-receipt .rc-edit-banner {

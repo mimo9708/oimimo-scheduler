@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}数据检查 — oimimo scheduler{% endblock %}
+
+{% set breadcrumb_title = '数据检查' %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">数据检查</h1>
+        <p class="page-subtitle">检查订单金额、收款状态、流程归属等是否一致；发现问题可一键修复（只做可逆重算，修复前自动备份）</p>
+    </div>
+    <div class="flex-gap-sm">
+        <a href="/orders" class="btn btn-secondary btn-sm">← 返回排单列表</a>
+        <button type="button" class="btn btn-primary btn-sm" id="health-run" onclick="runOrderHealth()">开始检查</button>
+    </div>
+</div>
+
+<!-- 状态条 -->
+<div class="card" style="margin-bottom:var(--space-md);">
+    <div class="card-body" style="padding:10px var(--space-md);font-size:0.85rem;">
+        <span id="health-status">尚未检查。点击右上角「开始检查」，会把全部订单核对一遍（只查看，不改动）。</span>
+    </div>
+</div>
+
+<!-- 数据检查说明（默认折叠） -->
+<details class="fee-rule-guide" style="margin-bottom:var(--space-md);">
+    <summary>数据检查范围、定义及相关问题（点开查看）</summary>
+    <div class="fee-rule-guide-body health-guide">
+        <p class="health-guide-lead">数据检查会把<b>系统里所有未删除的订单</b>从头核对一遍，只查看、不改动；只有你点「一键修复」或分组旁的「一键自动…」按钮后，才会帮可自动项做<b>重算金额、补齐流水、改正明显的录入错误</b>，并且改动前会自动存一份数据库备份，随时可以恢复（「设置 → 系统 → 数据备份」里可选对应备份恢复）。</p>
+
+        <div class="health-guide-title">一、检查范围</div>
+        <ul>
+            <li><b>核对哪些内容</b>：订单资料、每笔到账流水、收款约定、流程设置；已删除的订单不看。</li>
+            <li><b>不核对哪些内容</b>：素材图片/文件、备注文字本身的内容（只查误填的「None」这类占位字）、模板与外观显示设置。</li>
+            <li><b>怎么触发</b>：本页手动点「开始检查」会立刻全部重查；排单列表上的「数据检查」小红点是后台算好的结果，30 秒内有效，不必反复点。</li>
+            <li><b>结果怎么看</b>：问题分两种——指向具体订单的（带订单号，点进去就能改），和指向整体设置的（比如流程重名，旁边有「去整理 →」直接带你到设置页）。</li>
+        </ul>
+
+        <div class="health-guide-title">二、结果的两种颜色：硬错误 与 软警告</div>
+        <ul>
+            <li><b>硬错误（标红，必须修）</b>：金额或状态<b>自相矛盾</b>，继续不管会让统计对不上。例如金额算错、重复收款、状态与数据不符。</li>
+            <li><b>软警告（灰色，看一眼就好）</b>：数据<b>可能不符合当前规则</b>，或是老版本遗留的习惯，不一定是错，由你判断。它不会点亮红点，也可以点「忽略全部软警告」收起（只在本页有效，不会改动任何数据）。</li>
+        </ul>
+
+        <div class="health-guide-title">三、硬错误逐项说明</div>
+        <ul class="health-guide-detail-list">
+            <li><span class="health-guide-fix">可自动</span><b>金额不一致（应收净额）</b>：应收净额 ≠ 折后金额 − 手续费，系统算错了。</li>
+            <li><span class="health-guide-fix">可自动</span><b>金额不一致（收入）</b>：总收入 ≠ 定金 + 尾款，系统算错了。</li>
+            <li><span class="health-guide-man">需人工</span><b>超收</b>：已收上来的钱比应收净额还多，多出来那笔要你判断怎么退/怎么记。</li>
+            <li><span class="health-guide-man">需人工</span><b>分期结算状态不符</b>：分期付款的订单标了「已结算」，但到账流水加起来还不够应收（只看分期单）。</li>
+            <li><span class="health-guide-fix">可自动</span><b>归档缺完成时间</b>：订单已经归档，却没有记下完成时间，补上即可。</li>
+            <li><span class="health-guide-man">需人工</span><b>归档但未结清</b>：订单已归档，收款状态却不是「已结算/免收」，需要你核对是不是漏收。</li>
+            <li><span class="health-guide-fix">可自动</span><b>交付状态未同步</b>：阶段已是已完成或已取消，交付状态没跟着变成终态。</li>
+            <li><span class="health-guide-man">需人工</span><b>约定缺流水</b>：已核销的收款约定，找不到对应的到账流水，要补记或核对。</li>
+            <li><span class="health-guide-man">需升级</span><b>数据表不完整</b>：系统缺了应该有的数据列/表，通常是旧版本没升级，需要先升级，不会自动修。</li>
+        </ul>
+
+        <div class="health-guide-title">四、软警告逐项说明</div>
+        <ul class="health-guide-detail-list">
+            <li><span class="health-guide-man">流程级</span><b>流程重名</b>：有两个流程叫同一个名字，删除/停用或迁移时可能认错，建议改个名。附「去整理 →」。</li>
+            <li><span class="health-guide-man">仅提示</span><b>订单的流程已不存在</b>：这张订单记着用的流程已经没有了，目前按默认流程显示。</li>
+            <li><span class="health-guide-man">仅提示</span><b>折扣取整方式与当前默认不同</b>：这张订单按下单时的取整档位算的，和现在的系统默认档不一致（已算金额不受影响，想统一可手动改）。</li>
+            <li><span class="health-guide-fix">可自动清洗</span><b>填进了「None」</b>：备注、来源、委托类型、平台链接、工作文件夹里被误存成了「None」这几个字。</li>
+            <li><span class="health-guide-fix">一键补流水</span><b>已结算但没有到账流水</b>：订单状态是「已结算」，但流水记录里查不到对应的到账记录（历史数据常见）。可以一键自动补上。</li>
+            <li><span class="health-guide-fix">一键改正</span><b>收款方式记录异常</b>：订单的收款方式被存成了无法识别的值（既不是一次性全款，也不是分期），系统会把它当作一次性全款处理，可一键改正。</li>
+            <li><span class="health-guide-man">需人工</span><b>已归档但阶段没结束</b>：订单已归档，当前阶段却不是「已完成/已取消」，请确认是归档错了还是阶段没走完。</li>
+            <li><span class="health-guide-man">需人工</span><b>已完成但未归档</b>：阶段已是已完成了，是否该归档需要你确认。</li>
+            <li><span class="health-guide-man">需人工</span><b>分期已结算却没有约定</b>：分期单标了「已结算」，却一条收款约定都没有，请核对。</li>
+        </ul>
+
+        <div class="health-guide-title">五、哪些能自动修，哪些要自己处理</div>
+        <ul>
+            <li><b>能自动修的</b>：答案只有一个的机械活——重算金额（上述「金额不一致」「交付状态未同步」）、补上归档时间、清掉误填的「None」、补上已结算却缺的到账流水、改正无法识别的收款方式。改动前自动备份，可恢复。</li>
+            <li><b>必须自己处理的</b>：超收、分期结算不符、归档未结清、约定缺流水、数据表不完整，以及流程重名/流程已不存在/折扣取整不一致/归档与阶段对不上等软警告——这些都涉及你的判断，请点进订单或设置页确认后再改。</li>
+            <li><b>什么时候不让修</b>：系统处于「只读模式」（数据被保护、暂时不允许改写），或者数据表不完整时，会直接拒绝修复，避免越改越乱。</li>
+            <li><b>两个修复按钮</b>：页面底部的「一键修复可自动项」会把所有能自动修的项一次处理；软警告标题旁的「一键自动补流水 / 一键自动改正」只处理那一组，互不影响。</li>
+        </ul>
+
+        <div class="health-guide-title">六、常见疑问</div>
+        <ul>
+            <li><b>会不会改错？</b> 自动修复只重算由系统推算的数字（金额、状态、完成时间、流水）或改正明显输入错误，不会动你亲手填的定价、备注、约定内容；而且改动前一定先备份，可回滚。</li>
+            <li><b>软警告要不要处理？</b> 不处理也能正常用；但可能让某些统计、删除判断不准（例如流程重名、订单记的流程已不存在），有空时逐条看看即可。「已结算但没有到账流水」建议优先补上，否则看板/结算统计会偏低。</li>
+            <li><b>修复后要重新检查吗？</b> 修完会自动重新检查一遍；平时也可以随时点「重新检查」。</li>
+            <li><b>检查会不会卡住？</b> 只查看不改动，列表上的红点结果 30 秒内复用，不用重复等；订单不多时很快，第一次给很大的数据检查会稍慢。</li>
+        </ul>
+    </div>
+</details>
+
+<!-- 结果区 -->
+<div id="health-result" style="display:none;">
+    <!-- 硬错误 -->
+    <div class="card mb-md" id="health-hard-card">
+        <div class="card-header">硬错误 <span class="badge badge-danger" id="health-hard-badge" style="margin-left:6px;">0</span></div>
+        <div class="card-body" id="health-hard-body"></div>
+    </div>
+    <!-- 软警告 -->
+    <div class="card mb-md" id="health-soft-card">
+        <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+            <span>软警告（仅提示，不自动修改） <span class="badge" id="health-soft-badge" style="margin-left:6px;">0</span></span>
+            <button type="button" class="btn btn-ghost btn-sm" id="health-ignore-soft" onclick="ignoreSoftWarnings()" style="display:none;">忽略全部软警告</button>
+        </div>
+        <div class="card-body" id="health-soft-body"></div>
+    </div>
+
+    <!-- 操作栏（sticky） -->
+    <div class="form-actions form-actions-sticky" id="health-actions" style="display:none;">
+        <button type="button" class="btn btn-primary" id="health-repair-btn" onclick="repairOrders()">一键修复可自动项</button>
+        <button type="button" class="btn btn-secondary" onclick="runOrderHealth()">重新检查</button>
+        <span id="health-repair-feedback" style="font-size:0.8rem;color:var(--color-text-secondary);"></span>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<style>
+/* Spec 84：数据检查说明折叠块（与设置页费率指引同款视觉） */
+.health-guide-lead { margin: 0 0 8px; font-size: 0.8rem; color: var(--color-text-secondary); line-height: 1.7; }
+.health-guide-title {
+    margin: 10px 0 4px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--color-text);
+    padding-left: 8px;
+    border-left: 2px solid var(--color-primary);
+    line-height: 1.4;
+}
+.health-guide ul { margin: 0; padding-left: 18px; font-size: 0.78rem; color: var(--color-text-secondary); line-height: 1.75; }
+.health-guide code { font-size: 0.74rem; padding: 1px 4px; border-radius: 3px; background: var(--color-bg); border: 1px solid var(--color-border); }
+.health-guide-fix, .health-guide-man {
+    display: inline-block;
+    margin-right: 5px;
+    padding: 0 6px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    line-height: 1.5;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+.health-guide li { margin-bottom: 2px; }
+.health-guide-detail-list li { margin-bottom: 3px; }
+.health-guide-fix { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 12%, transparent); }
+.health-guide-man { color: var(--color-text-tertiary); background: var(--color-bg); border: 1px solid var(--color-border); }
+</style>
+<script>
+window.__pageInit = function () { orderHealthPageInit(); };
+</script>
+{% endblock %}

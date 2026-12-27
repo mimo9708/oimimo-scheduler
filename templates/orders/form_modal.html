@@ -1,301 +1,140 @@
-{# 模态框中的订单表单 — 不继承 base.html #}
-<form method="POST" action="/orders" class="form-container" style="max-width:100%;"
+{# 新建订单弹窗表单 — 不继承 base.html
+   Spec 69 卡 309：按原型 order-workflow-prototype.html 的 modal-new 重排为
+   .wf 作用域 + section-card 分区。财务保留 merged 布局与 data-preview-block 钩子
+   （测试契约要求；定金/尾款同显 + 平台/直接预览两块显隐，JS 联动零改动）。
+   收款方式用原型 mode-switch 单选卡，提交源仍是 select[name=payment_mode]。 #}
+<form method="POST" action="/orders" class="wf wf-compact" style="width:100%;"
       hx-post="/orders"
       hx-target="#center-modal-body"
       hx-swap="innerHTML"
-      id="order-form-modal">
+      id="order-form-modal"
+      data-wf-page="modal"
+      data-ai-fill-cloud="{{ '1' if ai_fill_cloud else '' }}"
+      data-ai-fill-default-mode="{{ ai_fill_default_mode|default('last') }}">
+    {# Spec 70 卡 312 + 卡 386：分区顺序 → section CSS order（新建弹窗同口径）。 #}
+    {% set _sec_order = (display_scheme.sec_order if display_scheme is defined and display_scheme else ['accept', 'work', 'pay']) %}
 
     <input type="hidden" name="modal" value="1">
 
     {# P18-F3：从模板快速预填 #}
     {% if templates %}
-    <div class="form-group" style="margin-bottom:var(--space-md);">
-        <label style="font-size:0.78rem;color:var(--color-text-tertiary);">从模板创建</label>
-        <div style="display:flex;gap:6px;align-items:center;">
-            <select id="tpl-select" style="flex:1;" onchange="if(this.value)openCenterModal('/orders/new?modal=1&template='+this.value)">
-                <option value="">— 选择模板预填 —</option>
-                {% for t in templates %}
-                <option value="{{ t.id }}" {% if prefill and t.id|string == request.args.get('template') %}selected{% endif %}>{{ t.name }}</option>
-                {% endfor %}
-            </select>
-            <button type="button" class="btn btn-ghost btn-sm" title="删除选中模板" onclick="deleteTpl()">🗑</button>
+    <section class="section-card">
+        <div class="section-body">
+            <div class="field">
+                <span class="field-label">从模板创建</span>
+                <div style="display:flex;gap:6px;align-items:center;">
+                    <select id="tpl-select" style="flex:1;" onchange="if(this.value)openCenterModal('/orders/new?modal=1&template='+this.value)">
+                        <option value="">— 选择模板预填 —</option>
+                        {% for t in templates %}
+                        <option value="{{ t.id }}" {% if prefill and t.id|string == request.args.get('template') %}selected{% endif %}>{{ t.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="button" class="btn btn-small" title="删除选中模板" onclick="deleteTpl()">删除</button>
+                </div>
+            </div>
         </div>
-    </div>
+    </section>
     {% endif %}
 
-    <!-- P15e：双栏布局，最大化利用弹窗横向空间 -->
-    <div class="form-grid-2col">
-      <!-- 左栏：基础信息 -->
-      <div class="form-col">
-        <div class="form-group">
-            <label for="customer_id">客户
-                <button type="button" class="btn btn-ghost btn-sm" style="font-size:0.72rem;color:var(--color-primary);"
-                        onclick="document.getElementById('quick-cust-modal').classList.toggle('hidden')">+ 新建</button>
-            </label>
-            <div id="customer-select-wrapper-modal">
-                <select name="customer_id">
-                    <option value="">— 选择客户 —</option>
-                    {% for c in customers %}
-                    <option value="{{ c.id }}" {% if prefill and prefill.customer_id|string == c.id|string %}selected{% endif %}>{{ c.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div id="quick-cust-modal" class="hidden" style="margin-top:6px;padding:10px;background:var(--color-bg);border-radius:var(--radius-sm);border:1px solid var(--color-border);">
-                <input type="text" name="quick_name" placeholder="客户名称" style="width:100%;padding:6px 8px;border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:0.82rem;margin-bottom:4px;">
-                <button type="button" class="btn btn-primary btn-sm"
-                        hx-post="/api/customers/quick"
-                        hx-target="#customer-select-wrapper-modal"
-                        hx-include="[name='quick_name']"
-                        hx-swap="innerHTML"
-                        hx-on:htmx:after-request="document.getElementById('quick-cust-modal').classList.add('hidden')">创建</button>
-            </div>
-        </div>
-        <div class="form-group">
-            <label for="project_name">项目名称 *</label>
-            <input type="text" name="project_name" id="project_name" required placeholder="如：罗马大浴场双人" value="{{ prefill.project_name or '' }}">
-        </div>
-        <div class="form-row">
-            <div class="form-group">
-                <label for="source">来源</label>
-                <input type="text" name="source" list="modal-source-list" value="{{ prefill.source|source_label or '米画师' }}" autocomplete="off">
-                <datalist id="modal-source-list">{% for s in existing_sources %}<option value="{{ s }}">{% endfor %}</datalist>
-            </div>
-            <div class="form-group">
-                <label for="commission_type">稿件类别</label>
-                <input type="text" name="commission_type" list="modal-type-list" value="{{ prefill.commission_type|commission_label }}" autocomplete="off">
-                <datalist id="modal-type-list">{% for t in existing_types %}<option value="{{ t }}">{% endfor %}</datalist>
-            </div>
-        </div>
-        <div class="form-row">
-            <div class="form-group">
-                <label for="is_commercial">用途</label>
-                <select name="is_commercial"><option value="0" {% if prefill and prefill.is_commercial|string == '0' %}selected{% endif %}>私用</option><option value="1" {% if prefill and prefill.is_commercial|string == '1' %}selected{% endif %}>商用</option></select>
-            </div>
-            <div class="form-group">
-                <label for="current_stage">阶段</label>
-                <select name="current_stage" id="modal-stage-select">
-                    {% for s in STAGE_CHOICES %}
-                    <option value="{{ s.code }}" {% if s.code == (prefill.current_stage or pending_stage_code()) %}selected{% endif %}>{{ s.label }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-        </div>
-        {# Spec12：流程预设下拉 + 隐藏 stage_flow 字段 #}
-        <div class="form-group">
-            <label for="stage-flow-preset">阶段流程</label>
-            <select id="stage-flow-preset" onchange="onModalFlowPresetChange()">
-                {% for f in STAGE_FLOWS %}
-                <option value="{{ loop.index0 }}" {% if loop.first %}selected{% endif %}>{{ f.name|e }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        <input type="hidden" name="stage_flow" id="modal-stage-flow-hidden" value="">
-        <div class="form-group">
-            <label for="payment_status">收款</label>
-            <select name="payment_status">
-                {% for s in PAYMENT_CHOICES %}
-                <option value="{{ s.code }}" {% if s.code == (prefill.payment_status or unpaid_status_code()) %}selected{% endif %}>{{ s.label }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        {# Spec 26：收款模式开关（默认整单，老习惯无感；分期单创建后在详情页记笔） #}
-        <div class="form-group">
-            <label for="payment_mode">收款方式</label>
-            <select name="payment_mode" onchange="togglePaymentsModeHint(this)">
-                <option value="simple" {% if (prefill.payment_mode or 'simple') == 'simple' %}selected{% endif %}>整单 · 按排单月计</option>
-                <option value="installment" {% if prefill.payment_mode == 'installment' %}selected{% endif %}>分期 · 按到账月计</option>
-            </select>
-            <div class="payments-mode-hint" style="display:none;">
-                分期单保存后，在订单详情页「收款流水」卡片记录每笔到账（金额/日期/备注）；已有到账记录时不可切回整单。
-            </div>
-        </div>
-      </div>
-
-      <!-- 右栏：链接 / 财务 / 排期 / 备注 -->
-      <div class="form-col">
-        <div class="form-group">
-            <label for="platform_url">原订单链接 <span style="font-weight:normal;color:var(--color-text-tertiary);font-size:0.78rem;">（如米画师/B站工坊）</span></label>
-            <input type="url" name="platform_url" id="platform_url" placeholder="https://..." value="{{ prefill.platform_url or '' }}">
-        </div>
-        <div class="form-row">
-            <div class="form-group">
-                <label for="deposit">定金 (¥)</label>
-                <input type="number" name="deposit" step="0.01" min="0" value="{{ prefill.deposit or 0 }}" oninput="calcModalActual()">
-            </div>
-            <div class="form-group">
-                <label for="balance">尾款 (¥)</label>
-                <input type="number" name="balance" step="0.01" min="0" value="{{ prefill.balance or 0 }}" oninput="calcModalActual()">
-            </div>
-        </div>
-        <div class="form-row">
-            <div class="form-group" id="modal-fee-field">
-                <label for="platform_fee_pct">手续费 (%)</label>
-                <input type="number" name="platform_fee_pct" step="0.1" min="0" max="100" value="{{ prefill.platform_fee_pct if prefill and prefill.platform_fee_pct is not none else '%.1f'|format(DEFAULT_FEES.get(prefill.source|source_label or '米画师', 5)) }}" oninput="calcModalActual()">
-            </div>
-            {# Spec19：订单级折扣（留空 = 不打折；选客户自动带出） #}
-            <div class="form-group">
-                <label>折扣 (%)</label>
-                <input type="number" name="discount_pct" step="0.1" min="1" max="100"
-                       value="{{ prefill.discount_pct if prefill and prefill.discount_pct is not none else '' }}"
-                       placeholder="留空 = 不打折" oninput="calcModalActual()" id="modal-discount-pct">
-            </div>
-        </div>
-        <div style="margin-top:var(--space-sm);padding:10px;background:var(--color-bg);border-radius:var(--radius-sm);font-size:0.85rem;" id="modal-preview-platform">
-            收入: <strong id="modal-income">¥0</strong>
-            折后: <strong id="modal-discounted" style="color:var(--color-info);">¥0</strong>
-            手续费: <strong id="modal-fee" style="color:var(--color-danger);">¥0</strong>
-            实收: <strong id="modal-actual" style="color:var(--color-success);">¥0</strong>
-        </div>
-        <div style="margin-top:var(--space-sm);padding:10px;background:var(--color-bg);border-radius:var(--radius-sm);font-size:0.85rem;display:none;" id="modal-preview-direct">
-            定金+尾款: <strong id="modal-total">¥0</strong>
-            折后: <strong id="modal-discounted2" style="color:var(--color-info);">¥0</strong>
-            实收: <strong id="modal-actual2" style="color:var(--color-success);">¥0</strong>
-        </div>
-        <div class="schedule-group" style="margin-top:var(--space-md);">
-            <div class="schedule-group-title">排期信息</div>
-            <div class="form-row">
-                <div class="form-group date-field">
-                    <label>排单开始</label>
-                    <input type="date" name="scheduled_start">
-                </div>
-                <div class="form-group date-field">
-                    <label>排单截止</label>
-                    <input type="date" name="scheduled_end">
+    <!-- ══ 分区一：接单信息 ══ -->
+    <section class="section-card" data-wf-section="intro" style="order:{{ _sec_order.index('accept') if 'accept' in _sec_order else 0 }};">
+        <div class="section-heading"><h2>接单信息</h2></div>
+        <div class="section-body">
+            <div class="form-grid" data-wf-fields>
+                {# Spec 44（A02）：基础信息字段走公共片段；Spec 70 卡 313：显隐只作用于只读展示行，输入控件不隐藏 #}
+                {% with F = prefill, NEW = true, PFX = 'modal' %}
+                {% include "orders/partials/_form_fields.html" %}
+                {% endwith %}
+                {# Spec 44（A02）：阶段流程（新建态：无空选项/无时间轴；模板预填继承快照） #}
+                {% set _pf_flow = (prefill.stage_flow if prefill and prefill.stage_flow else '') %}
+                <div class="field full">
+                    {% with F = prefill, PFX = 'modal', STAGE_SEL = (prefill.current_stage or pending_stage_code()),
+                            ORIGINAL_FLOW = _pf_flow, AUTOMATCH = (_pf_flow != '') %}
+                    {% include "orders/partials/_stage_flow_fields.html" %}
+                    {% endwith %}
                 </div>
             </div>
-            <div class="form-group date-field" style="margin-top:var(--space-sm);">
-                <label>页面截稿日 <span style="font-size:0.72rem;color:var(--color-text-tertiary);">参考</span></label>
-                <input type="date" name="page_deadline">
-            </div>
         </div>
-        {% include "partials/_hourly_fields.html" %}
-        <div class="form-group">
-            <label for="notes">备注</label>
-            <textarea name="notes" rows="2">{{ prefill.notes or '' }}</textarea>
-        </div>
-        {# P18-F3：保存为模板 #}
-        <div class="form-group" style="margin-top:var(--space-sm);padding:10px;background:var(--color-bg);border-radius:var(--radius-sm);">
-            <label style="display:flex;align-items:center;gap:6px;font-weight:normal;cursor:pointer;">
-                <input type="checkbox" name="save_as_template" value="1" style="width:auto;" onchange="document.getElementById('tpl-name-wrap').style.display=this.checked?'block':'none'">
-                保存为模板（可复用字段快照）
-            </label>
-            <div id="tpl-name-wrap" style="display:none;margin-top:6px;">
-                <input type="text" name="template_name" placeholder="模板名称，如：米画师标准约稿" style="width:100%;padding:6px 8px;border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:0.82rem;">
-            </div>
-        </div>
-      </div>
-    </div>
+    </section>
 
-    {# P16g：底部操作栏已移至表单顶部，此处不再重复 #}
+    <!-- ══ 分区二：制作与排期 ══ -->
+    <section class="section-card" data-wf-section="schedule" style="order:{{ _sec_order.index('work') if 'work' in _sec_order else 1 }};">
+        <div class="section-heading"><h2>制作与排期</h2></div>
+        <div class="section-body">
+            {# Spec 44（A02）：排期（截稿日在排期行之后） #}
+            {% with F = prefill, PFX = 'modal', PAGE_DEADLINE = true, GROUP = false %}
+            {% include "orders/partials/_schedule_fields.html" %}
+            {% endwith %}
+            {% include "partials/_hourly_fields.html" %}
+            <div class="subsection">
+                <div class="form-grid">
+                    <div class="field full">
+                        <label for="modal-notes">备注</label>
+                        <textarea name="notes" id="modal-notes" rows="2">{{ prefill.notes or '' }}</textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ══ 分区三：价格与收款 ══ -->
+    <section class="section-card" data-wf-section="price" style="order:{{ _sec_order.index('pay') if 'pay' in _sec_order else 2 }};">
+        <div class="section-heading"><h2>价格与收款</h2></div>
+        <div class="section-body">
+            {# Spec 44（A02）：财务字段走 merged 布局（含 data-preview-block 两块） #}
+            <div class="price-editor" data-price-editor="modal">
+                {% with F = prefill, PFX = 'modal', LAYOUT = 'merged' %}
+                {% include "orders/partials/_financial_fields.html" %}
+                {% endwith %}
+            </div>
+
+            {# 收款方式：原型单选卡；提交源为隐藏 select[name=payment_mode] #}
+            <div class="subsection">
+                <div class="subsection-title"><h3>收款方式</h3><span class="tip-trigger">?<span class="header-tip">一次收清：创建后详情页只显示价格、应收净额和收款状态。<br>多次收款：创建后详情页会显示收款约定和收款流水，首笔记录仍在详情页完成；收入按每笔到账月份统计。已有到账记录时不能改为一次收清。</span></span></div>
+                <div class="mode-switch" role="radiogroup" aria-label="收款方式" data-mode-switch
+                     >
+                    <div class="mode-option">
+                        <input type="radio" id="modal-mode-simple" value="simple" aria-label="一次收清">
+                        <label for="modal-mode-simple"><strong>一次收清</strong><span>只记录是否收清，详情页不显示约定和流水。</span></label>
+                    </div>
+                    <div class="mode-option">
+                        <input type="radio" id="modal-mode-installment" value="installment" aria-label="分多次收款">
+                        <label for="modal-mode-installment"><strong>分多次收款</strong><span>记录每笔约定和到账，收入按到账月份统计。</span></label>
+                    </div>
+                </div>
+                <div class="mode-hint" data-mode-hint></div>
+            </div>
+
+            <div class="subsection form-grid">
+                {# 收款状态下拉（DDL 不在此渲染；收款方式 select 置于下方隐藏容器） #}
+                {% with F = prefill, PFX = 'modal', NEW = true, DDL = false, STATUS = true, MODE = false, STATUS_HINT = false %}
+                {% include "orders/partials/_payment_fields.html" %}
+                {% endwith %}
+                <div class="field" data-display-view-only>
+                    <span class="field-label">收款明细</span>
+                    <div class="readonly-box">创建后显示约定和流水</div>
+                </div>
+            </div>
+
+            {# 提交源：隐藏下拉（含 payments-mode-hint 钩子，契约要求） #}
+            <div class="wf-mode-source" hidden>
+                {% with F = prefill, PFX = 'modal', NEW = true, DDL = false, STATUS = false, MODE = true %}
+                {% include "orders/partials/_payment_fields.html" %}
+                {% endwith %}
+            </div>
+
+            {# P18-F3：保存为模板（Spec 70 视图专属行固定显示） #}
+            <div class="subsection" data-display-view-only>
+                <label class="check">
+                    <input type="checkbox" name="save_as_template" value="1" class="w-auto" onchange="document.getElementById('tpl-name-wrap').style.display=this.checked?'block':'none'">
+                    保存为模板（可复用字段快照）
+                </label>
+                <div id="tpl-name-wrap" class="field" style="display:none;margin-top:8px;">
+                    <input type="text" name="template_name" placeholder="模板名称，如：米画师标准约稿">
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {# P16g：底部操作栏已由 initModalActions 注入到 modal-header，此处不再重复 #}
 </form>
-
-<script>
-// 初始化双模式时间选择器（setTimeout 确保 HTMX 注入后 DOM 就绪）
-setTimeout(function() { DateTimeToggle.initAll('#center-modal-body .date-field input[type="date"], #center-modal-body .date-field input[type="datetime-local"]'); }, 0);
-
-// 将操作按钮注入模态框标题栏（B3），确保滑动时始终可见
-(function() {
-    var container = document.getElementById('center-modal-actions');
-    if (container) {
-        container.innerHTML = '<button type="submit" form="order-form-modal" class="btn btn-primary">创建订单</button>'
-            + '<button type="button" class="btn btn-secondary" onclick="closeCenterModal()">取消</button>';
-    }
-})();
-
-var PLATFORM = {{ PLATFORM_SOURCES|map('string')|list|tojson }};
-var MODAL_FEES = {{ DEFAULT_FEES|tojson }};
-// Spec19：客户默认折扣映射（id → discount_pct，null = 无折扣），select change 时带出
-var MODAL_CUSTOMER_DISCOUNTS = { {% for c in customers %}{{ c.id }}: {{ c.discount_pct if c.discount_pct is not none else 'null' }}{{ ',' if not loop.last }}{% endfor %} };
-(function() {
-    var sel = document.querySelector('#customer-select-wrapper-modal select');
-    if (!sel) return;
-    sel.addEventListener('change', function() {
-        var v = this.value && MODAL_CUSTOMER_DISCOUNTS[this.value];
-        document.getElementById('modal-discount-pct').value = (v !== undefined && v !== null) ? v : '';
-        calcModalActual();
-    });
-})();
-// #43：记录上次来源，只有来源真正变化时才用设置的默认费率覆盖费率框（手改后不被强制改回）
-var modalLastSource = document.querySelector('[name="source"]').value || '';
-function isPlat() {
-    var s = document.querySelector('[name="source"]').value || '米画师';
-    return PLATFORM.indexOf(s) !== -1;
-}
-function toggleModalFee() {
-    var p = isPlat();
-    document.getElementById('modal-fee-field').style.display = p ? '' : 'none';
-    document.getElementById('modal-preview-platform').style.display = p ? '' : 'none';
-    document.getElementById('modal-preview-direct').style.display = p ? 'none' : '';
-    var s = document.querySelector('[name="source"]').value || '';
-    if (s !== modalLastSource) {
-        if (p && MODAL_FEES[s] !== undefined) document.querySelector('[name="platform_fee_pct"]').value = MODAL_FEES[s].toFixed(1);
-        modalLastSource = s;
-    }
-    calcModalActual();
-}
-function calcModalActual() {
-    // Spec19 D4 先折后费：折后 = round(原价×折扣/100, 2) → 费按折后 → 实收 = 折后 − 费（直接来源实收 = 折后）
-    var d = parseFloat(document.querySelector('[name="deposit"]').value) || 0;
-    var b = parseFloat(document.querySelector('[name="balance"]').value) || 0;
-    var disc = parseFloat(document.getElementById('modal-discount-pct').value);
-    var income = d + b, discounted = (disc > 0 && disc <= 100) ? Math.round(income * disc) / 100 : income;
-    var p = isPlat() ? (parseFloat(document.querySelector('[name="platform_fee_pct"]').value) || 0) : 0;
-    var fee = Math.round(discounted * p) / 100, actual = discounted - fee;
-    if (isPlat()) {
-        document.getElementById('modal-income').textContent = '¥' + income.toFixed(2);
-        document.getElementById('modal-discounted').textContent = '¥' + discounted.toFixed(2);
-        document.getElementById('modal-fee').textContent = '-¥' + fee.toFixed(2);
-        document.getElementById('modal-actual').textContent = '¥' + actual.toFixed(2);
-    } else {
-        document.getElementById('modal-total').textContent = '¥' + income.toFixed(2);
-        document.getElementById('modal-discounted2').textContent = '¥' + discounted.toFixed(2);
-        document.getElementById('modal-actual2').textContent = '¥' + actual.toFixed(2);
-    }
-}
-document.querySelector('[name="source"]').addEventListener('input', toggleModalFee);
-document.querySelector('[name="source"]').addEventListener('change', toggleModalFee);
-// Spec19：延迟初始计算——片段经 HTMX 注入后函数才就绪（立即调用会命中旧页面旧函数）
-setTimeout(toggleModalFee, 0);
-// Spec 26：模板预填分期时初始化模式提示条显示态
-setTimeout(function() {
-    var pmSel = document.querySelector('#order-form-modal select[name="payment_mode"]');
-    if (pmSel && typeof togglePaymentsModeHint === 'function') togglePaymentsModeHint(pmSel);
-}, 0);
-
-// Spec12：流程预设下拉 → 同步 stage_flow 隐藏字段 + 更新阶段 select
-var _MODAL_FLOWS = {{ STAGE_FLOWS | tojson }};
-// Spec33 卡 168：流程快照里的 name 已是 code（M6/M7/M15 转码），下拉显示必须翻中文
-var STAGE_LABEL_MAP = {{ ENUM_LABELS.stage | tojson }};
-function onModalFlowPresetChange() {
-    var sel = document.getElementById('stage-flow-preset');
-    var idx = parseInt(sel.value, 10);
-    var flow = _MODAL_FLOWS[idx];
-    var hidden = document.getElementById('modal-stage-flow-hidden');
-    if (flow && flow.stages) {
-        hidden.value = JSON.stringify(flow.stages);
-        // 更新阶段 select 为流程内的阶段名
-        var stageSelect = document.getElementById('modal-stage-select');
-        if (stageSelect) {
-            var stages = flow.stages;
-            stageSelect.innerHTML = '';
-            stages.forEach(function(s) {
-                var opt = document.createElement('option');
-                opt.value = s.name; opt.textContent = (STAGE_LABEL_MAP[s.name] || s.name);
-                stageSelect.appendChild(opt);
-            });
-        }
-    } else {
-        hidden.value = '';
-    }
-}
-// 初始化：选中第一条流程
-onModalFlowPresetChange();
-
-function deleteTpl() {
-    var sel = document.getElementById('tpl-select');
-    if (!sel || !sel.value) { alert('请先选择要删除的模板'); return; }
-    if (!confirm('删除模板「' + sel.options[sel.selectedIndex].text + '」？')) return;
-    dirtyFetch('/orders/templates/' + sel.value + '/delete', { method: 'POST' })
-        .then(function () { openCenterModal('/orders/new?modal=1'); });
-}
-</script>

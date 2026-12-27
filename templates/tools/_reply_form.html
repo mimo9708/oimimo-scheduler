@@ -54,5 +54,8 @@
         border-color: var(--color-border-strong);
     }
     .rt-form-textarea { resize: vertical; line-height: 1.6; white-space: pre-wrap; }
-    .rt-form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: var(--space-xs); }
+    /* Spec 77：工具弹窗在 #center-modal-body 内滚动 → 操作栏吸底常驻 */
+    .rt-form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: var(--space-xs);
+        position: sticky; bottom: calc(-1 * var(--space-lg)); z-index: 5;
+        background: var(--color-surface); padding: var(--space-xs) 0; }
 </style>

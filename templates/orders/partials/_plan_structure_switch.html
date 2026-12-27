@@ -1,0 +1,21 @@
+{# 2026-12-23：收款结构单选（定金模式 / 多笔自定义）——编辑弹窗与整页编辑共用。
+   两处模板原本各写一份相同的 mode-switch 区块；抽出后由
+   /orders/<id>/structure/panel 单独渲染供「约定增删后同步刷新」替换用。
+   依赖上下文：order、plan_structure（get_plan_structure 返回值）。 #}
+{% set _sk = (plan_structure.kind if plan_structure else 'custom') %}
+{% set _mode0 = (order.payment_mode or 'simple') %}
+<div data-structure-wrap style="{{ '' if _mode0 == 'installment' else 'display:none;' }}">
+<div class="subsection-title"><h3>收款结构</h3><span class="tip-trigger">?<span class="header-tip">定金模式：固定「定金 + 尾款」两笔，定金 + 尾款 = 总价；在顶部状态条勾「定金已收 / 尾款已收」，或在下方收款约定里点「已到账」。<br>多笔自定义：笔数自定义，在下方收款明细里维护收款约定和到账流水。</span></span></div>
+<div class="mode-switch" role="radiogroup" aria-label="收款结构" data-structure-switch
+     data-order-id="{{ order.id }}" data-structure-kind="{{ _sk }}">
+    <div class="mode-option">
+        <input type="radio" id="{{ PFX }}-struct-deposit" value="deposit" {% if _sk == 'deposit' %}checked{% endif %}>
+        <label for="{{ PFX }}-struct-deposit"><strong>定金模式</strong><span>固定「定金 + 尾款」两笔，<span class="mono">定金 + 尾款 = 总价</span>。</span></label>
+    </div>
+    <div class="mode-option">
+        <input type="radio" id="{{ PFX }}-struct-custom" value="custom" {% if _sk != 'deposit' %}checked{% endif %}>
+        <label for="{{ PFX }}-struct-custom"><strong>多笔自定义</strong><span>笔数自定义，在下方收款明细里维护收款约定和到账流水。</span></label>
+    </div>
+</div>
+<div class="mode-hint" data-structure-hint></div>
+</div>

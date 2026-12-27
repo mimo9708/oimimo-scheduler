@@ -24,6 +24,20 @@
 
     <!-- 卡 156：全局 JS 移入 head——hx-boost swap 会重执行 body 内 <script src>（htmx executeScriptTags），
          导致每次导航重复下载执行、监听重复绑定；head 不参与 swap，仅加载执行一次 -->
+    <!-- Spec 54（A04）：app.js 按域拆分模块，全量按序加载（D28：hx-boost 下只省首屏无意义，
+         且订单查看簇横跨 5 类页面，按页裁剪须补逻辑守卫）。顺序：core → orders → stats → settings
+         → tools → customers → gallery → calendar → app.js（初始化+事件总线最后）。顶层可执行代码不得跨文件调用。 -->
+    <script src="{{ url_for('static', filename='js/core.js') }}?v={{ APP_VERSION }}"></script>
+    <script src="{{ url_for('static', filename='js/orders.js') }}?v={{ APP_VERSION }}"></script>
+    <!-- 2026-10-23：orders 域按 list/detail/form 三分（保序拆分，声明顺序不变） -->
+    <script src="{{ url_for('static', filename='js/orders-detail.js') }}?v={{ APP_VERSION }}"></script>
+    <script src="{{ url_for('static', filename='js/orders-form.js') }}?v={{ APP_VERSION }}"></script>
+    <script src="{{ url_for('static', filename='js/stats.js') }}?v={{ APP_VERSION }}"></script>
+    <script src="{{ url_for('static', filename='js/settings.js') }}?v={{ APP_VERSION }}"></script>
+    <script src="{{ url_for('static', filename='js/tools.js') }}?v={{ APP_VERSION }}"></script>
+    <script src="{{ url_for('static', filename='js/customers.js') }}?v={{ APP_VERSION }}"></script>
+    <script src="{{ url_for('static', filename='js/gallery.js') }}?v={{ APP_VERSION }}"></script>
+    <script src="{{ url_for('static', filename='js/calendar.js') }}?v={{ APP_VERSION }}"></script>
     <script src="{{ url_for('static', filename='app.js') }}?v={{ APP_VERSION }}"></script>
     <script src="{{ url_for('static', filename='datetime-toggle.js') }}?v={{ APP_VERSION }}"></script>
 
@@ -32,7 +46,12 @@
     <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='logo.ico') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/frappe-gantt.min.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/gridstack.min.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}?v={{ APP_VERSION }}">
+    <!-- 2026-10-23：app.css 保序拆分为三文件（级联顺序即加载顺序，勿调） -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='base.css') }}?v={{ APP_VERSION }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='components.css') }}?v={{ APP_VERSION }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='pages.css') }}?v={{ APP_VERSION }}">
+    <!-- Spec 69 卡 308：订单工作流页面视觉层（作用域 .wf，须在 pages.css 之后以覆盖同名全局样式） -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='order-workflow.css') }}?v={{ APP_VERSION }}">
     {% if theme_css %}
     <style>{{ theme_css|safe }}</style>
     {% endif %}
@@ -98,7 +117,7 @@
                     <span>画廊</span>
                 </a>
                 <div class="nav-divider"></div>
-                <a href="/settings" class="nav-item {{ 'active' if request.path == '/settings' }}">
+                <a href="/settings" class="nav-item {{ 'active' if request.path.startswith('/settings') }}">
                     <i data-lucide="settings" class="nav-icon"></i>
                     <span>设置</span>
                 </a>
@@ -134,6 +153,42 @@
                     继续记账可能导致金额与统计不准确。请先联系开发者处理，或到
                     设置&nbsp;→&nbsp;数据恢复 恢复迁移前备份（原文件已保留为
                     <code>orders.pre-v1.5.0.db</code>）。
+                </div>
+            </div>
+            {% endif %}
+            {# 2026-12-28：保留字碰撞导致升级未完成（降级正常启动，不阻断）——只提示 + 恢复指引 #}
+            {% if enum_collision_pending %}
+            <div class="migration-alert" role="alert">
+                <i data-lucide="alert-triangle"></i>
+                <div>
+                    <strong>数据库升级未完成（有自定义名称与系统名冲突）。</strong>
+                    你有一个自定义名称和系统内置英文名同名，程序无法自动判断归属，已安全跳过升级、
+                    数据未被改动，可照常使用。<br>
+                    请到 <a href="/settings" style="text-decoration:underline;">设置 → 数据恢复</a>
+                    或联系开发者处理后再重启，届时会自动完成升级。
+                    {% if enum_collision_detail %}
+                    <details style="margin-top:4px;"><summary style="cursor:pointer;">查看冲突详情</summary>
+                    <pre style="white-space:pre-wrap;font-size:0.75rem;max-height:120px;overflow:auto;">{{ enum_collision_detail }}</pre>
+                    </details>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+            {# 2026-12-28：升级准入校验未通过（INV 违例等历史数据形态，降级正常启动，不阻断） #}
+            {% if upgrade_validation_failed %}
+            <div class="migration-alert" role="alert">
+                <i data-lucide="alert-triangle"></i>
+                <div>
+                    <strong>数据库升级未完成（有历史数据需要先处理）。</strong>
+                    升级前的数据校验没通过（常见如：某笔已归档的退单收款状态不是「已结算/免收」），
+                    程序已安全跳过升级、数据未被改动，可照常使用。<br>
+                    请到 <a href="/settings" style="text-decoration:underline;">设置 → 数据恢复</a>
+                    处理或联系开发者，解决后重启程序会自动完成升级。
+                    {% if upgrade_validation_detail %}
+                    <details style="margin-top:4px;"><summary style="cursor:pointer;">查看校验详情</summary>
+                    <pre style="white-space:pre-wrap;font-size:0.75rem;max-height:120px;overflow:auto;">{{ upgrade_validation_detail }}</pre>
+                    </details>
+                    {% endif %}
                 </div>
             </div>
             {% endif %}
@@ -183,8 +238,8 @@
     </div>
 
     <!-- 居中模态框（Notion 风格新建订单） -->
-    <div id="center-modal" class="modal-overlay hidden" style="position:fixed;inset:0;background:rgba(15,15,15,0.4);z-index:2000;display:flex;align-items:flex-start;justify-content:center;padding-top:8vh;">
-        <div class="modal-content" style="background:var(--color-surface);border-radius:var(--radius-lg);width:820px;max-width:95vw;max-height:85vh;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 8px 40px rgba(0,0,0,0.2);">
+    <div id="center-modal" class="modal-overlay hidden" data-overlay-bg="rgba(15,15,15,0.4)" style="position:fixed;inset:0;background:var(--js-overlay-bg,rgba(15,15,15,0.4));z-index:2000;display:flex;align-items:flex-start;justify-content:var(--js-overlay-justify,center);padding-top:var(--js-overlay-pad-top,8vh);padding-left:var(--js-overlay-pad-left,0);padding-right:var(--js-overlay-pad-right,0);">
+        <div class="modal-content" style="background:var(--color-surface);border-radius:var(--radius-lg);width:820px;max-width:95vw;max-height:85vh;overflow:visible;display:flex;flex-direction:column;box-shadow:0 8px 40px rgba(0,0,0,0.2);">
             <div class="modal-header" style="display:flex;align-items:center;justify-content:space-between;padding:var(--space-md) var(--space-lg);border-bottom:1px solid var(--color-border);background:var(--color-surface);flex-shrink:0;border-radius:var(--radius-lg) var(--radius-lg) 0 0;">
                 <h3 style="font-size:1.1rem;font-weight:700;">新建订单</h3>
                 <div style="display:flex;gap:8px;align-items:center;">
@@ -195,22 +250,14 @@
             <div id="center-modal-body" style="padding:var(--space-lg);overflow-y:auto;flex:1;border-radius:0 0 var(--radius-lg) var(--radius-lg);">
                 <!-- HTMX 加载表单 -->
             </div>
+            <!-- Spec 77：弹窗底部固定操作栏（不随 body 滚动；由各表单动态填充） -->
+            <div id="center-modal-footer" class="hidden"
+                 style="display:flex;align-items:center;gap:8px;padding:var(--space-sm) var(--space-lg);border-top:1px solid var(--color-border);background:var(--color-surface);flex-shrink:0;border-radius:0 0 var(--radius-lg) var(--radius-lg);">
+            </div>
         </div>
     </div>
 
-    <!-- 编辑抽屉 -->
-    <div id="edit-drawer" class="drawer hidden">
-        <div class="drawer-overlay" onclick="closeDrawer()"></div>
-        <div class="drawer-content">
-            <div class="drawer-header">
-                <h3>编辑订单</h3>
-                <button class="drawer-close" onclick="closeDrawer()">&times;</button>
-            </div>
-            <div id="drawer-body">
-                <!-- HTMX 加载 -->
-            </div>
-        </div>
-    </div>
+    <!-- 编辑订单弹窗：走 #center-modal -->
 
     <!-- Toast 通知 -->
     <div id="toast-container" class="toast-container"></div>
@@ -250,5 +297,33 @@
         }
     </script>
     {% block scripts %}{% endblock %}
+
+    {# 2026-12-28：升级成功提示（只弹一次）——显示一次后 /api/upgrade-notice/ack 清除标记 #}
+    {% if show_upgrade_notice %}
+    <div id="upgrade-notice-overlay" class="upgrade-notice-overlay" role="dialog" aria-modal="true">
+        <div class="upgrade-notice-card">
+            <div class="upgrade-notice-title">✅ 升级完成</div>
+            <div class="upgrade-notice-body">
+                程序已自动完成本次版本升级，原有数据均已迁移并保留。<br>
+                升级前的原始数据已自动备份，如遇异常可到 <b>设置 → 数据恢复</b> 还原。
+            </div>
+            <button type="button" id="upgrade-notice-ack" class="btn btn-primary">知道了</button>
+        </div>
+    </div>
+    <script>
+    (function () {
+        var ov = document.getElementById('upgrade-notice-overlay');
+        if (!ov) return;
+        function ack() {
+            ov.remove();
+            try {
+                fetch('/api/upgrade-notice/ack', {method: 'POST'});
+            } catch (e) {}
+        }
+        document.getElementById('upgrade-notice-ack').addEventListener('click', ack);
+        ov.addEventListener('click', function (e) { if (e.target === ov) ack(); });
+    })();
+    </script>
+    {% endif %}
 </body>
 </html>

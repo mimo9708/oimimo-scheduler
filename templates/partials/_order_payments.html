@@ -1,46 +1,81 @@
-{# Spec 26 收款流水卡片（详情整页与 /payments/panel 局部刷新同源；仅 installment 单渲染。
-   交互逻辑在 app.js 事件委托（卡片可被 innerHTML 局部替换，不依赖 htmx 属性）。 #}
-<div class="card" id="order-payments-card" data-order-id="{{ order.id }}" style="margin-bottom:var(--space-md);">
-    <div class="card-header">收款流水
-        <span class="payments-mode-tag">分期 · 按到账月份计收入</span>
-    </div>
-    <div class="card-body">
-        {# D4 只进不退：状态已结算但 Σ笔 < 净额−0.01（删笔不回退状态）→ 呈现层提示 #}
-        {% if payments_inconsistent %}
-        <div class="payments-warn">
-            收款状态为「{{ order.payment_status|payment_label|e }}」，但已到账合计（¥{{ "%.2f"|format(payments_received) }}）低于应收净额（¥{{ "%.2f"|format(order.actual_received or 0) }}）。
-            删除收款记录不会自动回退状态（只进不退），请核对后手动调整收款状态。
-        </div>
+{# Spec 26 收款流水区块（详情整页与 /payments/panel 局部刷新同源；仅 installment 单渲染）。
+   Spec 69 卡 308：按原型「收款流水」payment-block 结构重排（区块头 / 记录行 / 汇总 / 记一笔到账）。
+   Spec 88：readonly=True → 只读展示（详情页）；缺省/False → 可编辑（编辑页/弹窗）。
+   card_prefix → id 前缀（pe- 整页编辑 / ed- 弹窗编辑 / 空 = 详情页原 id），
+   data-payment-card="payments" 为稳定钩子（事件委托 / 局部刷新 / 显示方案预览按它命中，不依赖 id）。
+   交互逻辑在 orders-detail.js 事件委托（区块可被 innerHTML 局部替换，不依赖 htmx 属性）：
+   id / data-* / 行与按钮类名（payment-row、payment-date、payment-amount、payment-note、
+   payments-add-* 、btn-payments-* 等）均为 JS 钩子，勿改名。 #}
+{% set _readonly = readonly if readonly is defined else False %}
+{% set _pfx = card_prefix if card_prefix is defined and card_prefix else '' %}
+{% set _edit_id = (edit_order_id if edit_order_id is defined else none) if (not _readonly) else (edit_order_id if (edit_order_id is defined and edit_order_id is not none) else '') %}
+<div class="payment-block" id="{{ _pfx }}order-payments-card" data-payment-card="payments" data-order-id="{{ order.id }}" data-archived="{{ 1 if order.is_archived else 0 }}">
+    <div class="payment-block-head has-tip">
+        <strong>收款流水
+            <span class="tip-trigger">?<span class="header-tip">收款流水 = 这单实际收到的钱（事实，是收入的唯一凭据）。每记一笔就选一个到账日期，填金额，可写备注，还可选择「认领」到某条未收的收款约定（认领后该约定会按累计到账自动变成「已到账」）。
+
+和「收款约定」的关系：约定是计划，流水是实际。约定不决定收入，流水才决定；一条流水可以认领到一条约定，也可以「不认领」独立存在。汇总行的「应收净额」来自订单当前的净额（已扣手续费、已含已执行的费用调整），「已到账」是这些流水的合计，「待收」= 应收净额 − 已到账。
+
+价格/收入变动：订单改价、改折扣、改手续费或费用调整生效后，「应收净额」和「待收」会立即跟着变，但已记账的流水金额和到账日期不会变（事实就是事实）。如果改价后应收净额已经小于已到账合计（多收了），系统会提示但不会阻止保存；如果少收了，「待收」会自动变大。
+
+和收入看板的关系：收入看板按现金口径统计——分期单的每一笔流水，都按这笔的「到账日期」计入当月月收入（不看收款状态、不看约定状态）；整单收款（一次收清）没有流水，按排期结束月把应收净额整笔计入。所以想让某笔钱落在这个月，把到账日期改到本月即可；删掉一条流水，对应月份的月收入会同步减少。注意：退单（阶段为退单）的订单整单不计入收入，其名下流水也不计入。</span></span>
+        </strong>
+        <span>按实际到账月份计收入</span>
+        {% if _readonly and _edit_id and not (order.is_archived if order else False) %}
+        <button type="button" class="btn-link payment-edit-link" data-edit-entry="{{ _edit_id }}" onclick="openEditDrawer({{ _edit_id }})">编辑</button>
         {% endif %}
-
-        <div class="payments-list">
-            {% for p in payments %}
-            <div class="payment-row" data-payment-id="{{ p.id }}">
-                <span class="payment-date mono">{{ (p.paid_at or '')[:10]|e }}</span>
-                <span class="payment-amount mono">+¥{{ "%.2f"|format(p.amount) }}</span>
-                <span class="payment-note">{{ p.note|e if p.note else '—' }}</span>
-                <span class="payment-actions">
-                    <button type="button" class="btn-link btn-payments-edit">编辑</button>
-                    <button type="button" class="btn-link btn-payments-del">删除</button>
-                </span>
-            </div>
-            {% else %}
-            <div class="payments-empty">暂无到账记录 — 在下方记第一笔（如定金）</div>
-            {% endfor %}
-        </div>
-
-        <div class="payments-summary">
-            <span class="payments-summary-item">应收净额 <strong class="mono">¥{{ "%.2f"|format(order.actual_received or 0) }}</strong></span>
-            <span class="payments-summary-item">已到账 <strong class="mono" style="color:var(--color-success);">¥{{ "%.2f"|format(payments_received) }}</strong></span>
-            <span class="payments-summary-item">待收 <strong class="mono" style="{% if payments_expected > 0 %}color:var(--color-warning);{% else %}color:var(--color-text-tertiary);{% endif %}">¥{{ "%.2f"|format(payments_expected) }}</strong></span>
-        </div>
-
-        {# 新增一行收款（提交走 task-108 POST 路由；校验 PaymentRecord 服务端兜底）#}
-        <div class="payments-add-row">
-            <input type="date" class="payments-add-date" aria-label="到账日期">
-            <input type="number" class="payments-add-amount" step="0.01" min="0" placeholder="金额 (¥)">
-            <input type="text" class="payments-add-note" maxlength="500" placeholder="备注（定金/阶段款/尾款，可选）">
-            <button type="button" class="btn btn-primary btn-sm btn-payments-add">记一笔</button>
-        </div>
     </div>
+    {# Spec 41 后口径：状态已结算但 Σ笔 < 净额−0.01 只在人工置态时出现（自动重判会即时纠正）→ 呈现层提示 #}
+    {% if payments_inconsistent %}
+    <div class="payments-warn">
+        收款状态为「{{ order.payment_status|payment_label|e }}」，但已到账合计（¥{{ "%.2f"|format(payments_received) }}）低于应收净额（¥{{ "%.2f"|format(payments_net) }}）。
+        该状态由人工设置，不会自动改写（免收同此规则）；如需按实际到账计，请手动改回收款状态。
+    </div>
+    {% endif %}
+
+    <div class="record-list">
+        {% for p in payments %}
+        <div class="record-row payment-row" data-payment-id="{{ p.id }}" data-plan-id="{{ p.plan_id or '' }}">
+            {# 首列把手列：只读卡也渲染占位（同约定行，避免 5 个子元素落进 6 列模板整体左移） #}
+            {% if not _readonly %}<span class="drag-handle" title="拖动调整顺序" aria-hidden="true">⋮⋮</span>{% else %}<span class="drag-handle-placeholder" aria-hidden="true"></span>{% endif %}
+            <span class="payment-date mono">{{ (p.paid_at or '')[:10]|e }}</span>
+            <span class="payment-amount mono">+¥{{ "%.2f"|format(p.amount) }}</span>
+            <span class="payment-note">{{ p.note|e if p.note else '—' }}</span>
+            <span class="muted">{% if p.plan_id and payments_plan_labels and payments_plan_labels.get(p.plan_id) %}认领：{{ payments_plan_labels.get(p.plan_id)|e }}{% else %}—{% endif %}</span>
+            <span class="payment-actions">
+                {% if not _readonly %}
+                <button type="button" class="btn-link btn-payments-edit">编辑</button>
+                <button type="button" class="btn-link btn-payments-del">删除</button>
+                {% endif %}
+            </span>
+        </div>
+        {% else %}
+        <div class="payments-empty">暂无到账记录 — 在下方记第一笔（如定金）</div>
+        {% endfor %}
+    </div>
+
+    <div class="record-summary payments-summary">
+        <span>应收净额 <strong class="mono">¥{{ "%.2f"|format(payments_net) }}</strong></span>
+        <span>已到账 <strong class="mono success">¥{{ "%.2f"|format(payments_received) }}</strong></span>
+        <span>待收 <strong class="mono {{ 'warning' if payments_expected > 0 else 'muted' }}">¥{{ "%.2f"|format(payments_expected) }}</strong></span>
+    </div>
+
+    {# 新增一行收款（提交走 task-108 POST 路由；校验 PaymentRecord 服务端兜底）
+       卡 272：可选「认领到约定」——选一笔未收约定即把本笔到账认账到它，按合计推进约定状态 #}
+    {% if not _readonly %}
+    <div class="add-record payments-add-row">
+        <div class="record-fields">
+            <input type="date" class="payments-add-date" aria-label="到账日期">
+            <input type="number" class="payments-add-amount" step="0.01" min="0" placeholder="金额 (¥)" aria-label="到账金额">
+            <input type="text" class="payments-add-note" maxlength="500" placeholder="备注（定金/阶段款/尾款，可选）" aria-label="到账备注">
+            <select class="payments-add-plan" aria-label="认领到约定" title="选一笔未收约定，到账后按合计自动推进约定状态">
+                <option value="">不认领</option>
+                {% for pl in payments_plans %}
+                <option value="{{ pl.id }}">{{ pl.label }} ¥{{ "%.2f"|format(pl.amount) }}{% if pl.bump %}（含加价 {{ "%.0f"|format(pl.bump) }}）{% endif %}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="button" class="btn btn-small btn-primary btn-payments-add">记一笔到账</button>
+    </div>
+    {% endif %}
 </div>

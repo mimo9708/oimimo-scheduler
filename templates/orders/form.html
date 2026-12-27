@@ -1,349 +1,209 @@
 {% extends "base.html" %}
 {% block title %}{{ '新建订单' if is_new else '编辑订单 — ' + order.project_name }}{% endblock %}
 
+{% from "partials/_stage_timeline.html" import stage_timeline %}
+
 {% block content %}
+{# Spec 69 卡 308：订单编辑页按原型 order-workflow-prototype.html 的结构 1:1 重排——
+   操作栏 / 接单信息 / 制作与排期（时间轴 + 排期三列 + 工时 + 备注 + 作品图片）/ 价格与收款。
+   字段仍全部来自 Spec 44 公共片段（五套表单同源）；.wf 作用域把片段的
+   form-group / form-row 壳层摊平为页面级网格，片段本身零改动。 #}
+<div class="wf" data-wf-page="edit">
+{# Spec 70 卡 312 + 卡 386：分区顺序（display_scheme.sec_order）→ section 的 CSS order。
+   编辑整页与详情页/速览同口径；老库默认 accept/work/pay。 #}
+{% set _sec_order = (display_scheme.sec_order if display_scheme is defined and display_scheme else ['accept', 'work', 'pay']) %}
+
 <div class="page-header">
     <div>
-        <h1 class="page-title">{{ '新建订单' if is_new else '编辑订单' }}</h1>
-        {% if not is_new %}<p class="page-subtitle">{{ order.project_name }}</p>{% endif %}
+        <div class="eyebrow">{{ '订单' if is_new else '订单 / #' ~ order.id }}</div>
+        <h1>{{ '新建订单' if is_new else '编辑订单' }}</h1>
+        {% if not is_new %}<p class="subtitle">{{ order.project_name }}</p>{% endif %}
     </div>
 </div>
 
 <form method="POST" action="{{ '/orders' if is_new else '/orders/' ~ order.id ~ '/edit' }}" id="order-form">
 
 {# P16g：操作栏置顶，无需滚动即可创建/保存/取消/归档；sticky 保证滚动时常驻 #}
-<div class="form-actions" style="margin-bottom:var(--space-md);position:sticky;top:0;z-index:20;background:var(--color-bg);padding:var(--space-sm) 0;">
+<div class="form-actions">
     <button type="submit" class="btn btn-primary">{{ '创建订单' if is_new else '保存修改' }}</button>
     <a href="{{ '/' if is_new else '/orders/' ~ order.id|string }}" class="btn btn-secondary">取消</a>
     {% if not is_new %}
     {# P16f：归档按钮从查看页迁移到编辑页，沿用 P15b archiveOrder 确认弹窗流程 #}
-    <button type="button" class="btn btn-secondary" style="margin-left:auto;"
-            onclick="archiveOrder({{ order.id }}, {{ 'true' if order.is_archived else 'false' }})">{{ '取消归档' if order.is_archived else '归档' }}</button>
+    <button type="button" class="btn btn-quiet push" onclick="archiveOrder({{ order.id }}, {{ 'true' if order.is_archived else 'false' }})">{{ '取消归档' if order.is_archived else '归档' }}</button>
     {% endif %}
 </div>
 
-<div class="card" style="margin-bottom:var(--space-md);">
-    <div class="card-body" style="padding:0;">
-        <div style="display:grid;grid-template-columns:1fr 1fr;">
-
-            <!-- ═══ 左栏：基本信息 + 进度 ═══ -->
-            <div style="padding:var(--space-md);border-right:1px solid var(--color-border);">
-                <div class="section-label">基本信息</div>
-
-                <div class="form-group">
-                    <label for="platform_url">原订单链接</label>
-                    <input type="url" name="platform_url" id="platform_url" placeholder="https://..."
-                           value="{{ order.platform_url if order and order.platform_url else '' }}">
-                </div>
-
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="customer_id">客户
-                            <button type="button" class="btn btn-ghost btn-sm" style="font-size:0.72rem;margin-left:4px;color:var(--color-link);"
-                                    onclick="document.getElementById('quick-customer-form').classList.toggle('hidden')">+ 新建</button>
-                        </label>
-                        <div id="customer-select-wrapper">{% include "partials/customer_select.html" %}</div>
-                        <div id="quick-customer-form" class="hidden" style="margin-top:6px;padding:10px;background:var(--color-bg);border-radius:var(--radius-sm);border:1px solid var(--color-border);">
-                            <input type="text" name="quick_name" id="quick_name" placeholder="客户名称" style="width:100%;padding:6px 8px;border:1px solid var(--color-border);border-radius:3px;font-size:0.82rem;margin-bottom:4px;">
-                            <button type="button" class="btn btn-primary btn-sm" hx-post="/api/customers/quick" hx-target="#customer-select-wrapper" hx-include="#quick_name" hx-swap="innerHTML" hx-on:htmx:after-request="this.closest('#quick-customer-form').classList.add('hidden');document.getElementById('quick_name').value=''">创建</button>
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label for="project_name">项目名称 *</label>
-                        <input type="text" name="project_name" id="project_name" required placeholder="如：罗马大浴场双人"
-                               value="{{ order.project_name if order else '' }}">
-                    </div>
-                </div>
-
-                <div class="form-row-3">
-                    <div class="form-group"><label for="source">来源</label>
-                        <input type="text" name="source" id="source" list="source-list" value="{{ order.source|source_label if order else '米画师' }}" autocomplete="off">
-                        <datalist id="source-list">{% for s in existing_sources %}<option value="{{ s }}">{% endfor %}</datalist>
-                    </div>
-                    <div class="form-group"><label for="commission_type">类别</label>
-                        <input type="text" name="commission_type" id="commission_type" list="type-list" value="{{ order.commission_type|commission_label if order else '' }}" autocomplete="off">
-                        <datalist id="type-list">{% for t in existing_types %}<option value="{{ t }}">{% endfor %}</datalist>
-                    </div>
-                    <div class="form-group"><label for="is_commercial">用途</label>
-                        <select name="is_commercial" id="is_commercial"><option value="0" {% if order and not order.is_commercial %}selected{% endif %}>私用</option><option value="1" {% if order and order.is_commercial %}selected{% endif %}>商用</option></select>
-                    </div>
-                </div>
-
-                <div class="section-label" style="margin-top:var(--space-md);">进度</div>
-                {# Spec12：编辑模式下显示时间轴（新建订单尚无快照，不显示） #}
-                {% if not is_new %}
-                {% from "partials/_stage_timeline.html" import stage_timeline %}
-                <div class="stage-timeline-compact" style="margin-bottom:var(--space-sm);">
-                    {{ stage_timeline(order) }}
-                </div>
-                {# Spec12：编辑模式 — 流程预设切换 + 隐藏 stage_flow #}
-                <div class="form-group" style="margin-bottom:var(--space-sm);">
-                    <label for="page-stage-flow-preset">切换阶段流程</label>
-                    <select id="page-stage-flow-preset" onchange="onPageFlowPresetChange()">
-                        <option value="" selected>— 保持当前流程 —</option>
-                        {% for f in STAGE_FLOWS %}
-                        <option value="{{ loop.index0 }}">{{ f.name|e }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <input type="hidden" name="stage_flow" id="page-stage-flow-hidden"
-                       value='{{ order._stage_flow_parsed | tojson }}'>
-                {% else %}
-                {# Spec12：新建模式 — 流程预设下拉 #}
-                <div class="form-group" style="margin-bottom:var(--space-sm);">
-                    <label for="page-stage-flow-preset">阶段流程</label>
-                    <select id="page-stage-flow-preset" onchange="onPageFlowPresetChange()">
-                        {% for f in STAGE_FLOWS %}
-                        <option value="{{ loop.index0 }}" {% if loop.first %}selected{% endif %}>{{ f.name|e }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <input type="hidden" name="stage_flow" id="page-stage-flow-hidden" value="">
-                {% endif %}
-                <div class="form-row-3">
-                    <div class="form-group"><label for="current_stage">阶段</label>
-                        <select name="current_stage" id="current_stage">
-                        {% if not is_new %}
-                            {% for s in order._stage_flow_parsed %}
-                            <option value="{{ s.name }}" {% if order.current_stage == s.name %}selected{% endif %}>{{ s.name|stage_label }}</option>
-                            {% endfor %}
-                            {% if order.current_stage is refund_stage %}
-                            <option value="{{ refund_stage_code() }}" selected>{{ refund_stage_code()|stage_label }}</option>
-                            {% else %}
-                            <option value="{{ refund_stage_code() }}">{{ refund_stage_code()|stage_label }}</option>
-                            {% endif %}
-                        {% else %}
-                            {% for s in STAGE_CHOICES %}
-                            <option value="{{ s.code }}" {% if s.code == pending_stage_code() %}selected{% endif %}>{{ s.label }}</option>
-                            {% endfor %}
-                        {% endif %}
-                        </select>
-                    </div>
-                    <div class="form-group"><label>DDL</label>
-                        <div style="padding:8px 10px;background:var(--color-bg);border-radius:var(--radius-sm);font-size:0.82rem;color:var(--color-text-secondary);">自动 &middot; {{ order.ddl_status|ddl_label if order else '正常' }}</div>
-                    </div>
-                    <div class="form-group"><label for="payment_status">收款</label>
-                        <select name="payment_status" id="payment_status">{% for s in PAYMENT_CHOICES %}<option value="{{ s.code }}" {% if order and order.payment_status == s.code %}selected{% elif not order and s.code == unpaid_status_code() %}selected{% endif %}>{{ s.label }}</option>{% endfor %}</select>
-                    </div>
-                    {# Spec 26：收款模式开关（默认整单；编辑已有分期单时初始选中分期） #}
-                    <div class="form-group"><label for="payment_mode">收款方式</label>
-                        <select name="payment_mode" id="payment_mode" onchange="togglePaymentsModeHint(this)">
-                            <option value="simple" {% if not order or (order.payment_mode or 'simple') == 'simple' %}selected{% endif %}>整单 · 按排单月计</option>
-                            <option value="installment" {% if order and order.payment_mode == 'installment' %}selected{% endif %}>分期 · 按到账月计</option>
-                        </select>
-                        <div class="payments-mode-hint" style="display:none;">
-                            {% if is_new %}分期单保存后，在订单详情页「收款流水」卡片记录每笔到账（金额/日期/备注）。{% else %}分期：按每笔到账记收入，到账记录在订单详情页「收款流水」卡片管理；已有到账记录时不可切回整单。{% endif %}
-                        </div>
-                    </div>
-                </div>
-
-                <div class="form-group" style="margin-top:var(--space-sm);">
-                    <label for="notes">备注</label>
-                    <textarea name="notes" id="notes" rows="2" placeholder="如：客户要求暖色调、需加急等">{{ order.notes if order else '' }}</textarea>
-                </div>
+<!-- ═══ 分区一：接单信息 ═══ -->
+<section class="section-card" data-wf-section="intro" style="order:{{ _sec_order.index('accept') if 'accept' in _sec_order else 0 }};">
+    <div class="section-heading"><h2>接单信息</h2></div>
+    <div class="section-body">
+        {# Spec 44（A02）：基础信息字段走公共片段，五套表单同源。
+           壳层在 .wf 内摊平为两列网格：链接通栏 / 客户|项目 / 来源|类别 / 用途|复购。 #}
+        <div class="form-grid" data-wf-fields>
+            {% with F = order, NEW = is_new, PFX = 'page' %}
+            {% include "orders/partials/_form_fields.html" %}
+            {% endwith %}
+            {% if not is_new %}
+            {# 复购只读格：用 .field（不摊平），标签与只读框作为一个网格格子与「用途」同列成对 #}
+            <div class="field" data-display-view-only>
+                <span class="field-label">复购</span>
+                <div class="readonly-box">{% if order.is_repeat %}第 {{ order.repeat_count }} 次{% else %}首次合作{% endif %} · 由客户订单自动识别</div>
             </div>
-
-            <!-- ═══ 右栏：财务 + 排期 ═══ -->
-            <div style="padding:var(--space-md);">
-                <div class="section-label">财务</div>
-                {# Spec19：订单级折扣（公共字段，平台/直接两模式均生效；留空 = 不打折） #}
-                <div class="form-group">
-                    <label for="discount-pct">折扣 (%)</label>
-                    <input type="number" name="discount_pct" id="discount-pct" step="0.1" min="1" max="100"
-                           value="{{ order.discount_pct if order and order.discount_pct is not none else '' }}"
-                           placeholder="留空 = 不打折" oninput="calcActualReceived()">
-                </div>
-                {# 卡 169 D-2：平台判断必须 code 比 code（PLATFORM_SOURCES 是标签集合，永远比不中） #}
-                {% set is_plat = (order.source if order else 'mihuashi') in PLATFORM_CODES %}
-                <div id="finance-platform" style="{{ 'display:none;' if not is_plat else '' }}">
-                    <div class="form-row">
-                        <div class="form-group"><label>平台收入 (¥)</label>
-                            <input type="number" name="deposit" id="deposit-plat" step="0.01" min="0" value="{{ order.income if order else '0' }}" oninput="calcActualReceived()" {{ 'disabled' if not is_plat }}>
-                        </div>
-                        <div class="form-group"><label>手续费 (%)</label>
-                            <input type="number" name="platform_fee_pct" id="platform_fee_pct" step="0.1" min="0" max="100" value="{{ '%.1f'|format(order.platform_fee_pct if order and order.platform_fee_pct is not none else DEFAULT_FEES.get((order.source|source_label) if order else '米画师', 5)) }}" oninput="calcActualReceived()" {{ 'disabled' if not is_plat }}>
-                        </div>
-                    </div>
-                    <div style="margin-top:var(--space-sm);padding:10px;background:var(--color-bg);border-radius:var(--radius-sm);display:grid;grid-template-columns:repeat(4,1fr);gap:8px;font-size:0.85rem;">
-                        <div>收入<br><strong>¥<span id="preview-income">0</span></strong></div>
-                        <div>折后<br><strong style="color:var(--color-info);">¥<span id="preview-discounted">0</span></strong></div>
-                        <div>手续费<br><strong style="color:var(--color-danger);">-¥<span id="preview-fee">0</span></strong></div>
-                        <div>实收<br><strong style="color:var(--color-success);">¥<span id="preview-actual">0</span></strong></div>
-                    </div>
-                </div>
-                <div id="finance-direct" style="{{ '' if not is_plat else 'display:none;' }}">
-                    <div class="form-row">
-                        <div class="form-group"><label>定金 (¥)</label>
-                            <input type="number" name="deposit" id="deposit-direct" step="0.01" min="0" value="{{ order.deposit if order else '0' }}" oninput="calcActualReceived()" {{ 'disabled' if is_plat }}>
-                        </div>
-                        <div class="form-group"><label>尾款 (¥)</label>
-                            <input type="number" name="balance" id="balance-direct" step="0.01" min="0" value="{{ order.balance if order else '0' }}" oninput="calcActualReceived()" {{ 'disabled' if is_plat }}>
-                        </div>
-                    </div>
-                    <div style="margin-top:var(--space-sm);padding:10px;background:var(--color-bg);border-radius:var(--radius-sm);display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:0.85rem;">
-                        <div>合计<br><strong>¥<span id="preview-total">0</span></strong></div>
-                        <div>折后<br><strong style="color:var(--color-info);">¥<span id="preview-discounted2">0</span></strong></div>
-                        <div>实收<br><strong style="color:var(--color-success);">¥<span id="preview-actual2">0</span></strong></div>
-                    </div>
-                </div>
-
-                <div class="section-label" style="margin-top:var(--space-md);">排期</div>
-                <div class="form-group date-field"><label for="page_deadline">页面截稿日 <span style="font-weight:normal;color:var(--color-text-tertiary);font-size:0.7rem;">参考</span></label>
-                    <input type="{{ 'datetime-local' if order and order.page_deadline and 'T' in order.page_deadline else 'date' }}" name="page_deadline" id="page_deadline" value="{{ order.page_deadline if order else '' }}">
-                </div>
-                <div class="form-row">
-                    <div class="form-group date-field"><label for="scheduled_start">排单开始</label>
-                        <input type="{{ 'datetime-local' if order and order.scheduled_start and 'T' in order.scheduled_start else 'date' }}" name="scheduled_start" id="scheduled_start" value="{{ order.scheduled_start if order else '' }}">
-                    </div>
-                    <div class="form-group date-field"><label for="scheduled_end">排单截止{% set input_id = 'scheduled_end' %}{% include "partials/_days_remaining_badge.html" with context %}</label>
-                        <input type="{{ 'datetime-local' if order and order.scheduled_end and 'T' in order.scheduled_end else 'date' }}" name="scheduled_end" id="scheduled_end" value="{{ order.scheduled_end if order else '' }}">
-                    </div>
-                </div>
-
-                {% include "partials/_hourly_fields.html" %}
-
-                {% if order and order.is_repeat %}
-                <div style="margin-top:var(--space-md);padding:8px 12px;background:var(--color-bg);border-radius:var(--radius-sm);font-size:0.82rem;color:var(--color-text-secondary);">复购 &middot; 第 {{ order.repeat_count }} 次</div>
-                {% endif %}
-            </div>
+            {% endif %}
         </div>
     </div>
-</div>
+</section>
 
-{% if not is_new %}
-<!-- 作品图片（多图，仅编辑模式显示，P15e） -->
-<div class="card" style="margin-bottom:var(--space-md);">
-    <div class="card-header">作品图片</div>
-    <div class="card-body">
-        <div id="edit-image-list" class="edit-image-list">
-            {% for im in images %}
-            <div class="edit-image-thumb" data-image-id="{{ im.id }}">
-                <img src="{{ im.image_url }}" alt="作品图" loading="lazy">
-                <button type="button" class="edit-image-del" onclick="removeImage({{ order.id }}, {{ im.id }})" title="移除">&times;</button>
+<!-- ═══ 分区二：制作与排期 ═══ -->
+<section class="section-card" data-wf-section="schedule" style="order:{{ _sec_order.index('work') if 'work' in _sec_order else 1 }};">
+    <div class="section-heading"><h2>制作与排期</h2></div>
+    <div class="section-body">
+        {# 阶段进度时间轴（Spec12；新建单无流程快照，不显示） #}
+        {% if not is_new %}
+        <div class="wf-timeline">{{ stage_timeline(order) }}</div>
+        {% endif %}
+
+        {# 排期三列网格：切换阶段流程 | 阶段 | DDL ／ 页面截稿日 | 排单开始 | 交付天数 ／ 排单截止 #}
+        <div class="form-grid three" data-wf-grid="schedule">
+            {# Spec 44（A02）：阶段流程分区走公共片段（预设 / 隐藏快照）。
+               阶段下拉另行 include 叶子片段，故 STAGE_SELECT=false；时间轴已在上方直接渲染。 #}
+            {% with F = order, PFX = 'page', TIMELINE = false,
+                       PRESET_EMPTY = ('' if is_new else 'keep'),
+                       PRESET_LABEL = ('阶段流程' if is_new else '切换阶段流程'),
+                       STAGE_SELECT = false,
+                       FLOW_STAGES = (None if is_new else order._stage_flow_parsed),
+                       ORIGINAL_FLOW = ('' if is_new else (order._stage_flow_parsed|tojson)) %}
+            {% include "orders/partials/_stage_flow_fields.html" %}
+            {% endwith %}
+            {# Spec 44（A02）：阶段下拉 + DDL 状态（制作与排期） #}
+            {% with F = order, PFX = 'page', NEW = is_new,
+                       FLOW_STAGES = (None if is_new else order._stage_flow_parsed),
+                       STAGE_SEL = pending_stage_code() %}
+            {% include "orders/partials/_stage_select.html" %}
+            {% endwith %}
+            {% with F = order, PFX = 'page', NEW = is_new, DDL = true, STATUS = false, MODE = false %}
+            {% include "orders/partials/_payment_fields.html" %}
+            {% endwith %}
+            {# Spec 44（A02）：排期分区走公共片段（截稿日在前排期行） #}
+            {% with F = order, PFX = 'page', PAGE_DEADLINE = true, DEADLINE_FIRST = true %}
+            {% include "orders/partials/_schedule_fields.html" %}
+            {% endwith %}
+        </div>
+
+        {# Spec 44（A02）：工时字段（工时统计开关控制显隐） #}
+        {% include "partials/_hourly_fields.html" %}
+
+        <div class="subsection">
+            <div class="subsection-title"><h3>备注</h3></div>
+            <div class="form-grid">
+                <div class="form-group full">
+                    <textarea name="notes" id="notes" rows="2" aria-label="备注" placeholder="如：客户要求暖色调、需加急等">{{ order.notes if order else '' }}</textarea>
+                </div>
             </div>
-            {% endfor %}
         </div>
-        <div class="image-upload-zone" id="image-upload-zone" data-order-id="{{ order.id }}" style="margin-top:var(--space-sm);">
-            <div style="font-size:0.88rem;color:var(--color-text-secondary);">📎 点击、拖拽或粘贴图片到此处上传（支持多图）</div>
-            <div style="font-size:0.75rem;color:var(--color-text-tertiary);margin-top:4px;">支持 PNG/JPG/GIF/WebP，最大 10MB，支持 Ctrl+V 粘贴</div>
-            <input type="file" id="image-upload-input" accept="image/*" multiple style="display:none;">
+
+        {% if not is_new %}
+        {# 作品图片（多图，仅编辑模式显示，P15e；Spec 70 视图专属行固定显示） #}
+        <div class="subsection" data-display-view-only>
+            <div class="subsection-title"><h3>作品图片</h3><span>{{ images|length }} 张</span></div>
+            <div id="edit-image-list" class="edit-image-list">
+                {% for im in images %}
+                <div class="edit-image-thumb" data-image-id="{{ im.id }}">
+                    <img src="{{ im.image_url }}" alt="作品图" loading="lazy">
+                    <button type="button" class="edit-image-del" onclick="removeImage({{ order.id }}, {{ im.id }})" title="移除">&times;</button>
+                    <label class="img-gallery-toggle" title="勾选后在画廊展示此图">
+                        <input type="checkbox" data-autosave {% if im.show_in_gallery %}checked{% endif %}
+                               onchange="toggleGalleryFlag({{ order.id }}, {{ im.id }}, this)">画廊
+                    </label>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="image-upload-zone" id="image-upload-zone" data-order-id="{{ order.id }}">
+                <strong>点击、拖拽或粘贴图片到此处</strong>
+                <span>PNG / JPG / GIF / WebP · 最大 10MB · 大于 10MB 将自动压缩 · 支持多图</span>
+                <input type="file" id="image-upload-input" accept="image/*" multiple style="display:none;">
+            </div>
         </div>
+        {% endif %}
     </div>
-</div>
-{% endif %}
+</section>
+
+<!-- ═══ 分区三：价格与收款 ═══ -->
+<section class="section-card" data-wf-section="price" style="order:{{ _sec_order.index('pay') if 'pay' in _sec_order else 2 }};">
+    <div class="section-heading"><h2>价格与收款</h2></div>
+    <div class="section-body">
+        {# Spec 44（A02）/ Spec 69 卡 308：财务字段走公共片段的 workflow 布局
+           （原型 price-editor：总价|定金|尾款 → 联动反馈 → 折扣 → 试算线；
+             公式唯一事实源 = 后端 /api/finance/preview）。 #}
+        {% with F = order, PFX = 'page', LAYOUT = 'workflow' %}
+        {% include "orders/partials/_financial_fields.html" %}
+        {% endwith %}
+
+        <div class="subsection">
+            <div class="subsection-title"><h3>收款方式</h3><span class="tip-trigger">?<span class="header-tip">一次收清：只填总价，只显示价格、应收净额和收款状态，不显示收款约定与流水。<br>多次收款：在下方「收款明细」里维护收款约定（计划分几笔收）和到账流水（实际收到的钱）；收入按每笔到账月份统计。已有到账记录时不能改为一次收清。</span></span></div>
+            {# 原型式单选卡：仅作界面呈现，提交源仍是下方隐藏的 select[name=payment_mode]（两处双向同步，
+               见 orders-form.js 的 _wfModeSwitchInit）；单选框不带 name，不参与提交。 #}
+            <div class="mode-switch" role="radiogroup" aria-label="收款方式" data-mode-switch
+                 data-order-id="{{ order.id if order else '' }}" data-current-mode="{{ (order.payment_mode if order else None) or 'simple' }}"
+                 >
+                <div class="mode-option">
+                    <input type="radio" id="page-mode-simple" value="simple" aria-label="一次收清">
+                    <label for="page-mode-simple"><strong>一次收清</strong><span>只填总价；详情页不显示约定和流水。</span></label>
+                </div>
+                <div class="mode-option">
+                    <input type="radio" id="page-mode-installment" value="installment" aria-label="多次收款">
+                    <label for="page-mode-installment"><strong>多次收款</strong><span>分多笔收（常见：定金 + 尾款），收入按到账月份统计。</span></label>
+                </div>
+            </div>
+            <div class="mode-hint" data-mode-hint></div>
+            {# Spec 87：多次收款下的结构选择（选区与弹窗同源，不保存即显隐）
+               2026-12-23：抽出为公共片段，供 /orders/<id>/structure/panel 局部刷新复用。 #}
+            {% with PFX = 'page' %}
+            {% include "orders/partials/_plan_structure_switch.html" %}
+            {% endwith %}
+            </div>
+        </div>
+
+        <div class="subsection form-grid">
+            {# Spec 44 公共片段：收款状态下拉（DDL 已在制作与排期渲染，收款方式 select 置于下方隐藏容器） #}
+            {% with F = order, PFX = 'page', NEW = is_new, DDL = false, STATUS = true, MODE = false,
+                      STATUS_HINT = ((order.payment_mode if order else None) == 'installment') %}
+            {% include "orders/partials/_payment_fields.html" %}
+            {% endwith %}
+            <div class="form-group">
+                <span class="field-label">收款明细</span>
+                <div class="readonly-box" data-detail-consequence>
+                    {%- if (order.payment_mode if order else None) == 'installment' %}{{ plans|length }} 笔约定 · {{ payments|length }} 笔到账 · 保存后仍显示
+                    {%- elif is_new %}一次收清，不显示约定和流水
+                    {%- else %}不显示约定和流水{% endif -%}
+                </div>
+            </div>
+        </div>
+
+        {# 提交源：收款方式下拉保持隐藏（hidden 不影响提交；不可 disabled，否则 payment_mode 缺键） #}
+        <div class="wf-mode-source" hidden>
+            {% with F = order, PFX = 'page', NEW = is_new, DDL = false, STATUS = false, MODE = true %}
+            {% include "orders/partials/_payment_fields.html" %}
+            {% endwith %}
+        </div>
+
+        {# Spec 88：收款明细（收款约定 / 收款流水 / 费用调整 三块可编辑）
+           仅既有订单（is_new=False）渲染；约定/流水仅多次收款，费用调整全部订单。
+           前缀 pe- 避免与详情页（无前缀）/ 弹窗（ed-）的卡片 id 冲突。 #}
+        {% if not is_new %}
+        <div class="subsection payment-details-section" data-payment-details>
+            <div class="subsection-title"><h3>收款明细</h3></div>
+            {% if (order.payment_mode or 'simple') == 'installment' %}
+            {% include "partials/_order_payment_plans.html" with context %}
+            {% include "partials/_order_payments.html" with context %}
+            {% endif %}
+            {% include "partials/_order_fee_adjustments.html" with context %}
+        </div>
+        {% endif %}
+    </div>
+</section>
 
 {# P16g：底部操作栏已移至表单顶部（sticky），此处不再重复 #}
 </form>
-{% endblock %}
-
-{% block scripts %}
-<script>
-var PLATFORM = {{ PLATFORM_SOURCES|list|tojson }};
-var DEFAULT_FEES = {{ DEFAULT_FEES|tojson }};
-// Spec 26：编辑已有分期单时初始化模式提示条显示态（完整页同步加载，直接调）
-(function() {
-    var pmSel = document.getElementById('payment_mode');
-    if (pmSel && typeof togglePaymentsModeHint === 'function') togglePaymentsModeHint(pmSel);
-})();
-// Spec19：客户默认折扣映射（id → discount_pct，null = 无折扣），select change 时带出
-var CUSTOMER_DISCOUNTS = { {% for c in customers %}{{ c.id }}: {{ c.discount_pct if c.discount_pct is not none else 'null' }}{{ ',' if not loop.last }}{% endfor %} };
-function applyCustomerDiscount() {
-    var cid = document.getElementById('customer_id').value;
-    var inp = document.getElementById('discount-pct');
-    var v = cid && CUSTOMER_DISCOUNTS[cid];
-    inp.value = (v !== undefined && v !== null) ? v : '';
-    calcActualReceived();
-}
-// #43：记录上次来源，只有来源真正变化时才用设置的默认费率覆盖费率框（编辑打开不覆盖快照，手改后不被强制改回）
-var lastSource = document.getElementById('source').value||'';
-function isPlatform(){ var s=document.getElementById('source').value||''; return PLATFORM.indexOf(s)!==-1; }
-function toggleFinanceMode(){ var p=isPlatform(); document.getElementById('finance-platform').style.display=p?'':'none'; document.getElementById('finance-direct').style.display=p?'none':''; 
-    // 隐藏区块必须 disabled，否则隐藏的 deposit/balance 仍会随表单提交，导致重复 name 覆盖可见输入（金额膨胀 bug）
-    document.getElementById('deposit-plat').disabled=!p; document.getElementById('platform_fee_pct').disabled=!p;
-    document.getElementById('deposit-direct').disabled=p; document.getElementById('balance-direct').disabled=p;
-    var s=document.getElementById('source').value||'';
-    if(s!==lastSource){ if(p && DEFAULT_FEES[s]!==undefined) document.getElementById('platform_fee_pct').value=DEFAULT_FEES[s].toFixed(1); lastSource=s; }
-    calcActualReceived(); }
-function calcActualReceived(){
-    // Spec19 D4 先折后费：折后 = round(原价×折扣/100, 2) → 费按折后 → 实收 = 折后 − 费（直接来源实收 = 折后）
-    var disc=parseFloat(document.getElementById('discount-pct').value);
-    if(isPlatform()){ var i=parseFloat(document.getElementById('deposit-plat').value)||0; var discounted=(disc>0&&disc<=100)?Math.round(i*disc)/100:i; var pct=parseFloat(document.getElementById('platform_fee_pct').value)||0; var f=Math.round(discounted*pct)/100; document.getElementById('preview-income').textContent=i.toFixed(2); document.getElementById('preview-discounted').textContent=discounted.toFixed(2); document.getElementById('preview-fee').textContent=f.toFixed(2); document.getElementById('preview-actual').textContent=(discounted-f).toFixed(2); }
-    else{ var d=parseFloat(document.getElementById('deposit-direct').value)||0; var b=parseFloat(document.getElementById('balance-direct').value)||0; var total=d+b; var discounted2=(disc>0&&disc<=100)?Math.round(total*disc)/100:total; document.getElementById('preview-total').textContent=total.toFixed(2); document.getElementById('preview-discounted2').textContent=discounted2.toFixed(2); document.getElementById('preview-actual2').textContent=discounted2.toFixed(2); }
-}
-document.getElementById('source').addEventListener('input',toggleFinanceMode);
-document.getElementById('source').addEventListener('change',toggleFinanceMode);
-document.getElementById('deposit-direct').addEventListener('input',calcActualReceived);
-document.getElementById('balance-direct').addEventListener('input',calcActualReceived);
-document.getElementById('deposit-plat').addEventListener('input',calcActualReceived);
-document.getElementById('customer_id').addEventListener('change',applyCustomerDiscount);
-// 卡 156：DOMContentLoaded → __pageInit，两路径由 app.js runPageInit 统一触发
-window.__pageInit = function() {
-    calcActualReceived();
-    // 初始化双模式时间选择器
-    DateTimeToggle.initAll('.date-field input[type="date"], .date-field input[type="datetime-local"]');
-};
-
-{% if is_new %}
-// Spec12：流程预设下拉 → 同步 stage_flow + 更新阶段 select
-{% endif %}
-var _PAGE_FLOWS = {{ STAGE_FLOWS | tojson }};
-// Spec33 卡 168：流程快照里的 name 已是 code（M6/M7/M15 转码），下拉显示必须翻中文
-var STAGE_LABEL_MAP = {{ ENUM_LABELS.stage | tojson }};
-function onPageFlowPresetChange() {
-    var sel = document.getElementById('page-stage-flow-preset');
-    var val = sel.value;
-    var hidden = document.getElementById('page-stage-flow-hidden');
-    var stageSelect = document.getElementById('current_stage');
-    if (val === '') {
-        // "保持当前流程" → 不修改 stage_flow（编辑模式保持原快照）
-        {% if not is_new %}
-        var _origFlow = '{{ order._stage_flow_parsed | tojson | replace("'", "\\'") }}';
-        hidden.value = _origFlow;
-        if (stageSelect) {
-            var orig = JSON.parse(_origFlow);
-            var curVal = stageSelect.value;
-            stageSelect.innerHTML = '';
-            orig.forEach(function(s) {
-                var opt = document.createElement('option');
-                opt.value = s.name; opt.textContent = (STAGE_LABEL_MAP[s.name] || s.name);
-                if (s.name === curVal) opt.selected = true;
-                stageSelect.appendChild(opt);
-            });
-            var retOpt = document.createElement('option');
-            retOpt.value = '退单'; retOpt.textContent = '退单';
-            if (curVal === '退单') retOpt.selected = true;
-            stageSelect.appendChild(retOpt);
-        }
-        {% endif %}
-        return;
-    }
-    var idx = parseInt(val, 10);
-    var flow = _PAGE_FLOWS[idx];
-    if (flow && flow.stages) {
-        hidden.value = JSON.stringify(flow.stages);
-        if (stageSelect) {
-            var curVal = stageSelect.value;
-            stageSelect.innerHTML = '';
-            flow.stages.forEach(function(s) {
-                var opt = document.createElement('option');
-                opt.value = s.name; opt.textContent = (STAGE_LABEL_MAP[s.name] || s.name);
-                stageSelect.appendChild(opt);
-            });
-            // 退单选项始终保留
-            var retOpt = document.createElement('option');
-            retOpt.value = '退单'; retOpt.textContent = '退单';
-            stageSelect.appendChild(retOpt);
-            // 保留当前阶段选项（如果在新的流程中存在）
-            var found = flow.stages.some(function(s) { return s.name === curVal; });
-            if (found) stageSelect.value = curVal;
-            else if (curVal === '退单') stageSelect.value = '退单';
-        }
-    } else {
-        hidden.value = '';
-    }
-}
-{% if is_new %}
-onPageFlowPresetChange();
-{% endif %}
-</script>
+</div><!-- /.wf -->
 {% endblock %}

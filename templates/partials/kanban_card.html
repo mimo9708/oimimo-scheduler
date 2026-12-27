@@ -19,24 +19,37 @@
      data-commercial="{{ 1 if order.is_commercial else 0 }}"
      data-overdue="{{ 1 if (order.is_overdue or order.ddl_status is overdue_ddl) else 0 }}"
      style="border-left-color: var(--stage-{{ stage_slug }}, var(--color-border-strong));"
-     onclick="event.stopPropagation(); openEditDrawer({{ order.id }});">
+     onclick="event.stopPropagation(); if(event.detail===1)openQuickView({{ order.id }});">
     <!-- 悬浮操作按钮 -->
     <div class="kanban-card-actions" onclick="event.stopPropagation();">
         {% if prev_stage %}
         <button class="kanban-card-action" title="移到「{{ prev_stage|stage_label }}」"
-                onclick="quickStageSwitch({{ order.id }}, '{{ prev_stage|stage_code }}')">◀</button>
+                onclick="quickStageSwitch({{ order.id }}, '{{ prev_stage|stage_code }}')"><i data-lucide="chevron-left"></i></button>
         {% endif %}
         {% if next_stage %}
         <button class="kanban-card-action" title="移到「{{ next_stage|stage_label }}」"
-                onclick="quickStageSwitch({{ order.id }}, '{{ next_stage|stage_code }}')">▶</button>
+                onclick="quickStageSwitch({{ order.id }}, '{{ next_stage|stage_code }}')"><i data-lucide="chevron-right"></i></button>
         {% endif %}
         <button class="kanban-card-action done" title="完成"
-                onclick="quickStageSwitch({{ order.id }}, 'completed')">✓</button>
+                onclick="openCompleteModal({{ order.id }})"><i data-lucide="check"></i></button>
+        <button class="kanban-card-action" title="订单速览"
+                onclick="openQuickView({{ order.id }})"><i data-lucide="eye"></i></button>
     </div>
     <div class="kanban-card-title">{{ order.project_name }}{% if order.is_overdue %} <span class="status-badge overdue" style="font-size:0.65rem;">逾期</span>{% endif %}</div>
     <div class="kanban-card-meta">
         <span>{{ order.customer_name or '未分配' }}</span>
         <span class="kanban-card-amount">¥{{ "%.0f"|format(order.income) }}</span>
+        {# Spec 49 / R03 剩余部分：快照内位置（列 ↔ 本单阶段流的关联可视化；不在快照中不显示） #}
+        {% if cur_idx >= 0 %}
+        <span style="color:var(--color-text-tertiary);font-size:0.7rem;">第 {{ cur_idx + 1 }}/{{ flow_stages|length }} 阶段</span>
+        {% endif %}
+    </div>
+    {# Spec 62 卡 266：流程名（区分同名阶段）+ 越界订单「阶段需核对」标记 #}
+    <div class="kanban-card-flow" style="font-size:0.7rem;color:var(--color-text-tertiary);margin-top:3px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        {% if order.get('_flow_name') %}<span class="kanban-card-flow-name">{{ order['_flow_name'] }}</span>{% endif %}
+        {% if order.get('_flow_is_valid') is sameas false or cur_idx < 0 %}
+        <span class="status-badge" style="background:var(--color-warning-bg);color:var(--color-warning);font-size:0.65rem;" title="当前阶段不在本单流程内，请用编辑页选择有效阶段">阶段需核对</span>
+        {% endif %}
     </div>
     {# P20c：完成阶段角标显示时薪（防其他列噪音） #}
     {% if hourly_rate_enabled and order.current_stage is done_stage %}

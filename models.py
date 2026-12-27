@@ -29,6 +29,9 @@ FIELD_TO_ENUM_KIND = {
     'commission_type': 'commission_type',
 }
 
+# Spec 37 D4：预计回款月份是「月」不是「日」，只接受 YYYY-MM
+_PLAN_MONTH_RE = re.compile(r'^\d{4}-(0[1-9]|1[0-2])$')
+
 
 class OrderCreate(BaseModel):
     customer_id: Optional[int] = None
@@ -42,12 +45,19 @@ class OrderCreate(BaseModel):
     balance: float = Field(default=0.0, ge=0)
     platform_fee_pct: Optional[float] = Field(default=None, ge=0, le=100)
     platform_fee: float = Field(default=0.0, ge=0)
+    # Spec 87 方向 B：平台单「平台留档金额」（走在平台、按费率交手续费的部分；
+    # 其余为线下私转 0 手续费）。None/0 = 未拆分（旧口径：手续费基数 = 折后总额）。
+    platform_amount: Optional[float] = Field(default=None, ge=0)
     # Spec19 VIP 折扣：折后应收百分比（88 = 88 折），NULL = 不打折；合法域 (0, 100]（D1/D2）
     discount_pct: Optional[float] = Field(default=None, gt=0, le=100)
+    # Spec 83：折扣取整方式（订单级快照）—— cent2 / floor_yuan / round_yuan；None → 缺省 cent2
+    discount_rounding: Optional[Literal['cent2', 'floor_yuan', 'round_yuan']] = None
     # Spec 26 收款模式：simple=一次性（虚拟事件，按排期月计收入）/ installment=分期（order_payments 流水）
     payment_mode: Literal['simple', 'installment'] = 'simple'
     payment_status: str = Field(default='unpaid')  # P19-F4 默认值归一（锁定 5 值之一）
     platform_url: Optional[str] = None
+    # 工作文件夹：本地路径（如 E:\项目\xxx），详情页「打开文件夹」由后端 os.startfile 打开
+    work_folder: Optional[str] = None
     page_deadline: Optional[str] = None
     notes: Optional[str] = None
     scheduled_start: Optional[str] = None
@@ -77,6 +87,19 @@ class OrderCreate(BaseModel):
             return db.ensure_choice_code(kind, v)
         return db.enum_code_or_raw(kind, v)
 
+    @field_validator('payment_mode', mode='before')
+    @classmethod
+    def _norm_payment_mode(cls, v):
+        """Spec 68 卡 295：收款方式中文（导出列输出「整单/分期」）→ code，
+        保证导出列勾选后仍可回导。未知值原样放行（由 Literal 校验兜底报错）。
+        """
+        if v is None:
+            return None
+        s = str(v).strip()
+        if not s:
+            return None
+        return {'整单': 'simple', '分期': 'installment'}.get(s, s)
+
     @field_validator('estimated_hours', 'work_hours', mode='before')
     @classmethod
     def _norm_hours(cls, v):
@@ -94,6 +117,15 @@ class OrderCreate(BaseModel):
             return None
         s = str(v).strip()
         return None if not s else s
+
+    @field_validator('discount_rounding', mode='before')
+    @classmethod
+    def _norm_discount_rounding(cls, v):
+        """Spec 83：空串/None → None（由 db 层缺省 cent2）；非法值原样放行交 Literal 拦截 422。"""
+        if v is None:
+            return None
+        s = str(v).strip()
+        return s or None
 
     @field_validator('scheduled_start', 'scheduled_end', 'page_deadline', mode='before')
     @classmethod
@@ -128,7 +160,7 @@ class OrderCreate(BaseModel):
                 raise ValueError('排单截止日期不能早于开始日期')
         income = (self.deposit or 0) + (self.balance or 0)
         if (self.platform_fee or 0) > income:
-            raise ValueError('手续费不能超过订单总额（定金+尾款），实收不可为负')
+            raise ValueError('手续费不能超过订单总额（定金+尾款），应收净额不可为负')
         return self
 
 
@@ -143,6 +175,7 @@ class PaymentRecord(BaseModel):
     paid_at: str = Field(..., min_length=1)   # 到账日期，归一为 YYYY-MM-DD（月度归属依据）
     amount: float = Field(..., ge=0)
     note: Optional[str] = Field(default=None, max_length=500)  # 备注（定金/阶段款/尾款，可选）
+    plan_id: Optional[int] = Field(default=None)  # 卡 272：可选认领到一笔未收约定（None = 不认领）
 
     @field_validator('paid_at', mode='before')
     @classmethod
@@ -172,11 +205,70 @@ class PaymentRecord(BaseModel):
         s = str(v or '').strip()
         return s or None
 
+    @field_validator('plan_id', mode='before')
+    @classmethod
+    def _norm_plan_id(cls, v):
+        """认领编号留空 → None；非空归一为 int（非法值由 Pydantic 转 422）。"""
+        if v is None:
+            return None
+        s = str(v).strip()
+        return int(s) if s else None
+
     @model_validator(mode='after')
     def _check_amount_finite(self):
         """NaN/inf 拒收（Pydantic 的 ge=0 对 NaN 失效，显式守卫；对齐 PricelistItemIn 先例）。"""
         if not math.isfinite(self.amount):
             raise ValueError('收款金额数值溢出，请填写正常金额')
+        return self
+
+
+class PaymentPlanIn(BaseModel):
+    """Spec 37 收款约定单笔（order_payment_plans 写入前校验；D3/D4）。
+
+    「约定」不是钱：只记录客户口述的分期计划，实际到账与核销走 settle 端点。
+    """
+    label: str = Field(default='尾款', min_length=1, max_length=20)
+    amount: float = Field(..., ge=0)
+    expected_month: Optional[str] = None      # 'YYYY-MM'；留空 = 客户未给出回款月
+    status: str = Field(default='pending')    # 核销走专用端点，禁止前端直改（D5）
+
+    @field_validator('label', mode='before')
+    @classmethod
+    def _norm_label(cls, v):
+        s = str(v or '').strip()
+        return s or '尾款'
+
+    @field_validator('amount', mode='before')
+    @classmethod
+    def _norm_amount(cls, v):
+        """留空（表单空字符串）→ 0；非有限数值拒收（对齐 PaymentRecord 先例）。"""
+        if v is None:
+            return 0.0
+        s = str(v).strip()
+        return 0.0 if not s else s
+
+    @field_validator('expected_month', mode='before')
+    @classmethod
+    def _norm_month(cls, v):
+        """空串 → None；只接受 `YYYY-MM`（D4：月份不是日期，不允许按日判定）。"""
+        s = str(v or '').strip()
+        if not s:
+            return None
+        if not _PLAN_MONTH_RE.match(s):
+            raise ValueError('预计回款月份格式须为 YYYY-MM')
+        return s
+
+    @field_validator('status')
+    @classmethod
+    def _check_status(cls, v):
+        if v not in ('pending', 'settled'):
+            raise ValueError('约定状态只能是 pending 或 settled')
+        return v
+
+    @model_validator(mode='after')
+    def _check_amount_finite(self):
+        if not math.isfinite(self.amount):
+            raise ValueError('约定金额数值溢出，请填写正常金额')
         return self
 
 
@@ -366,6 +458,8 @@ class ReceiptMetaIn(BaseModel):
     # 2026-08-13 用户需求 2b：整单倍率行文案自定义（mult_expr 的 {n} 为数值占位符，空串=不显示乘数）
     mult_label: str = Field(default='倍率', max_length=20)
     mult_expr: str = Field(default='×{n}', max_length=30)
+    # Spec 40（R15）：小票「制品」名称自定义（客户可见三处输出：表头列名/空态/倍率行后缀）
+    item_label: str = Field(default='制品', max_length=10)
     discount_type: str = Field(default='none')
     discount_value: float = Field(default=0, ge=0)
     deposit: float = Field(default=0, ge=0)
@@ -386,7 +480,7 @@ class ReceiptMetaIn(BaseModel):
             raise ValueError('折扣形态必须是 none/amount/rate 之一')
         return v
 
-    @field_validator('mult_label', 'mult_expr', mode='before')
+    @field_validator('mult_label', 'mult_expr', 'item_label', mode='before')
     @classmethod
     def _norm_mult_text(cls, v):
         return str(v or '').strip()

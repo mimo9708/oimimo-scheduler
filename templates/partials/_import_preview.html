@@ -1,0 +1,92 @@
+{# Spec 53 卡 241：第 3 步「预览确认」局部（零写库产物）。
+   入参：token / rows（每行 {n, row, data, errors, dup}）/ summary / labels。
+   重复行默认跳过，勾选「仍然导入」改判；错误行不可导入（列出字段级中文原因）。 #}
+<div id="import-step3">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:var(--space-md);">
+        <h3 style="margin:0;font-size:1rem;">预览确认</h3>
+        <span style="font-size:0.8rem;">
+            共 <strong>{{ summary.total }}</strong> 行 ·
+            <span style="color:var(--color-success,#2da44e);">可导入 {{ summary.ok }}</span> ·
+            <span style="color:#b8860b;">重复 {{ summary.dup }}</span> ·
+            <span style="color:var(--color-danger,#cf222e);">错误 {{ summary.error }}</span>
+        </span>
+    </div>
+
+    <form hx-post="/import/orders/commit"
+          hx-target="#import-panel"
+          hx-swap="innerHTML">
+        <input type="hidden" name="token" value="{{ token }}">
+        <div style="max-height:480px;overflow-y:auto;border:1px solid var(--color-border);border-radius:var(--radius-sm);">
+            <table class="table" style="width:100%;font-size:0.82rem;">
+                <thead>
+                    <tr>
+                        <th style="width:44px;">#</th>
+                        <th>识别值</th>
+                        <th style="width:34%;">校验 / 重复</th>
+                        <th style="width:110px;">导入判定</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in rows %}
+                    {% set d = item.data or {} %}
+                    <tr>
+                        <td>{{ item.n }}</td>
+                        <td>
+                            {% if d.project_name %}
+                            <strong>{{ d.project_name }}</strong>
+                            {% if d.customer_name %}<span class="c-tertiary"> · {{ d.customer_name }}</span>{% endif %}
+                            <div style="color:var(--color-text-tertiary);font-size:0.78rem;">
+                                {{ d.source or '' }} / {{ d.commission_type or '' }} / {{ d.current_stage or '' }} / {{ d.payment_status or '' }}
+                                {% if d.deposit or d.balance %} · 定金 {{ d.deposit or 0 }} + 尾款 {{ d.balance or 0 }}{% endif %}
+                            </div>
+                            {% else %}
+                            <span class="c-tertiary">{{ (item.row[:3] | join(' / '))[:40] or '（空行）' }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if item.errors %}
+                            <span class="c-danger"><i data-lucide="x" width="13" height="13"></i> {{ item.errors | join('；') }}</span>
+                            {% elif item.dup.is_dup %}
+                            <span style="color:var(--color-warning);"><i data-lucide="triangle-alert" width="13" height="13"></i> {{ item.dup.reason }}</span>
+                            {% elif item.completed_at_ignored %}
+                            <span style="color:#b8860b;"><i data-lucide="triangle-alert" width="13" height="13"></i> 完成时间已忽略：该订单未处于归档条件</span>
+                            {% else %}
+                            <span class="c-success"><i data-lucide="check" width="13" height="13"></i> 通过</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if item.errors %}
+                            <span class="c-tertiary">不导入</span>
+                            {% elif item.dup.is_dup %}
+                            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                                <input type="checkbox" name="decision_{{ item.n }}" value="import">
+                                <span>仍然导入</span>
+                            </label>
+                            {% else %}
+                            <span style="color:var(--color-success,#2da44e);">导入</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <p style="font-size:0.78rem;color:var(--color-text-tertiary);margin-top:var(--space-sm);">
+            重复行默认<strong>跳过</strong>（不创建新单）；如确认要重复录入，勾选「仍然导入」。
+            确认后逐行写入：某行失败不影响其他行（失败原因见导入报告），重传同一文件时已导入的行会被重复检测自动跳过。
+        </p>
+
+        <div style="display:flex;justify-content:space-between;gap:var(--space-sm);margin-top:var(--space-md);">
+            <button type="button" class="btn btn-secondary btn-sm"
+                    hx-post="/import/orders/remap"
+                    hx-target="#import-panel"
+                    hx-swap="innerHTML"
+                    hx-vals='{"token": "{{ token }}"}'>上一步</button>
+            <button type="submit" class="btn btn-primary btn-sm"
+                    onclick="return confirm('确认导入 {{ summary.ok }} 行（另有 {{ summary.dup }} 行重复默认跳过、{{ summary.error }} 行错误不导入）？');">
+                确认导入
+            </button>
+        </div>
+    </form>
+</div>

@@ -1,0 +1,225 @@
+{# Spec 64 卡 280：系统设置面板——由原 settings_system.html 抽出，供设置页第 4 tab 内联使用。
+   面板位于主表单 #settings-form 之外，自带 #settings-system-form（部分键更新语义，
+   active_panel=system 使保存后回跳到本标签）。
+   Spec 65 卡 283：移除本面板「保存」按钮，全页统一由顶部「保存设置」按当前 tab 分发提交。 #}
+{% if data_recovery_needed %}
+<div class="card" style="margin-bottom:var(--space-md);border:1px solid var(--color-danger);">
+    <div class="card-header c-danger"><i data-lucide="triangle-alert" width="15" height="15"></i> 数据恢复建议</div>
+    <div class="card-body">
+        <p style="font-size:0.85rem;margin:0 0 var(--space-sm);">检测到数据库为空，但存在历史备份。如果您之前使用过本工具，数据可能因程序目录变更而丢失，建议立即从备份恢复。</p>
+        <button class="btn btn-danger btn-sm" onclick="document.getElementById('backup-card').scrollIntoView({behavior:'smooth'})">查看备份</button>
+    </div>
+</div>
+{% endif %}
+<div class="card mb-md">
+    <div class="card-header has-tip">重启应用<span class="tip-trigger">?<span class="header-tip">在启动器窗口中点击「重启服务」按钮即可重启。</span></span></div>
+    <div class="card-body">
+        <div style="display:flex;align-items:center;gap:var(--space-sm);padding:10px 14px;background:var(--color-bg);border-radius:var(--radius-sm);">
+            <div class="flex-1">
+                <div style="font-weight:600;font-size:0.88rem;">打开程序目录</div>
+                <div class="hint">手动双击 exe 或运行 launcher.py</div>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="openAppFolder()">打开</button>
+        </div>
+    </div>
+</div>
+<form id="settings-system-form" method="POST" action="/settings" hx-boost="false">
+    <input type="hidden" name="active_panel" value="system">
+    <!-- 开关卡片的勾选状态经此 hidden 字段提交（沿用 feed_enabled 范式） -->
+    <input type="hidden" name="feed_enabled" id="feed-enabled-input" value="{{ all_settings.get('feed_enabled', '0') }}">
+    <!-- Spec 64 卡 281：「尾款台账」已迁至设置页「订单属性」tab 末尾，随主表单提交 -->
+
+    <!-- Spec 58 阶段 3：回收站保留天数（0 = 永久保留，仅手动清除） -->
+    <div class="card mb-md">
+        <div class="card-header has-tip">回收站<span class="tip-trigger">?<span class="header-tip">删除的订单进入回收站，不计入任何统计，可随时恢复。保留天数设为 0 = 永久保留（仅手动彻底删除）；设为 N 天后，删除超过 N 天的订单将在下次启动应用时自动彻底清除（物理删除，不可恢复）。</span></div>
+        <div class="card-body">
+            <label style="display:flex;align-items:center;gap:8px;">
+                <span style="min-width:7.5em;">保留天数</span>
+                <input type="number" name="recycle_bin_retention_days" min="0" step="1" style="width:6em;"
+                       value="{{ all_settings.get('recycle_bin_retention_days', '0') }}">
+                <span class="hint" title="0 = 永久保留（仅手动彻底删除）；N = 删除超过 N 天的订单在下次启动应用时自动彻底清除（物理删除，不可恢复）">天（0 = 永久保留）</span>
+            </label>
+            <p style="font-size:0.78rem;color:var(--color-text-tertiary);margin:8px 0 0;">
+                自动清理只影响回收到期订单，正在使用的订单不受影响；清理记录见「日志文件夹」。
+            </p>
+        </div>
+    </div>
+
+    <!-- Spec20 卡 86：日历订阅（ICS feed）｜Spec 28 D7/T28.20-23：details 默认折叠，summary 内置开关（免展开切换）；步骤条 + 双版本 URL + 国内 App 指引 -->
+    <details class="card feed-card mb-md">
+        <summary class="card-header feed-summary has-tip" style="display:flex;align-items:center;gap:6px;">
+            <span class="feed-caret" aria-hidden="true"></span>日历订阅<span class="tip-trigger">?<span class="header-tip">把排单表里的截止日期/排期同步到手机日历。开启后保存设置即生效，订阅地址复制到日历 App 即可。</span></span>
+            <!-- 开关置于 summary：input 为 interactive content，点击勾选不触发折叠（HTML 规范）；状态经 form 内 hidden 字段提交 -->
+            <span style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-weight:normal;font-size:0.75rem;color:var(--color-text-tertiary);">
+                <input type="checkbox" id="feed-enabled-checkbox" value="1" class="w-auto" onclick="event.stopPropagation()"
+                       onchange="document.getElementById('feed-enabled-input').value = this.checked ? '1' : '0'; if (this.checked) showToast('已开启，点击顶部「保存设置」后生效', 'info');"
+                       {% if all_settings.get('feed_enabled', '0') == '1' %}checked{% endif %}>
+                启用
+            </span>
+        </summary>
+        <div class="card-body">
+            <!-- T28.21 步骤条（纯 HTML+CSS flex） -->
+            <div class="feed-steps">
+                <span class="fs-step">① 开启订阅</span><span class="fs-arrow">→</span>
+                <span class="fs-step">② 复制地址</span><span class="fs-arrow">→</span>
+                <span class="fs-step">③ 粘贴到日历 App</span><span class="fs-arrow">→</span>
+                <span class="fs-step">④ 自动同步</span>
+            </div>
+            <div style="font-size:0.75rem;color:var(--color-text-tertiary);margin-bottom:var(--space-sm);">开启后提供 ICS 订阅地址（局域网 1097 端口），点击顶部「保存设置」生效。</div>
+            {% if all_settings.get('feed_token') %}
+            <div style="margin-bottom:var(--space-sm);padding:var(--space-sm);background:var(--color-bg);border-radius:var(--radius-sm);">
+                <label style="font-size:0.82rem;font-weight:600;display:block;margin-bottom:4px;">订阅地址（http）</label>
+                <div style="display:flex;gap:6px;align-items:center;">
+                    <input type="text" id="feed-url-input" value="{{ feed_url }}" readonly style="flex:1;font-size:0.78rem;font-family:monospace;padding:4px 8px;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text);user-select:all;">
+                    <button type="button" class="btn btn-secondary btn-sm nowrap" onclick="copyFeedUrl()">复制</button>
+                </div>
+                <div style="font-size:0.72rem;color:var(--color-text-tertiary);margin-top:3px;">
+                    地址含访问令牌，勿外传；若显示 <code>&lt;电脑IP&gt;</code> 请手动替换为本机局域网 IP
+                </div>
+            </div>
+            <div class="mb-sm">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="rotateFeedToken()">重新生成令牌</button>
+                <span style="font-size:0.72rem;color:var(--color-text-tertiary);margin-left:6px;">旧订阅地址会立即失效，需在日历 App 中重新添加</span>
+            </div>
+            {% else %}
+            <div style="font-size:0.78rem;color:var(--color-text-tertiary);padding:var(--space-sm);background:var(--color-bg);border-radius:var(--radius-sm);margin-bottom:var(--space-sm);">
+                尚未启用：勾选上方开关并点击「保存设置」后自动生成订阅地址。
+            </div>
+            {% endif %}
+            <div style="font-size:0.75rem;color:var(--color-text-tertiary);line-height:1.7;">
+                <div>· 苹果日历（iOS）：设置 → 日历 → 账户 → 添加账户 → 其他 → 添加已订阅日历，粘贴 http:// 地址；打开日历 App 即会拉取，最长间隔约 1 小时</div>
+                <div>· 苹果日历（Mac）：日历 App → 文件 → 新建订阅日历，粘贴 http:// 地址；右键本日历 → 显示简介 → 自动刷新可调至「每 5 分钟」，⌘R 立即刷新</div>
+                <div>· 华为/小米日历：日历 App → 设置 → 订阅日历 → 通过 URL 添加（部分机型不支持 URL 订阅）</div>
+                <div>· 日历名旁出现 ⚠ 警告图标 = 订阅地址不可达（多为电脑 IP 变化），在日历 App 中删除后重新订阅即可</div>
+                <div>· Windows 防火墙首次弹窗请选择「允许访问」，否则手机无法拉取订阅</div>
+                <div>· 开启即时生效；<b>关闭需重启应用后生效</b></div>
+                <div>· 订阅地址在局域网内可被同网段设备访问，请勿在公共 Wi-Fi 下开启</div>
+            </div>
+        </div>
+    </details>
+</form>
+
+<!-- P22b 数据备份与恢复 -->
+<div class="card mb-md" id="backup-card">
+    <div class="card-header">数据备份与恢复<span id="backup-count" style="font-size:0.75rem;color:var(--color-text-tertiary);font-weight:normal;margin-left:auto;">共 {{ backup_count }} 份备份</span></div>
+    <div class="card-body">
+        <div style="font-size:0.78rem;color:var(--color-text-tertiary);margin-bottom:var(--space-sm);user-select:all;font-family:monospace;word-break:break-all;">{{ db_path }}</div>
+        <!-- 备份位置设置 -->
+        <div style="margin-bottom:var(--space-sm);padding:var(--space-sm);background:var(--color-bg);border-radius:var(--radius-sm);">
+            <label style="font-size:0.82rem;font-weight:600;display:block;margin-bottom:4px;">备份位置</label>
+            <div style="display:flex;gap:6px;align-items:center;">
+                <input type="text" id="backup-dir-input" value="{{ backup_dir }}" placeholder="{{ default_backup_dir }}" style="flex:1;font-size:0.78rem;font-family:monospace;padding:4px 8px;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text);">
+                <button class="btn btn-secondary btn-sm nowrap" onclick="saveBackupDir()">保存路径</button>
+            </div>
+            <div style="font-size:0.72rem;color:var(--color-text-tertiary);margin-top:3px;">留空恢复默认位置；路径必须存在且可写</div>
+        </div>
+        <div class="mb-sm">
+            <button class="btn btn-secondary btn-sm" onclick="createBackup()">立即备份</button>
+        </div>
+        <div id="backup-list" style="font-size:0.85rem;">
+            <div style="color:var(--color-text-tertiary);padding:var(--space-sm);">加载中…</div>
+        </div>
+    </div>
+</div>
+<!-- Spec 66 完整数据迁移（跨设备无损搬运订单+图片） -->
+<div class="card mb-md">
+    <div class="card-header has-tip">完整数据迁移<span class="tip-trigger">?<span class="header-tip">换电脑或换设备时，用迁移包把「订单数据 + 全部图片」整体搬运。导出得到单个 .oimimo 文件；在新设备导入即可无损恢复。覆盖导入会替换当前数据，合并导入会把迁移包订单追加到当前数据。</span></span></div>
+    <div class="card-body">
+        <p style="font-size:0.82rem;color:var(--color-text-secondary);margin:0 0 var(--space-sm);">换设备用这个：迁移包包含订单、客户、收款流水与全部图片（原图/预览/缩略图）。</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" onclick="exportMigrationPackage()">导出迁移包</button>
+            <button class="btn btn-primary btn-sm" onclick="document.getElementById('migration-file-input').click()">导入迁移包</button>
+            <input type="file" id="migration-file-input" accept=".oimimo" style="display:none;" onchange="onMigrationFileSelected(this)">
+        </div>
+        <div id="migration-result" class="note-text" style="margin-top:6px;"></div>
+    </div>
+</div>
+<!-- Spec 67 使用习惯（主题/颜色/看板顺序/自定义设置，独立备份） -->
+<div class="card mb-md">
+    <div class="card-header has-tip">使用习惯<span class="tip-trigger">?<span class="header-tip">单独备份「使用习惯」——主题颜色、看板顺序与折叠、筛选偏好、字号、快捷键、自定义来源与类别等，不含订单数据。换设备时可只迁移习惯、不动数据。</span></span></div>
+    <div class="card-body">
+        <p style="font-size:0.82rem;color:var(--color-text-secondary);margin:0 0 var(--space-sm);">导出得到单个 .oimimo-prefs 文件，包含主题、颜色、看板顺序与各类自定义设置。</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" onclick="exportPreferences()">导出使用习惯</button>
+            <button class="btn btn-primary btn-sm" onclick="document.getElementById('prefs-file-input').click()">导入使用习惯</button>
+            <input type="file" id="prefs-file-input" accept=".oimimo-prefs" style="display:none;" onchange="onPrefsFileSelected(this)">
+        </div>
+    </div>
+</div>
+<div class="card mb-md">
+    <div class="card-header">前端错误日志<button class="btn btn-ghost btn-sm" onclick="clearErrorLogs()" style="font-size:0.75rem;margin-left:auto;">清空日志</button></div>
+    <div class="card-body p-0">
+        <div id="error-log-viewer" style="max-height:400px;overflow-y:auto;"></div>
+        <div id="error-log-empty" class="empty-state" style="padding:var(--space-lg);"><div class="empty-state-text">暂无错误记录</div></div>
+    </div>
+</div>
+<!-- Spec 30 D8：图片文件维护（孤立图片清理） -->
+<div class="card mb-md">
+    <div class="card-header">图片文件维护</div>
+    <div class="card-body">
+        <p style="font-size:0.82rem;color:var(--color-text-secondary);margin:0 0 var(--space-sm);">扫描 uploads 目录，清理数据库中已不存在的孤立图片文件（仅删除 original_/preview_/thumb_ 命名模式的文件）。</p>
+        <div style="display:flex;align-items:center;gap:var(--space-sm);">
+            <button class="btn btn-ghost btn-sm" onclick="cleanupOrphanImages(this)">清理孤立图片文件</button>
+            <span id="cleanup-result" class="note-text"></span>
+        </div>
+    </div>
+</div>
+<!-- #41 关于与更新 -->
+<div class="card mb-md">
+    <div class="card-header">关于与更新</div>
+    <div class="card-body">
+        <div style="display:flex;align-items:center;gap:var(--space-sm);padding:10px 14px;background:var(--color-bg);border-radius:var(--radius-sm);">
+            <div class="flex-1">
+                <div style="font-weight:600;font-size:0.88rem;">oimimo scheduler v{{ APP_VERSION }}</div>
+                <div id="update-check-result" style="font-size:0.78rem;color:var(--color-text-tertiary);margin-top:2px;">点击右侧按钮检测是否有新版本</div>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="checkForUpdate(true)">检查更新</button>
+        </div>
+        <div style="margin-top:var(--space-sm);font-size:0.75rem;color:var(--color-text-tertiary);">
+            项目主页：<a href="https://github.com/{{ GITHUB_REPO }}" target="_blank" rel="noopener" class="c-info">github.com/{{ GITHUB_REPO }}</a>
+            · 每次启动时自动检测一次，发现新版以提醒形式通知，不会自动下载
+        </div>
+    </div>
+</div>
+<!-- Spec 99 卡 422：危险区——恢复默认设置（位于 #settings-system-form 之外，避免 form 嵌套） -->
+<div class="card mb-md settings-danger">
+    <div class="card-header has-tip">危险区<span class="tip-trigger">?<span class="header-tip">主题、颜色、外观、AI、订单属性等全部回到出厂默认；订单与客户数据不受影响，操作不可撤销。</span></span></div>
+    <div class="card-body">
+        <form method="POST" action="/settings/reset" class="d-inline"
+              onsubmit="return confirm('确定要恢复默认设置吗？这将重置主题、选项列表等配置为出厂值。订单和客户数据不受影响。')">
+            <button class="btn btn-danger">恢复默认</button>
+        </form>
+    </div>
+</div>
+<!-- R3 意见反馈：小入口（右对齐小号 ghost，不做成卡片） -->
+<div style="text-align:right;margin-top:2px;">
+    <button class="btn btn-ghost btn-sm hint" onclick="openFeedbackModal()"><i data-lucide="message-circle" width="13" height="13"></i> 意见反馈</button>
+</div>
+
+<!-- R3 意见反馈弹窗（遮罩点击关闭） -->
+<div id="feedback-modal" style="display:none;position:fixed;inset:0;background:rgba(15,15,15,0.4);z-index:2000;align-items:center;justify-content:center;" onclick="if(event.target===this)closeFeedbackModal()">
+    <div class="card" style="width:360px;max-width:90vw;">
+        <div class="card-body" style="text-align:center;">
+            <img src="{{ url_for('static', filename='logo.png') }}" alt="logo" style="width:48px;height:48px;border-radius:12px;margin-bottom:8px;">
+            <div style="font-weight:600;font-size:1rem;margin-bottom:4px;">给开发者提建议</div>
+            <p style="font-size:0.78rem;color:var(--color-text-tertiary);margin-bottom:var(--space-md);">使用中遇到 bug 或有功能想法，欢迎通过以下方式联系我</p>
+            <div style="display:flex;flex-direction:column;gap:var(--space-sm);text-align:left;">
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--color-bg);border-radius:var(--radius-sm);">
+                    <div><div style="font-weight:500;font-size:0.85rem;">QQ</div><div style="font-size:0.75rem;color:var(--color-text-tertiary);">2545438719</div></div>
+                    <button class="btn btn-secondary btn-sm" onclick="copyFeedbackContact('2545438719')">复制</button>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--color-bg);border-radius:var(--radius-sm);">
+                    <div><div style="font-weight:500;font-size:0.85rem;">邮箱</div><div style="font-size:0.75rem;color:var(--color-text-tertiary);">oimimoxhs@163.com</div></div>
+                    <button class="btn btn-secondary btn-sm" onclick="copyFeedbackContact('feedback@example.com')">复制</button>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--color-bg);border-radius:var(--radius-sm);">
+                    <div><div style="font-weight:500;font-size:0.85rem;">反馈问卷</div><div style="font-size:0.75rem;color:var(--color-text-tertiary);">在线填写，新标签打开</div></div>
+                    <a class="btn btn-secondary btn-sm" href="https://www.oimimo.cn/community" target="_blank" rel="noopener">打开</a>
+                </div>
+            </div>
+            <div class="mt-md">
+                <button class="btn btn-ghost btn-sm" onclick="closeFeedbackModal()">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>

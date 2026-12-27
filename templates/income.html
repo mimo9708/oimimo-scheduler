@@ -8,7 +8,7 @@
         <div>
             <h1 class="page-title">收入看板</h1>
         </div>
-        <div style="display:flex;gap:var(--space-sm);align-items:center;">
+        <div class="flex-gap-sm-c">
             <span style="font-size:0.85rem;color:var(--color-text-secondary);">年度：</span>
             <select onchange="updateParam('year', this.value)"
                     style="padding:7px 12px;border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:0.9rem;font-weight:600;background:var(--color-surface);cursor:pointer;">
@@ -39,7 +39,7 @@
       <div class="grid-stack-item-content">
         <section class="card dash-block" data-block-id="monthly-stats" data-module="monthly-stats" data-module-title="月度收入统计">
             <div class="card-header">
-                <span class="hint" title="Spec 26：按到账归属 · 净额（分期按笔到账，整单按排期月）">月度收入统计（已完成）</span>
+                <span class="hint" title="按到账归属 · 净额（分期按笔到账，整单按排期月）">月度收入统计（已完成）</span>
             </div>
             <div class="card-body"><div class="chart-container" style="cursor:pointer;"><canvas id="monthly-stats-chart"></canvas></div></div>
         </section>
@@ -49,7 +49,7 @@
       <div class="grid-stack-item-content">
         <section class="card dash-block" data-block-id="type-distribution" data-module="type-distribution" data-module-title="品类分布">
             <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;">
-                <span class="hint" title="已完成订单 · 悬停看应收(毛)/实收(净)">品类分布</span>
+                <span class="hint" title="已完成订单 · 悬停看应收(毛)/应收净额(净)">品类分布</span>
                 <select id="type-month-filter" style="padding:4px 8px;border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:0.78rem;background:var(--color-surface);cursor:pointer;">
                     <option value="">全年</option>
                     {% for m in range(1, 13) %}
@@ -67,7 +67,7 @@
       <div class="grid-stack-item-content">
         <section class="card dash-block" data-block-id="projected" data-module="projected" data-module-title="每月预计收入">
             <div class="card-header">
-                <span class="hint" title="Spec 26：待收部分按排单月 · 净额">每月预计收入（进行中）</span>
+                <span class="hint" title="待收部分按排单月 · 净额">每月预计收入（进行中）</span>
             </div>
             <div class="card-body"><div class="chart-container" style="cursor:pointer;"><canvas id="projected-chart"></canvas></div></div>
         </section>
@@ -76,8 +76,8 @@
     <div class="grid-stack-item" gs-id="top-customers" gs-x="7" gs-y="22" gs-w="5" gs-h="23" gs-min-w="3" gs-min-h="2">
       <div class="grid-stack-item-content">
         <section class="card dash-block" data-block-id="top-customers" data-module="top-customers" data-module-title="客户消费排名">
-            <div class="card-header"><span class="hint" title="仅统计已归档+已完成+已结算订单的实收金额">客户消费排名</span></div>
-            <div class="card-body" style="padding:0;">
+            <div class="card-header"><span class="hint" title="仅统计已归档+已完成+已结算订单的应收净额">客户消费排名</span></div>
+            <div class="card-body p-0">
                 {% if top_customers %}
                 <div class="table-container">
                     <table style="font-size:0.82rem;">
@@ -122,7 +122,7 @@
         <div class="stats-grid">
             <div class="stat-card stat-card-clickable"
                  onclick="openReceipt('income', '{{ selected_year }}年完成单明细', null, {year: {{ selected_year }}, from: '{{ selected_year }}-01-01', to: '{{ selected_year }}-12-31'})">
-                <div class="stat-card-label"><span class="hint" title="{{ selected_year }}年完成单 · 实收÷工时加权">年平均时薪</span></div>
+                <div class="stat-card-label"><span class="hint" title="{{ selected_year }}年完成单 · 应收净额÷工时加权">年平均时薪</span></div>
                 <div class="stat-card-value">{% if hourly_summary.year_rate is not none %}¥{{ "%.0f"|format(hourly_summary.year_rate) }}/h{% else %}—{% endif %}</div>
                 <div class="stat-card-label">{{ selected_year }} 年</div>
             </div>
@@ -173,6 +173,52 @@
         </section>
       </div>
     </div>
+
+    <!-- ═══ Spec 51（卡 236 / R05）工时统计与工作日换算 ═══
+         口径：完成单 + work_hours>0 + 未排除，**归属 completed_at（完成时间）**；
+         与上方「时薪统计」区分——时薪按排期月份（scheduled_end），工时按完成月份。 -->
+
+    <!-- 工时统计卡（4 卡合 1 块） -->
+    <div class="grid-stack-item" gs-id="work-hours-cards" gs-x="0" gs-y="115" gs-w="12" gs-h="7" gs-min-w="3" gs-min-h="2">
+      <div class="grid-stack-item-content">
+        <section class="dash-block" data-block-id="work-hours-cards" data-module="work-hours-cards" data-module-title="工时统计">
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-card-label"><span class="hint" title="统计范围：{{ selected_year }}年已填工时的完成单 · 归属完成时间（completed_at），与上方时薪的「排期月份」口径不同">{{ selected_year }}年总工时</span></div>
+                <div class="stat-card-value">{% if work_hours_summary and work_hours_summary.total_hours %}{{ work_hours_summary.total_hours }} h{% else %}—{% endif %}</div>
+                <div class="stat-card-label">实际投入</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-card-label"><span class="hint" title="总工时 ÷ 每工作日工时（{{ workday_hours if workday_hours else '未设置' }} h）">折算工作日</span></div>
+                <div class="stat-card-value">{% if work_hours_summary and work_hours_summary.workdays is not none %}{{ work_hours_summary.workdays }} 天{% else %}—{% endif %}</div>
+                <div class="stat-card-label">{% if workday_hours %}按 {{ workday_hours }} h/工作日{% else %}未设置工作日工时{% endif %}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-card-label"><span class="hint" title="计入工时统计的完成单数量">{{ selected_year }}年完成单</span></div>
+                <div class="stat-card-value">{% if work_hours_summary %}{{ work_hours_summary.order_count }} 单{% else %}—{% endif %}</div>
+                <div class="stat-card-label">单均 {% if work_hours_summary and work_hours_summary.avg_hours is not none %}{{ work_hours_summary.avg_hours }} h{% else %}—{% endif %}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-card-label"><span class="hint" title="预估工时合计 vs 实际工时合计">预估合计</span></div>
+                <div class="stat-card-value">{% if work_hours_summary and work_hours_summary.estimated_total %}{{ work_hours_summary.estimated_total }} h{% else %}—{% endif %}</div>
+                <div class="stat-card-label">实际 vs 预估</div>
+            </div>
+        </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- 月度工时 / 工作日趋势（全宽） -->
+    <div class="grid-stack-item" gs-id="work-hours-trend" gs-x="0" gs-y="122" gs-w="12" gs-h="20" gs-min-w="3" gs-min-h="2">
+      <div class="grid-stack-item-content">
+        <section class="card dash-block" data-block-id="work-hours-trend" data-module="work-hours-trend" data-module-title="月度工时趋势">
+        <div class="card-header">
+            <span class="hint" title="按完成月份归属（非排期月份）· 柱=工时，线=折算工作日 · 空月为 0">{{ selected_year }}年月度工时趋势</span>
+        </div>
+        <div class="card-body"><div class="chart-container" style="max-height:320px;"><canvas id="work-hours-trend-chart"></canvas></div></div>
+        </section>
+      </div>
+    </div>
     {% endif %}
 
     </div><!-- /.dash-grid -->
@@ -182,275 +228,30 @@
 
 {% block scripts %}
 <script>
-// 更新单个 URL 参数
-function updateParam(key, value) {
-    var url = new URL(window.location.href);
-    url.searchParams.set(key, value);
-    window.location.href = url.toString();
-}
-
-(function() {
-    // 卡 156：boosted 重进本页时旧 canvas 已随旧 DOM 移除，但 Chart.js 实例仍挂 registry。
-    // getChart 按 canvas 元素身份匹配（新 canvas 匹配不到旧实例），故直接遍历 registry 销毁——
-    // 本页为唯一 Chart 使用页，旧实例全部属于已移除 DOM，销毁无风险
-    if (typeof Chart !== 'undefined' && Chart.instances) {
-        Object.keys(Chart.instances).forEach(function(k) {
-            try { Chart.instances[k].destroy(); } catch (e) {}
-        });
-    }
-
-    var selectedYear = {{ selected_year }};
-    // P20a：主题样式件（金额 tooltip/ticks/数据标签统一自 app.js chartTheme）
-    var theme = chartTheme();
-
-    // 图表点击处理：获取月份并打开小票
-    function chartPointClick(metric, label) {
-        return function(evt, elements) {
-            if (!elements || !elements.length) return;
-            var idx = elements[0].index;
-            var month = idx + 1; // 索引从0开始，月份从1开始
-            openReceipt(metric, label, null, {year: selectedYear, month: month});
-        };
-    }
-
-    // 月度收入统计（主色暂保留硬编码传入，见任务卡 63：保证首版零视觉回归）
-    new Chart(document.getElementById('monthly-stats-chart').getContext('2d'), {
-        type: 'line',
-        data: {
-            labels: {{ monthly_stats|map(attribute='month')|list|tojson }},
-            datasets: [{
-                label: '实收',
-                data: {{ monthly_stats|map(attribute='income')|list|tojson }},
-                borderColor: '#2a78d6', backgroundColor: 'rgba(42,120,214,0.08)',
-                fill: true, tension: 0.3, pointRadius: 4, pointHoverRadius: 7, pointBackgroundColor: '#2a78d6',
-            }]
-        },
-        options: {
-            responsive: true, maintainAspectRatio: false,
-            layout: { padding: { top: 16 } },
-            onClick: chartPointClick('monthly_income', '实收明细'),
-            plugins: {
-                legend: { display: false },
-                tooltip: theme.moneyTooltip
-            },
-            scales: { y: { beginAtZero: true, ticks: theme.moneyTicks } }
-        },
-        plugins: [makeDatalabels()]
-    });
-
-    // 预计收入
-    new Chart(document.getElementById('projected-chart').getContext('2d'), {
-        type: 'line',
-        data: {
-            labels: {{ monthly_projected|map(attribute='month')|list|tojson }},
-            datasets: [{
-                label: '预计',
-                data: {{ monthly_projected|map(attribute='projected')|list|tojson }},
-                borderColor: '#eda100', backgroundColor: 'rgba(237,161,0,0.08)',
-                fill: true, tension: 0.3, pointRadius: 4, pointHoverRadius: 7, pointBackgroundColor: '#eda100',
-                borderDash: [6, 3],
-            }]
-        },
-        options: {
-            responsive: true, maintainAspectRatio: false,
-            layout: { padding: { top: 16 } },
-            onClick: chartPointClick('monthly_projected', '预计收入明细'),
-            plugins: {
-                legend: { display: false },
-                tooltip: theme.moneyTooltip
-            },
-            scales: { y: { beginAtZero: true, ticks: theme.moneyTicks } }
-        },
-        plugins: [makeDatalabels()]
-    });
-
-    // 年累进
-    new Chart(document.getElementById('cumulative-chart').getContext('2d'), {
-        type: 'line',
-        data: {
-            labels: {{ cumulative_income|map(attribute='month')|list|tojson }},
-            datasets: [{
-                label: '累计',
-                data: {{ cumulative_income|map(attribute='cumulative')|list|tojson }},
-                borderColor: '#008300', backgroundColor: 'rgba(0,131,0,0.08)',
-                fill: true, tension: 0.3, pointRadius: 4, pointBackgroundColor: '#008300',
-            }]
-        },
-        options: {
-            responsive: true, maintainAspectRatio: false,
-            layout: { padding: { top: 16 } },
-            plugins: {
-                legend: { display: false },
-                tooltip: theme.moneyTooltip
-            },
-            scales: { y: { beginAtZero: true, ticks: theme.moneyTicks } }
-        },
-        plugins: [makeDatalabels()]
-    });
-
-    // 品类分布甜甜圈
-    // #43：颜色与日历「品类」着色同源（设置页可配，键 cal_commission_*），未配色品类回退循环色
-    // P20a：取色逻辑（8 色循环 + 透明度变体）已迁移至 app.js seriesColors
-    var COMMISSION_COLORS = {{ commission_colors|tojson }};
-    var SOURCE_COLORS = {{ source_colors|tojson }};
-    // Spec35 D2：显示用 label，配色查找用 code（COMMISSION_COLORS 的键是 cmt_*），两者必须分开取
-    var TYPE_CODES = {{ type_distribution|map(attribute='commission_type')|list|tojson }};
-    var typeChart = new Chart(document.getElementById('type-chart').getContext('2d'), {
-        type: 'doughnut',
-        data: {
-            labels: {{ type_distribution|map(attribute='label')|list|tojson }},
-            datasets: [{
-                data: {{ type_distribution|map(attribute='cnt')|list|tojson }},
-                gross: {{ type_distribution|map(attribute='gross')|list|tojson }},
-                net: {{ type_distribution|map(attribute='net')|list|tojson }},
-                backgroundColor: seriesColors(TYPE_CODES, COMMISSION_COLORS),
-                borderWidth: 2, borderColor: '#fff',
-            }]
-        },
-        options: {
-            responsive: true, maintainAspectRatio: false,
-            plugins: {
-                legend: { position: 'bottom', labels: { padding: 12, usePointStyle: true, font: { size: 11 } } },
-                tooltip: { callbacks: { label: function(ctx) {
-                    var total = ctx.dataset.data.reduce(function(a,b){return a+b;},0);
-                    var d = ctx.dataset;
-                    var line = ctx.label + ': ' + ctx.raw + ' 单 (' + (total ? Math.round(ctx.raw/total*100) : 0) + '%)';
-                    return [line, '应收(毛) ¥' + (d.gross[ctx.dataIndex]||0).toFixed(0), '实收(净) ¥' + (d.net[ctx.dataIndex]||0).toFixed(0)];
-                }}}
-            }
-        }
-    });
-
-    // 月份筛选器 — AJAX 刷新品类分布
-    document.getElementById('type-month-filter').addEventListener('change', function() {
-        var month = this.value;
-        var url = '/api/income/type-distribution?year=' + selectedYear;
-        if (month) url += '&month=' + month;
-        fetch(url).then(function(r) { return r.json(); }).then(function(data) {
-            typeChart.data.labels = data.map(function(d) { return d.label; });
-            TYPE_CODES = data.map(function(d) { return d.commission_type; });
-            typeChart.data.datasets[0].data = data.map(function(d) { return d.cnt; });
-            typeChart.data.datasets[0].gross = data.map(function(d) { return d.gross; });
-            typeChart.data.datasets[0].net = data.map(function(d) { return d.net; });
-            typeChart.data.datasets[0].backgroundColor = seriesColors(TYPE_CODES, COMMISSION_COLORS);  // #43：按品类配置取色，类别集变化时同步重建（Spec35 D2：键为 code）
-            typeChart.update();
-        });
-    });
-
-    // Set chart heights（为数据标签预留顶部空间）
-    document.getElementById('cumulative-chart').parentElement.style.height = '350px';
-    document.getElementById('type-chart').parentElement.style.height = '280px';
-    document.getElementById('monthly-stats-chart').parentElement.style.height = '350px';
-    document.getElementById('projected-chart').parentElement.style.height = '330px';
-
-    {% if hourly_summary %}
-    // ═══ P20e 时薪图表（开关关闭时整组不渲染） ═══
-    var hourlyTrend = {{ hourly_trend|tojson }};
-    var hourlyByType = {{ hourly_by_type|tojson }};
-    var hourlyBySource = {{ hourly_by_source|tojson }};
-
-    // 月度时薪趋势：实线加权时薪 + 虚线近3月滑动平均（空月断开不连线）
-    var hourlyRates = hourlyTrend.map(function(d) { return d.rate; });
-    var hourlyAvg3 = hourlyRates.map(function(r, i) {
-        if (r === null) return null;
-        var win = [];
-        for (var j = Math.max(0, i - 2); j <= i; j++) { if (hourlyRates[j] !== null) win.push(hourlyRates[j]); }
-        return win.length ? Math.round(win.reduce(function(a, b) { return a + b; }, 0) / win.length * 10) / 10 : null;
-    });
-    new Chart(document.getElementById('hourly-trend-chart').getContext('2d'), {
-        type: 'line',
-        data: {
-            labels: hourlyTrend.map(function(d) { return d.month; }),
-            datasets: [{
-                label: '加权时薪',
-                data: hourlyRates,
-                borderColor: '#8b5cf6', backgroundColor: 'rgba(139,92,246,0.08)',
-                fill: true, tension: 0.3, pointRadius: 4, pointHoverRadius: 7, pointBackgroundColor: '#8b5cf6',
-                spanGaps: false,
-            }, {
-                label: '近3月平均',
-                data: hourlyAvg3,
-                borderColor: '#8b5cf6', borderDash: [6, 3], pointRadius: 0,
-                fill: false, tension: 0.3, spanGaps: false,
-            }]
-        },
-        options: {
-            responsive: true, maintainAspectRatio: false,
-            layout: { padding: { top: 16 } },
-            onClick: chartPointClick('monthly_income', '当月完成单明细'),
-            plugins: {
-                legend: { display: false },
-                tooltip: { callbacks: { label: function(ctx) {
-                    var d = hourlyTrend[ctx.dataIndex];
-                    if (ctx.datasetIndex === 1) return '近3月平均 ¥' + ctx.raw + '/h';
-                    return ['加权时薪 ¥' + Math.round(ctx.raw) + '/h', d.count + ' 单 · ' + d.hours + ' h'];
-                }}}
-            },
-            scales: { y: { beginAtZero: true, ticks: { callback: function(v) { return '¥' + v; } } } }
-        }
-    });
-
-    // 品类 / 来源时薪横向条形图（tooltip 附样本单数与总工时）
-    function hourlyBarTooltip(getData) {
-        return { callbacks: { label: function(ctx) {
-            var d = getData()[ctx.dataIndex];
-            return '¥' + Math.round(d.rate) + '/h · ' + d.count + ' 单 · ' + d.hours + ' h';
-        }}};
-    }
-    var curTypeData = hourlyByType;
-    var hourlyTypeChart = new Chart(document.getElementById('hourly-type-chart').getContext('2d'), {
-        type: 'bar',
-        data: {
-            labels: hourlyByType.map(function(d) { return d.name; }),
-            datasets: [{
-                data: hourlyByType.map(function(d) { return d.rate; }),
-                backgroundColor: seriesColors(hourlyByType.map(function(d) { return d.code; }), COMMISSION_COLORS),
-                borderRadius: 4,
-            }]
-        },
-        options: {
-            indexAxis: 'y',
-            responsive: true, maintainAspectRatio: false,
-            plugins: { legend: { display: false }, tooltip: hourlyBarTooltip(function() { return curTypeData; }) },
-            scales: { x: { beginAtZero: true, ticks: { callback: function(v) { return '¥' + v; } } } }
-        }
-    });
-    new Chart(document.getElementById('hourly-source-chart').getContext('2d'), {
-        type: 'bar',
-        data: {
-            labels: hourlyBySource.map(function(d) { return d.name; }),
-            datasets: [{
-                data: hourlyBySource.map(function(d) { return d.rate; }),
-                backgroundColor: seriesColors(hourlyBySource.map(function(d) { return d.code; }), SOURCE_COLORS),
-                borderRadius: 4,
-            }]
-        },
-        options: {
-            indexAxis: 'y',
-            responsive: true, maintainAspectRatio: false,
-            plugins: { legend: { display: false }, tooltip: hourlyBarTooltip(function() { return hourlyBySource; }) },
-            scales: { x: { beginAtZero: true, ticks: { callback: function(v) { return '¥' + v; } } } }
-        }
-    });
-
-    // 月份筛选器 — AJAX 刷新品类时薪
-    document.getElementById('hourly-type-month-filter').addEventListener('change', function() {
-        var month = this.value;
-        var url = '/api/income/hourly-type-distribution?year=' + selectedYear;
-        if (month) url += '&month=' + month;
-        fetch(url).then(function(r) { return r.json(); }).then(function(data) {
-            curTypeData = data;
-            hourlyTypeChart.data.labels = data.map(function(d) { return d.name; });
-            hourlyTypeChart.data.datasets[0].data = data.map(function(d) { return d.rate; });
-            hourlyTypeChart.data.datasets[0].backgroundColor = seriesColors(data.map(function(d) { return d.code; }), COMMISSION_COLORS);
-            hourlyTypeChart.update();
-        });
-    });
-
-    document.getElementById('hourly-trend-chart').parentElement.style.height = '350px';
-    document.getElementById('hourly-type-chart').parentElement.style.height = '280px';
-    document.getElementById('hourly-source-chart').parentElement.style.height = '280px';
-    {% endif %}
-})();
+// Spec 54（卡 243）：收入页逻辑已迁 static/js/stats.js（incomePageInit）。
+// Jinja 渲染数据经 __pageConfig 传递（map 表达式在模板侧做数据整形）；
+// 页面初始化经 __pageInit 转调（app.js runPageInit 统一入口，三路径）。
+window.__pageConfig = {
+    selected_year: {{ selected_year|tojson }},
+    monthly_stats_labels: {{ monthly_stats|map(attribute='month')|list|tojson }},
+    monthly_stats_income: {{ monthly_stats|map(attribute='income')|list|tojson }},
+    monthly_projected_labels: {{ monthly_projected|map(attribute='month')|list|tojson }},
+    monthly_projected_projected: {{ monthly_projected|map(attribute='projected')|list|tojson }},
+    cumulative_labels: {{ cumulative_income|map(attribute='month')|list|tojson }},
+    cumulative_data: {{ cumulative_income|map(attribute='cumulative')|list|tojson }},
+    commission_colors: {{ commission_colors|tojson }},
+    source_colors: {{ source_colors|tojson }},
+    type_codes: {{ type_distribution|map(attribute='commission_type')|list|tojson }},
+    type_labels: {{ type_distribution|map(attribute='label')|list|tojson }},
+    type_cnt: {{ type_distribution|map(attribute='cnt')|list|tojson }},
+    type_gross: {{ type_distribution|map(attribute='gross')|list|tojson }},
+    type_net: {{ type_distribution|map(attribute='net')|list|tojson }},
+    hourly_trend: {{ hourly_trend|tojson }},
+    hourly_by_type: {{ hourly_by_type|tojson }},
+    hourly_by_source: {{ hourly_by_source|tojson }},
+    hourly_summary: {{ hourly_summary|tojson }},
+    monthly_work_hours: {{ monthly_work_hours|tojson }},
+};
+window.__pageInit = function () { incomePageInit(); };
 </script>
 {% endblock %}

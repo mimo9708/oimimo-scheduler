@@ -1,0 +1,66 @@
+{# Spec 44 阶段 2：排期分区公共片段（五套订单/模板表单共用，A02）。
+   入参：
+     F              — 值来源（None/dict/Row）
+     PFX            — 元素 id 前缀
+     PAGE_DEADLINE  — 是否渲染页面截稿日（默认 true）
+     DEADLINE_FIRST — 截稿日在 start/days/end 行之前（form.html）还是之后（modal/tpl）
+     DRAWER         — 弹窗版式（历史参数名）：row-3 只放 start/days，end 与备注（NOTES）同行——
+                      保持编辑弹窗既有双栏布局，备注不再由调用方单独渲染
+     NOTES          — 备注值（DRAWER 模式渲染进行内；其余表单备注在各自位置自行渲染）
+     GROUP          — schedule-group 外壳（modal：标题「排期信息」）
+   日期类型检测统一「值含 T → datetime-local，否则 date」；交付天数输入无 name 不提交，
+   由 initDeliveryDays 消费（app.js Spec 39）；截稿截止徽标走 _days_remaining_badge.html
+   （需要上下文 order，无 order 时自动不渲染）。 #}
+{% set _v = F if F is defined and F else None %}
+{% set _deadline = PAGE_DEADLINE is not defined or PAGE_DEADLINE %}
+{% set _deadline_first = DEADLINE_FIRST is defined and DEADLINE_FIRST %}
+{% set _drawer = DRAWER is defined and DRAWER %}
+{% if GROUP is defined and GROUP %}
+<div class="schedule-group mt-md">
+    <div class="schedule-group-title">排期信息</div>
+{% endif %}
+{% if _deadline and _deadline_first %}
+<div class="form-group date-field">
+    <label for="{{ PFX }}-page-deadline">页面截稿日 <span style="font-weight:normal;color:var(--color-text-tertiary);font-size:0.7rem;">参考</span></label>
+    <input type="{{ 'datetime-local' if _v and _v.page_deadline and 'T' in _v.page_deadline else 'date' }}" name="page_deadline" id="{{ PFX }}-page-deadline" value="{{ _v.page_deadline if _v and _v.page_deadline else '' }}">
+</div>
+{% endif %}
+<div class="form-row-3">
+    <div class="form-group date-field">
+        <label for="{{ PFX }}-scheduled-start">排单开始</label>
+        <input type="{{ 'datetime-local' if _v and _v.scheduled_start and 'T' in _v.scheduled_start else 'date' }}" name="scheduled_start" id="{{ PFX }}-scheduled-start" value="{{ _v.scheduled_start if _v and _v.scheduled_start else '' }}">
+    </div>
+    <div class="form-group">
+        <label>交付天数 <span style="font-weight:normal;color:var(--color-text-tertiary);font-size:0.7rem;">设置后结束日自动推算</span></label>
+        <input type="number" data-delivery-days min="0" max="365" step="1" placeholder="天">
+    </div>
+    {% if not _drawer %}
+    <div class="form-group date-field">
+        <label for="{{ PFX }}-scheduled-end">排单截止{% set input_id = PFX ~ '-scheduled-end' %}{% include "partials/_days_remaining_badge.html" with context %}</label>
+        <input type="{{ 'datetime-local' if _v and _v.scheduled_end and 'T' in _v.scheduled_end else 'date' }}" name="scheduled_end" id="{{ PFX }}-scheduled-end" value="{{ _v.scheduled_end if _v and _v.scheduled_end else '' }}">
+    </div>
+    {% endif %}
+</div>
+{% if _drawer %}
+<div class="form-row">
+    <div class="form-group date-field">
+        <label for="{{ PFX }}-scheduled-end">排单截止{% set input_id = PFX ~ '-scheduled-end' %}{% include "partials/_days_remaining_badge.html" with context %}</label>
+        <input type="{{ 'datetime-local' if _v and _v.scheduled_end and 'T' in _v.scheduled_end else 'date' }}" name="scheduled_end" id="{{ PFX }}-scheduled-end" value="{{ _v.scheduled_end if _v and _v.scheduled_end else '' }}">
+    </div>
+    {% if NOTES is defined and NOTES is not none %}
+    <div class="form-group">
+        <label>备注</label>
+        <textarea name="notes" rows="2">{{ NOTES }}</textarea>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+{% if _deadline and not _deadline_first %}
+<div class="form-group date-field mt-sm">
+    <label for="{{ PFX }}-page-deadline">页面截稿日 <span style="font-weight:normal;color:var(--color-text-tertiary);font-size:0.7rem;">参考</span></label>
+    <input type="{{ 'datetime-local' if _v and _v.page_deadline and 'T' in _v.page_deadline else 'date' }}" name="page_deadline" id="{{ PFX }}-page-deadline" value="{{ _v.page_deadline if _v and _v.page_deadline else '' }}">
+</div>
+{% endif %}
+{% if GROUP is defined and GROUP %}
+</div>
+{% endif %}

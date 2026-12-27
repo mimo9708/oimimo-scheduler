@@ -16,7 +16,7 @@
 | DDL状态 | {{ o.ddl_status|ddl_label }} |
 | 排期 | {{ o.scheduled_start.replace('T', ' ') if o.scheduled_start else '—' }} → {{ o.scheduled_end.replace('T', ' ') if o.scheduled_end else '—' }} |
 | 定金 / 尾款 | ¥{{ "%.2f"|format(o.deposit or 0) }} / ¥{{ "%.2f"|format(o.balance or 0) }} |
-| 收入 / 手续费 / 实收 | ¥{{ "%.2f"|format(o.income or 0) }} / ¥{{ "%.2f"|format(o.platform_fee or 0) }} / ¥{{ "%.2f"|format(o.actual_received or 0) }} |
+| 收入 / 手续费 / 应收净额 | ¥{{ "%.2f"|format(o.income or 0) }} / ¥{{ "%.2f"|format(o.platform_fee or 0) }} / ¥{{ "%.2f"|format(o.actual_received or 0) }} |
 | 收款状态 | {{ o.payment_status|payment_label }} |
 | 商用 | {{ '是' if o.is_commercial else '否' }} |
 | 复购 | {{ '是（第 %d 次）'|format(o.repeat_count) if o.is_repeat else '否' }} |

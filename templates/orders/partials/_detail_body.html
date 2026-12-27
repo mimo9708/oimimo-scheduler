@@ -1,0 +1,407 @@
+{# Spec 70：详情页内容区抽成 partial，供 order_detail 与显示方案预览路由共用（1:1 还原） #}
+{% set breadcrumb_title = order.project_name %}
+{# Spec 52（卡 238）：hidden = 详情页隐藏字段集合；未注入时视为空集（全显示） #}
+{% set hidden = detail_hidden or [] %}
+{# Spec 70 卡 312：分区顺序（display_scheme.sec_order）→ CSS order；老库默认 accept/work/pay #}
+{% set _sec_order = (display_scheme.sec_order if display_scheme is defined and display_scheme else ['accept', 'work', 'pay']) %}
+{# Spec 91：字段顺序（display_scheme.fields）→ kv-row 的 CSS order；缺省回落目录顺序 #}
+{% set _fields = (display_scheme.fields if display_scheme is defined and display_scheme and display_scheme.fields else { 'accept': [], 'work': [], 'pay': [] }) %}
+{% macro fld_order(sec, key) -%}{{ _fields.get(sec, []).index(key) if key in _fields.get(sec, []) else 999 }}{%- endmacro %}
+{# Spec 69 卡 308：详情页按原型 order-workflow-prototype.html 的结构 1:1 重排——
+   页头 / 接单信息 / 制作与排期（时间轴 + 工时 + 备注 + 作品图片）/ 价格与收款（应收净额 + 收款区块 + 费用调整） #}
+{% set is_platform = order.source in PLATFORM_CODES %}
+{% set is_installment = (order.payment_mode or 'simple') == 'installment' %}
+{% set _ps = order.payment_status %}
+{% set _dep_paid = _ps in RECEIVED_STATUSES %}
+{% set _bal_paid = _ps == 'settled' %}
+{% set _ps_class = {'settled': 'badge-success', 'deposit_paid': 'badge-warning'}.get(_ps, 'badge-neutral') %}
+{% from "partials/_stage_timeline.html" import stage_timeline %}
+
+{% from "partials/_wf_macros.html" import money, plan_badge %}
+
+
+<div class="wf" data-wf-page="detail">
+
+<div class="page-header">
+    <div>
+        <div class="eyebrow">订单 / #{{ order.id }}</div>
+        <h1>{{ order.project_name }}</h1>
+        {% if order.platform_url or (customer and 'customer' not in hidden) %}
+        <p class="subtitle">
+            {# 页头副标题只保留可点击的入口（隐藏「来源/客户」时页面上不得残留其标签） #}
+            {%- if customer and 'customer' not in hidden %}客户：<a href="/customers/{{ customer.id }}">{{ customer.name }}</a>{% endif -%}
+            {%- if order.platform_url %} · <a href="{{ order.platform_url }}" target="_blank" rel="noopener">打开原页面</a>{% endif -%}
+        </p>
+        {% endif %}
+    </div>
+    <div class="actions">
+        {% if in_recycle_bin %}
+        {# Spec 58：回收站中的订单——隐藏编辑/删除，提供恢复入口 #}
+        <button type="button" class="btn" onclick="restoreOrder({{ order.id }})">从回收站恢复</button>
+        <a href="/orders/recycle-bin" class="btn">前往回收站</a>
+        {% else %}
+        <a href="/orders/{{ order.id }}/edit" class="btn btn-primary">编辑订单</a>
+        {# 删除按钮只在有编辑入口时出现；提交走 htmx（hx-post → 回收站），确认文案与列表页一致 #}
+        <form hx-post="/orders/{{ order.id }}/delete" hx-confirm="确定删除 #{{ order.id }}？订单将进入回收站（不再计入统计），可随时恢复。" hx-target="body" class="wf-inline-form">
+            <button type="submit" class="btn btn-quiet btn-danger">删除</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+{% if in_recycle_bin %}
+{# Spec 58：回收站提示条（单条动作类豁免过滤，已删单详情仍可查看） #}
+<div class="recycle-banner">
+    <span>该订单在<b>回收站</b>中（删除于 <span class="mono">{{ order.deleted_at }}</span>{% if order.delete_reason %}，原因：{{ order.delete_reason }}{% endif %}）——<b>不计入</b>统计与导出，关联的收款流水、约定、图片等数据完整保留，恢复即还原。</span>
+    <span class="recycle-actions">
+        <button type="button" class="btn btn-small" onclick="restoreOrder({{ order.id }})">从回收站恢复</button>
+        <a class="btn btn-small" href="/orders/recycle-bin">前往回收站</a>
+    </span>
+</div>
+{% endif %}
+
+<!-- ═══ 分区一：接单信息 ═══ -->
+<section class="section-card" data-wf-section="intro" style="order:{{ _sec_order.index('accept') if 'accept' in _sec_order else 0 }};">
+    <div class="section-heading">
+        <h2>接单信息</h2>
+    </div>
+    <div class="section-body">
+        <div class="kv-grid">
+            {% if 'project_name' not in hidden and 'project' not in hidden %}
+            <div class="kv-row" data-wf-field="project" style="order:{{ fld_order('accept', 'project') }}"><span class="kv-key">项目</span><span class="kv-value">{{ order.project_name }}</span></div>
+            {% endif %}
+            {% if 'customer' not in hidden %}
+            <div class="kv-row" data-wf-field="customer" style="order:{{ fld_order('accept', 'customer') }}"><span class="kv-key">客户</span><span class="kv-value">{% if customer %}<a href="/customers/{{ customer.id }}">{{ customer.name }}</a>{% else %}<span class="muted">—</span>{% endif %}</span></div>
+            {% endif %}
+            {% if 'source' not in hidden %}
+            <div class="kv-row" data-wf-field="source" style="order:{{ fld_order('accept', 'source') }}"><span class="kv-key">来源</span><span class="kv-value">{{ order.source|source_label }}{% if is_platform %} <span class="muted">平台</span>{% endif %}</span></div>
+            {% endif %}
+            {% if 'commission_type' not in hidden %}
+            <div class="kv-row" data-wf-field="category" style="order:{{ fld_order('accept', 'category') }}"><span class="kv-key">类别</span><span class="kv-value">{{ order.commission_type|commission_label or '—' }}</span></div>
+            {% endif %}
+            {% if 'is_commercial' not in hidden %}
+            <div class="kv-row" data-wf-field="usage" style="order:{{ fld_order('accept', 'usage') }}"><span class="kv-key">用途</span><span class="kv-value">{{ '商用' if order.is_commercial else '私用' }}</span></div>
+            {% endif %}
+            {% if 'link' not in hidden %}
+            <div class="kv-row" data-wf-field="link" style="order:{{ fld_order('accept', 'link') }}">
+                <span class="kv-key">原订单链接</span>
+                <span class="kv-value">{% if order.platform_url %}<a href="{{ order.platform_url }}" target="_blank" rel="noopener">{{ order.platform_url }}</a>{% else %}<span class="muted">—</span>{% endif %}</span>
+            </div>
+            {% endif %}
+            {% if 'folder' not in hidden %}
+            <div class="kv-row" data-wf-field="folder" style="order:{{ fld_order('accept', 'folder') }}">
+                <span class="kv-key">工作文件夹</span>
+                <span class="kv-value">{% if order.work_folder %}<span class="mono" title="{{ order.work_folder }}">{{ order.work_folder }}</span> <button type="button" class="btn btn-quiet btn-small" data-order-id="{{ order.id }}" onclick="openWorkFolder(this)">打开文件夹</button>{% else %}<span class="muted">—</span>{% endif %}</span>
+            </div>
+            {% endif %}
+            {% if 'repeat' not in hidden %}
+            <div class="kv-row" data-wf-field="repeat" style="order:{{ fld_order('accept', 'repeat') }}"><span class="kv-key">复购</span><span class="kv-value">{% if order.is_repeat %}第 {{ order.repeat_count }} 次{% else %}<span class="muted">首次</span>{% endif %}</span></div>
+            {% endif %}
+            <div class="kv-row"><span class="kv-key">创建时间</span><span class="kv-value mono">{{ order.created_at or '—' }}</span></div>
+        </div>
+    </div>
+</section>
+
+<!-- ═══ 分区二：制作与排期 ═══ -->
+<section class="section-card" data-wf-section="schedule" style="order:{{ _sec_order.index('work') if 'work' in _sec_order else 1 }};">
+    <div class="section-heading"><h2>制作与排期</h2></div>
+    <div class="section-body">
+        {# 阶段进度时间轴（Spec12，复用既有宏；aria-label 含「阶段进度」） #}
+        {% if 'sec_stage_timeline' not in hidden %}
+        {{ stage_timeline(order) }}
+        {% endif %}
+
+        <div class="kv-grid">
+            {% if 'current_stage' not in hidden %}
+            <div class="kv-row" data-wf-field="stage" style="order:{{ fld_order('work', 'stage') }}">
+                <span class="kv-key">阶段</span>
+                <span class="kv-value"><span class="stage-badge {{ order.current_stage|stage_class }}">{{ order.current_stage|stage_label }}</span></span>
+            </div>
+            {% endif %}
+            {% if 'ddl_status' not in hidden %}
+            <div class="kv-row" data-wf-field="ddl" style="order:{{ fld_order('work', 'ddl') }}">
+                <span class="kv-key">DDL</span>
+                <span class="kv-value">{% if order.is_archived %}<span class="muted">已归档</span>{% else %}{{ order.ddl_status|ddl_label }}{% endif %}</span>
+            </div>
+            {% endif %}
+            {% if 'page_deadline' not in hidden %}
+            <div class="kv-row" data-wf-field="page" style="order:{{ fld_order('work', 'page') }}"><span class="kv-key">页面截稿</span><span class="kv-value mono">{{ order.page_deadline.replace('T', ' ') if order.page_deadline else '—' }}</span></div>
+            {% endif %}
+            {% if 'scheduled_start' not in hidden %}
+            <div class="kv-row" data-wf-field="start" style="order:{{ fld_order('work', 'start') }}"><span class="kv-key">排单开始</span><span class="kv-value mono">{{ order.scheduled_start.replace('T', ' ') if order.scheduled_start else '—' }}</span></div>
+            {% endif %}
+            {% if 'days' not in hidden and 'scheduled_end' not in hidden %}
+            <div class="kv-row" data-wf-field="days" style="order:{{ fld_order('work', 'days') }}">
+                <span class="kv-key">交付天数</span>
+                <span class="kv-value"><span class="mono">{{ order.delivery_days if order.delivery_days is not none else '—' }}</span>{% if order.delivery_days is not none %} <span class="muted">天</span>{% endif %}</span>
+            </div>
+            {% endif %}
+            {% if 'scheduled_end' not in hidden %}
+            <div class="kv-row" data-wf-field="end" style="order:{{ fld_order('work', 'end') }}"><span class="kv-key">排单截止</span><span class="kv-value mono">{{ order.scheduled_end.replace('T', ' ') if order.scheduled_end else '—' }}</span></div>
+            {% endif %}
+            {% if 'days_remaining' not in hidden %}
+            <div class="kv-row" data-wf-field="remain" style="order:{{ fld_order('work', 'remain') }}">
+                <span class="kv-key">剩余天数</span>
+                <span class="kv-value">
+                    {% if order.days_remaining is not defined or order.days_remaining is none or order.is_archived %}—
+                    {% elif order.days_remaining < 0 %}<span class="danger strong">逾期{{ -order.days_remaining }}天</span>
+                    {% elif order.days_remaining == 0 %}<span class="warning strong">今日到期</span>
+                    {% elif order.days_remaining <= 3 %}<span class="warning">剩余{{ order.days_remaining }}天</span>
+                    {% else %}剩余{{ order.days_remaining }}天
+                    {% endif %}
+                </span>
+            </div>
+            {% endif %}
+        </div>
+
+        {# 工时（P20c，受 hourly_rate_enabled 且字段未隐藏控制） #}
+        {% if hourly_rate_enabled %}
+        <div class="subsection">
+            <div class="subsection-title"><h3>工时</h3></div>
+            <div class="kv-grid">
+                {% if 'work_hours' not in hidden %}
+                <div class="kv-row" data-wf-field="hours" style="order:{{ fld_order('work', 'hours') }}"><span class="kv-key">预估工时</span><span class="kv-value mono">{{ "%.1f"|format(order.estimated_hours) ~ ' h' if order.estimated_hours else '—' }}</span></div>
+                <div class="kv-row" data-wf-field="hours" style="order:{{ fld_order('work', 'hours') }}"><span class="kv-key">实际工时</span><span class="kv-value mono">{{ "%.1f"|format(order.work_hours) ~ ' h' if order.work_hours else '—' }}</span></div>
+                {% endif %}
+                {% if 'hourly_rate' not in hidden %}
+                <div class="kv-row" data-wf-field="hourly" style="order:{{ fld_order('work', 'hourly') }}">
+                    <span class="kv-key">单笔时薪</span>
+                    <span class="kv-value mono">
+                        {% if order.exclude_hourly %}
+                        <span class="badge badge-neutral">已排除统计</span>
+                        {% elif order.current_stage is done_stage and order.work_hours and order.work_hours > 0 %}
+                        <span class="success">¥{{ "%.0f"|format((order.actual_received or 0) / order.work_hours) }}/h</span>
+                        {% else %}
+                        <span class="muted">完成后计算</span>
+                        {% endif %}
+                    </span>
+                </div>
+                {% endif %}
+                {% if 'exclude' not in hidden %}
+                <div class="kv-row" data-wf-field="exclude" style="order:{{ fld_order('work', 'exclude') }}">
+                    <span class="kv-key">时薪统计</span>
+                    <span class="kv-value">{% if order.exclude_hourly %}<span class="badge badge-neutral">已排除</span>{% else %}参与{% endif %}</span>
+                </div>
+                {% endif %}
+                {% if 'hour_deviation' not in hidden %}
+                <div class="kv-row" data-wf-field="deviation" style="order:{{ fld_order('work', 'deviation') }}">
+                    <span class="kv-key">预估偏差</span>
+                    <span class="kv-value mono">
+                        {% if order.estimated_hours and order.work_hours %}{{ "%+.1f"|format(order.work_hours - order.estimated_hours) }} h{% else %}<span class="muted">—</span>{% endif %}
+                    </span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        {# 备注 #}
+        {% if 'sec_notes' not in hidden %}
+        <div class="subsection">
+            <div class="subsection-title"><h3>备注</h3></div>
+            {% if order.notes %}
+            <div class="notes">{{ order.notes|render_notes|safe }}</div>
+            {% else %}
+            <div class="notes muted">暂无备注</div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {# 作品图片（P15e：点击灯箱；上传仅编辑模式提供） #}
+        {% if 'sec_gallery' not in hidden %}
+        <div class="subsection">
+            <div class="subsection-title"><h3>作品图片</h3><span>{{ images|length }} 张</span></div>
+            {% if images %}
+            <div class="gallery" id="detail-gallery">
+                {% for im in images %}
+                <div class="art gallery-item" data-full-url="/uploads/{{ im.image_path }}" data-title="{{ order.project_name }}">
+                    <div class="art-media" onclick="openDetailLightbox(this.parentElement)">
+                        <img src="{{ im.image_url }}" alt="{{ order.project_name }}" loading="lazy">
+                    </div>
+                    <span class="art-label">作品 {{ "%02d"|format(loop.index) }}</span>
+                    {% if not im.show_in_gallery %}<span class="gallery-hidden-badge">已隐藏</span>{% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {# 2026-12-24：常驻说明句删除，只留同行 ? 的 header-tip（同一说法） #}
+            <p class="field-message"><span class="tip-trigger">?<span class="header-tip">在图片上点「隐藏」：该图不在客户画廊中展示，但订单内部仍可见，随时可恢复。</span></span></p>
+            {% else %}
+            <div class="upload-zone is-empty">
+                <strong>暂无作品图片</strong>
+                <span>进入<a href="/orders/{{ order.id }}/edit">编辑模式</a>可上传图片</span>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- ═══ 分区三：价格与收款 ═══ -->
+<section class="section-card" data-wf-section="price" style="order:{{ _sec_order.index('pay') if 'pay' in _sec_order else 2 }};">
+    <div class="section-heading">
+        <h2>价格与收款</h2>
+    </div>
+    <div class="section-body">
+        {# 账本头条（Spec 78）：第一眼看到「这单要收多少 / 还有多少没到账」。
+           应收净额 = 落库 actual_received（= 折后 − 手续费）；已到账 = 流水合计；待收 = 净额 − 已到账。 #}
+        {# Spec 89（D2）：账本头条随 actual_received（去掉 or is_installment，分期单也能隐藏） #}
+        {% if 'actual_received' not in hidden %}
+        {% set _ledger_net = wf_calc.net %}
+        {% set _ledger_received = wf_calc.received %}
+        {% set _ledger_due = wf_calc.pending %}
+        {% set _ledger_pct = ((_ledger_received / _ledger_net * 100) if _ledger_net > 0 else 0) | round(0) %}
+        {% if _ledger_pct > 100 %}{% set _ledger_pct = 100 %}{% endif %}
+        <div class="ledger-top" aria-label="收款总览">
+            <div class="ledger-cell ledger-net">
+                <div class="ledger-label">应收净额</div>
+                <div class="ledger-amount">{{ money(_ledger_net) }}</div>
+            </div>
+            <div class="ledger-cell ledger-received">
+                <div class="ledger-label">已到账</div>
+                <div class="ledger-amount">{{ money(_ledger_received) }}</div>
+            </div>
+            <div class="ledger-cell ledger-due">
+                <div class="ledger-label">待收</div>
+                <div class="ledger-amount">{{ money(_ledger_due) }}</div>
+            </div>
+            <div class="ledger-progress">
+                <div class="ledger-track"><div class="ledger-fill" style="width:{{ _ledger_pct }}%;"></div></div>
+                <span class="ledger-progress-text">已到账 <strong>{{ _ledger_pct }}%</strong>{% if _ledger_due > 0 %} · 还差 <strong>{{ money(_ledger_due) }}</strong>{% endif %}</span>
+            </div>
+        </div>
+        {% endif %}
+        <div class="kv-grid">
+            {% if is_platform %}
+            {# 决策 D2（A）：平台单保持「平台收入 + 手续费」口径，不做三价拆分 #}
+            {% if 'income' not in hidden %}
+            <div class="kv-row kv-c1"><span class="kv-key">平台收入</span><span class="kv-value mono strong">{{ money(order.income) }}</span></div>
+            {% endif %}
+            {% if 'platform_fee' not in hidden %}
+            <div class="kv-row kv-c2">
+                <span class="kv-key">手续费</span>
+                <span class="kv-value mono muted">-{{ money(order.platform_fee) }}{% if order.platform_fee_pct %} · {{ "%.1f"|format(order.platform_fee_pct) }}%{% endif %}{% set _rule = order.source|fee_rule_desc %}{% if _rule %} · {{ _rule }}{% endif %}</span>
+            </div>
+            {% endif %}
+            {% if order.platform_amount and order.platform_amount > 0 and 'platform_amount' not in hidden %}
+            {# Spec 87 方向 B：平台留档 / 线下私转拆分（留档交手续费；线下 0 手续费）；Spec 89：跟随 platform_amount 可隐藏 #}
+            <div class="kv-row kv-c1"><span class="kv-key">平台留档</span><span class="kv-value mono strong">{{ money(order.platform_amount) }}<span class="muted"> · 付手续费</span></span></div>
+            <div class="kv-row kv-c2"><span class="kv-key">线下私转</span><span class="kv-value mono strong">{{ money(order.income - order.platform_amount) }}<span class="muted"> · 0 手续费</span></span></div>
+            {% endif %}
+            {% else %}
+            {% if 'deposit' not in hidden or 'balance' not in hidden %}
+            <div class="kv-row kv-c1"><span class="kv-key">总价</span><span class="kv-value mono strong">{{ money(order.deposit + order.balance) }}</span></div>
+            {% endif %}
+            {% if 'deposit' not in hidden %}
+            <div class="kv-row kv-c2">
+                <span class="kv-key">定金</span>
+                <span class="kv-value"><span class="mono strong">{{ money(order.deposit) }}</span>{{ plan_badge(is_installment, dep_plan_state, dep_plan_partial, _dep_paid, '已交', '未交') }}</span>
+            </div>
+            {% endif %}
+            {% if 'balance' not in hidden %}
+            <div class="kv-row kv-c1">
+                <span class="kv-key">尾款</span>
+                <span class="kv-value"><span class="mono strong">{{ money(order.balance) }}</span>{{ plan_badge(is_installment, bal_plan_state, bal_plan_partial, _bal_paid, '已收', '未收') }}</span>
+            </div>
+            {% endif %}
+            {% endif %}
+            {% if 'discount' not in hidden and order.discount_pct is not none %}
+            <div class="kv-row kv-c2"><span class="kv-key">折扣</span><span class="kv-value mono">{{ '%g'|format(order.discount_pct) }}%{% if wf_calc.disc_rounding_label %} · {{ wf_calc.disc_rounding_label }}{% endif %}{% if not wf_calc.has_adj %} → 折后 {{ money(order.discounted_income) }}{% endif %}</span></div>
+            {% endif %}
+            {% if 'sec_fee_adjustments' not in hidden %}
+            <div class="kv-row kv-c1">
+                <span class="kv-key">费用调整</span>
+                <span class="kv-value mono muted">
+                    {%- if fee_adj_summary.has_executed -%}
+                    {%- if fee_adj_summary.add_fixed %}<span class="success">客户加价 +{{ money(fee_adj_summary.add_fixed) }}</span>{% endif -%}
+                    {%- if fee_adj_summary.sub_fixed %}{% if fee_adj_summary.add_fixed %} · {% endif %}<span class="danger">画师赔付 −{{ money(fee_adj_summary.sub_fixed) }}</span>{% endif -%}
+                    {%- if fee_adj_summary.sub_rate %}{% if fee_adj_summary.add_fixed or fee_adj_summary.sub_fixed %} · {% endif %}<span class="danger">整单折扣 −{{ '%g'|format(fee_adj_summary.sub_rate * 100) }}%</span>{% endif -%}
+                    {%- else -%}<span class="muted">无</span>
+                    {%- endif -%}
+                </span>
+            </div>
+            {% endif %}
+            {% if 'payment_status' not in hidden %}
+            <div class="kv-row kv-c1"><span class="kv-key">收款</span><span class="kv-value"><span class="badge {{ _ps_class }}">{{ order.payment_status|payment_label }}</span></span></div>
+            {% endif %}
+            {% if 'payment_mode' not in hidden %}
+            <div class="kv-row kv-c2">
+                <span class="kv-key">收款方式</span>
+                <span class="kv-value">{{ '分多次收款' if is_installment else '一次收清' }} <span class="tip-trigger">?<span class="header-tip">{{ '分多次收款：按每笔到账的月份计入收入统计。' if is_installment else '一次收清：按排单月（订单创建月份）计入收入统计。' }}</span></span></span>
+            </div>
+            {% endif %}
+            {% if 'actual_received' not in hidden %}
+            {# Spec 78：实收大号已并入顶部「账本头条」（应收净额 / 已到账 / 待收）；
+               「应收净额怎么算」改为折叠 details，默认不展开，核对公式时才看。 #}
+            <div class="calc-breakdown">
+                <details class="calc-details">
+                <summary class="calc-title">应收净额怎么算</summary>
+                <div class="calc-steps">
+                    <span class="calc-item"><b class="mono">{{ money(wf_calc.gross) }}</b><i>{{ '平台收入' if is_platform else '总价' }}</i></span>
+                    {% if wf_calc.has_disc %}
+                    <span class="calc-op">−</span>
+                    <span class="calc-item"><b class="mono">{{ money(wf_calc.order_disc_amt) }}</b><i>订单折扣 {{ '%g'|format(wf_calc.disc_pct) }}%{% if wf_calc.disc_rounding_label %}（{{ wf_calc.disc_rounding_label }}）{% endif %}</i></span>
+                    {% endif %}
+                    {% if wf_calc.adj_add %}
+                    <span class="calc-op">+</span>
+                    <span class="calc-item"><b class="mono">{{ money(wf_calc.adj_add) }}</b><i>客户加价</i></span>
+                    {% endif %}
+                    {% if wf_calc.adj_disc %}
+                    <span class="calc-op">−</span>
+                    <span class="calc-item"><b class="mono">{{ money(wf_calc.adj_disc) }}</b><i>整单折扣 {{ '%g'|format(wf_calc.adj_disc_rate) }}%</i></span>
+                    {% endif %}
+                    {% if wf_calc.adj_sub_fixed %}
+                    <span class="calc-op">−</span>
+                    <span class="calc-item"><b class="mono">{{ money(wf_calc.adj_sub_fixed) }}</b><i>画师赔付</i></span>
+                    {% endif %}
+                    {% if wf_calc.fee %}
+                    <span class="calc-op">−</span>
+                    <span class="calc-item"><b class="mono">{{ money(wf_calc.fee) }}</b><i>手续费{% if order.platform_fee_pct %} {{ "%.1f"|format(order.platform_fee_pct) }}%{% endif %}</i></span>
+                    {% endif %}
+                    <span class="calc-op">=</span>
+                    <span class="calc-item calc-item-result"><b class="mono">{{ money(wf_calc.net) }}</b><i>应收净额</i></span>
+                </div>
+                <p class="field-message">应收净额 = 扣除手续费后的实到金额；分多次收款时，每笔到账在「收款流水」中记录。</p>
+                </details>
+            </div>
+            {% if wf_calc.over_received > 0 and not is_installment %}
+            <p class="field-message" style="color:var(--color-danger);">已到账 {{ money(wf_calc.received) }} 超过应收净额 {{ money(wf_calc.net) }}（超出 {{ money(wf_calc.over_received) }}）——自动到账流水已调至 0，请核对收款记录或补一条「需求调整」上调应收。</p>
+            {% endif %}
+            {% endif %}
+        </div>
+
+        {# Spec 26 / 37：分期单的收款约定与流水区块（整单模式不渲染任何分期 UI） #}
+        {# Spec 88：详情页只读展示（readonly=True，无写按钮），每块右上角「编辑」入口 → 编辑弹窗 #}
+        {% if is_installment %}
+        {% if 'sec_payment_plans' not in hidden %}
+        {% with readonly=True, edit_order_id=(order.id if (not in_recycle_bin) else none) %}
+        {% include "partials/_order_payment_plans.html" %}
+        {% endwith %}
+        {% endif %}
+        {% if 'sec_payments' not in hidden %}
+        {% with readonly=True, edit_order_id=(order.id if (not in_recycle_bin) else none) %}
+        {% include "partials/_order_payments.html" %}
+        {% endwith %}
+        {% endif %}
+        {% endif %}
+
+        {# Spec 48：费用调整（违约加价/赔付/赠图承诺；与收款模式无关，全部订单渲染） #}
+        {% if 'sec_fee_adjustments' not in hidden %}
+        {% with readonly=True, edit_order_id=(order.id if (not in_recycle_bin) else none) %}
+        {% include "partials/_order_fee_adjustments.html" %}
+        {% endwith %}
+        {% endif %}
+    </div>
+</section>
+
+</div><!-- /.wf -->
+
+<!-- 图片灯箱（组内导航，复用画廊页 lightbox 样式） -->
+<div id="detail-lightbox" class="lightbox-overlay" style="display:none;" onclick="closeDetailLightbox()">
+    <img id="detail-lightbox-img" src="" alt="" onclick="event.stopPropagation()">
+    <div class="lightbox-info" id="detail-lightbox-info"></div>
+    <div class="lightbox-counter" id="detail-lightbox-counter"></div>
+    <button class="lightbox-nav-btn lightbox-prev" onclick="detailLightboxPrev(); event.stopPropagation()">&#10094;</button>
+    <button class="lightbox-nav-btn lightbox-next" onclick="detailLightboxNext(); event.stopPropagation()">&#10095;</button>
+</div>
+
+{# 返回按钮已由全局面包屑导航替代 #}

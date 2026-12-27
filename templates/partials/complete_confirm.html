@@ -1,0 +1,50 @@
+{# Spec 49：看板完成动作确认模态（渲染进 #center-modal-body）。
+   入参（GET /orders/<id>/complete/confirm 服务端算好，模板只显隐）：
+     order          — 订单行（dict）
+     received       — 已到账合计（Σ笔）
+     net            — 应收净额（db.order_net_receivable，CALIBER 口径守护）
+     remaining      — max(net − received, 0)（补足差额）
+     already_settled— 是否已结算（已结算单不显示勾选框）
+     is_installment — 是否分期单（两套金额文案）
+   交互：submitComplete(orderId) / closeCenterModal() / toggleCompleteReceiptHint()
+   （kanban.html script 块，卡 229 落地；本卡先落模板与路由契约）。 #}
+<div style="padding:8px 4px;">
+    <h2 style="font-size:1.05rem;margin-bottom:var(--space-sm);">确认完成</h2>
+    <p style="color:var(--color-text-secondary);font-size:0.9rem;margin-bottom:var(--space-md);line-height:1.6;">
+        「{{ order.project_name }}」将从「{{ order.current_stage|stage_label }}」移至「完成」阶段。
+    </p>
+    {% if not already_settled %}
+    <div style="display:flex;flex-direction:column;gap:var(--space-sm);">
+        <label style="display:flex;align-items:center;gap:8px;font-size:0.9rem;cursor:pointer;">
+            <input type="checkbox" id="complete-also-received" onchange="toggleCompleteReceiptHint()">
+            <span>已完成同时已收款</span>
+        </label>
+        {# 勾选后才显示：金额后果（服务端算好）+ 危险提示（二次确认弹窗，spec §2.5） #}
+        <div id="complete-receipt-hint" style="display:none;flex-direction:column;gap:6px;
+             padding:10px 12px;background:var(--color-bg);border-radius:var(--radius-sm);
+             font-size:0.85rem;color:var(--color-text-secondary);line-height:1.6;">
+            {% if is_installment %}
+                {% if remaining > 0.005 %}
+                <span>将自动生成一笔 <strong style="color:var(--color-text);">¥{{ '%.2f'|format(remaining) }}</strong> 收款流水
+                    （已到账 ¥{{ '%.2f'|format(received) }} / 应收净额 ¥{{ '%.2f'|format(net) }}），收齐后自动结算。</span>
+                {% else %}
+                <span>已到账已收齐（¥{{ '%.2f'|format(received) }} / ¥{{ '%.2f'|format(net) }}），将直接置为已结算。</span>
+                {% endif %}
+            {% else %}
+                <span>收款状态将置为「已结算」（整单收款不生成流水）。</span>
+            {% endif %}
+            <span style="color:var(--color-warning);font-weight:600;"><i data-lucide="triangle-alert" width="14" height="14"></i> 将自动生成财务记录，请确认客户已实际付款</span>
+        </div>
+        <button type="button" class="btn btn-primary w-full" onclick="submitComplete({{ order.id }})">确认完成</button>
+    </div>
+    <button type="button" class="btn" style="width:100%;margin-top:var(--space-sm);"
+            onclick="closeCenterModal()">取消</button>
+    {% else %}
+    <p style="font-size:0.85rem;color:var(--color-text-secondary);margin-bottom:var(--space-md);">
+        本单已结算，确认后仅切换阶段。
+    </p>
+    <button type="button" class="btn btn-primary w-full" onclick="submitComplete({{ order.id }})">确认完成</button>
+    <button type="button" class="btn" style="width:100%;margin-top:var(--space-sm);"
+            onclick="closeCenterModal()">取消</button>
+    {% endif %}
+</div>

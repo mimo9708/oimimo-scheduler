@@ -1,0 +1,126 @@
+{# Spec 37 收款约定区块（尾款台账；详情整页与 /plans/panel 局部刷新同源；仅 installment 单渲染。
+   D1：无到期/逾期语义——未收只用中性徽标，预计回款月为空显示「未定」，一律不标红。
+   Spec 69 卡 308：按原型「收款约定」payment-block 结构重排（区块头 / 记录行 / 汇总 / 记一笔）。
+   Spec 88：readonly=True → 只读展示（详情页）；缺省/False → 可编辑（编辑页/弹窗）。
+   card_prefix → id 前缀（pe- 整页编辑 / ed- 弹窗编辑 / 空 = 详情页原 id），
+   data-payment-card="plans" 为稳定钩子（事件委托 / 局部刷新 / 显示方案预览按它命中，不依赖 id）。
+   交互逻辑在 orders-detail.js 事件委托（区块可被 innerHTML 局部替换，不依赖 hx-* 属性，同 _order_payments）：
+   id / data-* / 行与按钮类名（plan-row、payment-row、plan-label、plan-month、btn-plans-* 等）均为 JS 钩子，勿改名。 #}
+{% set _readonly = readonly if readonly is defined else False %}
+{% set _pfx = card_prefix if card_prefix is defined and card_prefix else '' %}
+{% set _edit_id = (edit_order_id if edit_order_id is defined else none) if (not _readonly) else (edit_order_id if (edit_order_id is defined and edit_order_id is not none) else '') %}
+<div class="payment-block" id="{{ _pfx }}order-payment-plans-card" data-payment-card="plans" data-order-id="{{ order.id }}" data-plan-deposit="{{ '%.2f'|format(order.deposit or 0) }}" data-plan-balance="{{ '%.2f'|format(order.balance or 0) }}">
+    <div class="payment-block-head has-tip">
+        <strong>收款约定
+            <span class="tip-trigger">?<span class="header-tip">收款约定 = 这单打算怎么收（计划，本身不算收入）。把订单的应收净额拆成几笔（定金 / 阶段款 / 尾款），记录每笔金额和预计回款月；预计回款月只是备忘，不参与任何提醒或判定，留空显示「未定」。
+
+和「收款流水」的关系：约定是计划，流水是实际到账。记流水时可以「认领」到某一笔约定——这笔约定绑定的到账合计达到约定金额就自动变「已到账」，不足则显示已到账进度；反过来删掉流水，约定也会退回「未收」。约定金额合计应等于应收净额，不一致时下方会标红提示，可点「对齐到定金/尾款」一键改回按定金和尾款拆分。
+
+价格变动：改价格（总价、折扣、手续费）或做费用调整后，应收净额会变，但约定不会自动跟着改——只会出现「约定金额与应收净额差 ¥X」的提示，由你决定点「对齐到定金/尾款」还是手动改。「对齐」按应收净额（已扣手续费、含已执行费用调整）重拆未到账的定金/尾款；其中已执行的「加价·定额」与「整单折扣」会自动并入一笔待收约定（主要是尾款），赔付类调整不自动并入。
+
+和收入看板的关系：约定本身不算收入。收入看板只认到账事实——分期单每笔流水按「到账日期」所在月份计入月收入，整单收款按排期结束月计入。
+
+注意：删除约定会连带删除它绑定的到账流水（那部分月收入相应减少）。若流水已实际到账、只是不需要这条约定：请先在该流水上把「认领」改为「不认领」，再删除约定——流水会作为独立事实保留。</span></span>
+        </strong>
+        <span>约定按应收净额拆分 · 已扣平台手续费</span>
+        {% if _readonly %}
+        {% if _edit_id and not (order.is_archived if order else False) %}
+        <button type="button" class="btn-link payment-edit-link" data-edit-entry="{{ _edit_id }}" onclick="openEditDrawer({{ _edit_id }})">编辑</button>
+        {% endif %}
+        {% else %}
+        <button type="button" class="btn btn-small btn-plans-quick">对齐到定金/尾款</button>
+        {% endif %}
+    </div>
+    <div class="record-list">
+        {# C：列头标明「约定金额」列——与「价格与收款」的基础尾款区分（该列含已并入的违约加价） #}
+        <div class="record-row plan-head" aria-hidden="true">
+            <span></span>
+            <span>约定</span>
+            <span>约定金额</span>
+            <span>预计回款</span>
+            <span>状态</span>
+            <span></span>
+        </div>
+        {% for p in plans %}
+        <div class="record-row payment-row plan-row" data-plan-id="{{ p.id }}"
+             data-plan-status="{{ p.status }}"
+             data-plan-bound="{{ p.bound_count }}"
+             data-plan-amount="{{ '%.2f'|format(p.amount) if p.status == 'pending' else '0.00' }}">
+            {# 首列 = 拖动把手列。只读卡（详情页）也要占这格：渲染空占位 span（不加 drag-handle 类，
+               避免只读页初始化拖拽），否则 5 个子元素会挤进 6 列模板，整体左移一列 → 与列头错位。 #}
+            {% if not _readonly %}<span class="drag-handle" title="拖动调整顺序" aria-hidden="true">⋮⋮</span>{% else %}<span class="drag-handle-placeholder" aria-hidden="true"></span>{% endif %}
+            {%- set link_entries = (plan_links|default({})).get(p.id) -%}
+            {%- set link_sum = (link_entries|sum(attribute='amount')) if link_entries else 0 -%}
+            {#- Spec 71 卡 320：并入条目含「加价（正）」与「折扣（负）」——分开措辞，不都叫违约加价 #}
+            {%- set add_sum = link_entries|selectattr('direction', 'equalto', 'add')|sum(attribute='amount') if link_entries else 0 -%}
+            {%- set disc_sum = link_entries|selectattr('direction', 'equalto', 'sub')|sum(attribute='amount') if link_entries else 0 -%}
+            <span class="plan-label">
+                {{- p.label|e -}}
+                {%- if add_sum -%}
+                {{- ' ' -}}
+                <span class="plan-link-badge" title="{% for e in link_entries %}{% if e.direction == 'add' %}调整 #{{ e.adjustment_id }} +¥{{ '%.2f'|format(e.amount) }}{% if e.reason %}（{{ e.reason }}）{% endif %}{% if not loop.last %}；{% endif %}{% endif %}{% endfor %}">含违约加价 +¥{{ '%.2f'|format(add_sum) }}</span>
+                {%- endif -%}
+                {%- if disc_sum -%}
+                {{- ' ' -}}
+                <span class="plan-link-badge" title="{% for e in link_entries %}{% if e.direction == 'sub' %}调整 #{{ e.adjustment_id }} −¥{{ '%.2f'|format(e.amount|abs) }}{% endif %}{% endfor %}">含折扣 −¥{{ '%.2f'|format(disc_sum|abs) }}</span>
+                {%- endif -%}
+            </span>
+            <span class="payment-amount mono">¥{{ "%.2f"|format(p.amount) }}{% if link_entries %}<span class="plan-amount-calc" title="约定金额 = 基础 {{ '%.2f'|format(p.amount - link_sum) }}{% if add_sum %} + 违约加价 {{ '%.2f'|format(add_sum) }}{% endif %}{% if disc_sum %} − 折扣 {{ '%.2f'|format(disc_sum|abs) }}{% endif %}">{{ "%.0f"|format(p.amount - link_sum) }}{% if add_sum %} + 加价 {{ "%.0f"|format(add_sum) }}{% endif %}{% if disc_sum %} − 折扣 {{ "%.0f"|format(disc_sum|abs) }}{% endif %}</span>{% endif %}</span>
+            <span class="plan-month mono">{{ p.expected_month|e if p.expected_month else '未定' }}</span>
+            <span class="record-badge">
+                <span class="plan-badge {{ 'plan-badge-settled' if p.status == 'settled' else 'plan-badge-pending' }}">
+                    {{ '已到账' if p.status == 'settled' else '未收' }}
+                </span>
+                {# 卡 272：部分到账进度（绑定流水合计 < 约定金额时提示，避免与流水卡金额对不上） #}
+                {% if p.status == 'pending' and p.bound_total and p.bound_total > 0 %}
+                <span class="plan-partial" title="已到账 ¥{{ '%.2f'|format(p.bound_total) }} / 约定 ¥{{ '%.2f'|format(p.amount) }}">
+                    已到账 ¥{{ "%.2f"|format(p.bound_total) }}
+                </span>
+                {% endif %}
+            </span>
+            <span class="payment-actions">
+                {% if not _readonly %}
+                {% if p.status == 'pending' %}
+                <button type="button" class="btn-link btn-plans-settle">已到账</button>
+                {% endif %}
+                <button type="button" class="btn-link btn-plans-edit">编辑</button>
+                {%- set _locked = (p.id in (plan_locked_ids|default([]))) -%}
+                {%- if not _locked %}
+                <button type="button" class="btn-link btn-plans-del">删除</button>
+                {%- else %}
+                <button type="button" class="btn-link btn-plans-del" disabled
+                        title="定金模式的固定两笔之一，不能删除；请在「收款结构」中切换为「多笔自定义」后再删">删除</button>
+                {%- endif %}
+                {% endif %}
+            </span>
+        </div>
+        {% else %}
+        <div class="payments-empty">暂无收款约定 — 在下方记第一笔（如尾款）</div>
+        {% endfor %}
+    </div>
+
+    <div class="record-summary payments-summary">
+        {# 顺序与收款流水卡一致：应收净额 → 已到账 → 待收（用户 2026-12-24 反馈） #}
+        <span>应收净额 <strong class="mono">¥{{ "%.2f"|format(plans_net) }}</strong></span>
+        <span>已到账 <strong class="mono success">¥{{ "%.2f"|format(plans_received) }}</strong></span>
+        <span>待收 <strong class="mono {{ 'warning' if plans_outstanding > 0 else 'muted' }}">¥{{ "%.2f"|format(plans_outstanding) }}</strong></span>
+        {# 卡 274：约定金额合计 vs 应收净额，非零标红（醒目），零显示一致 #}
+        {% if plans_gap %}
+        <span class="plan-gap plan-gap-danger consistency" title="约定金额合计与应收净额不一致，请核对或点「对齐到定金/尾款」">约定金额与应收净额差 ¥{{ "%.2f"|format(plans_gap|abs) }}（{{ '约定多于净额' if plans_gap > 0 else '约定少于净额' }}）</span>
+        {% else %}
+        <span class="plan-gap plan-gap-ok consistency">约定金额与应收净额一致</span>
+        {% endif %}
+    </div>
+
+    {% if not _readonly %}
+    <div class="add-record payments-add-row plans-add-row">
+        <div class="record-fields">
+            <input type="text" class="plans-add-label" maxlength="50" placeholder="标签（定金/阶段款/尾款，可空）" aria-label="约定标签">
+            <input type="number" class="plans-add-amount" step="0.01" min="0" placeholder="约定金额 (¥)" aria-label="约定金额">
+            <input type="month" class="plans-add-month" title="预计回款月（可空）" aria-label="预计回款月">
+        </div>
+        <button type="button" class="btn btn-small btn-plans-add">记一笔约定</button>
+        <div class="plans-hint">已录 {{ plans|length }}/{{ plans_max }} 笔（单笔订单最多 {{ plans_max }} 笔约定）</div>
+    </div>
+    {% endif %}
+</div>

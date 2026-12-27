@@ -108,7 +108,7 @@
 
 | 设置 | 键 | 可选值 |
 |---|---|---|
-| 字号 | `font_size` | 14/16/18/20px → `--font-size-base` |
+| 字号 | `font_size` | 12/14/15/16/17/18/20/22/24px（9 档）→ `--font-size-base` |
 | 字体 | `font_family` | system / serif / mono → `--font-sans` |
 
 ---
@@ -145,8 +145,8 @@
 | Button | 圆角、细边框、hover/active 墨色透明度反馈 |
 | Form | 干净白底、细边框、ring 焦点；平台/直接双财务模式实时预览 |
 | Detail Grid | Compact 双栏（订单详情：基本+财务） |
-| 居中模态 | 680px，Notion 风，滑入动画 |
-| 右抽屉 | 480px，含 24px 圆形 ColorPicker |
+| 居中模态 | 820px，Notion 风，滑入动画 |
+| 右抽屉 | 已移除（Spec 73），编辑统一走居中模态 |
 | Toast | 右下固定，0.25s 上滑入，2.5s 后淡出 |
 | Lightbox | 图片全屏查看 |
 | ColorPicker | 原生零依赖（~230 行）：SB Canvas+色相条+hex 输入 |

@@ -1,0 +1,38 @@
+{# Spec 44 阶段 2：阶段下拉叶子片段（_stage_flow_fields 的「仅阶段Select」模式复用）。
+   入参（经外层 with 传递，嵌套 include 可见）：
+     F           — 值来源（None/dict/Row）
+     PFX         — id 前缀
+     FLOW_STAGES — 非空（编辑态）：按订单流程快照逐项 + 退单项；
+                   空/未传（新建态/模板）：按 STAGE_CHOICES，选中 STAGE_SEL
+     STAGE_SEL   —  choices 模式的选中 code（调用方算好：pending 或 prefill/d 快照值）
+     STAGE_LABEL — 标签文案（默认「阶段」；编辑弹窗传「当前阶段」）
+   裸 form-group：行容器由调用方组合（form.html 的 form-row-3 / 编辑弹窗的 form-row / 模板单独）。 #}
+<div class="form-group">
+    <label for="{{ PFX }}-stage-select">{{ STAGE_LABEL|default('阶段') }}</label>
+    <select name="current_stage" data-stage-select id="{{ PFX }}-stage-select">
+        {% if FLOW_STAGES is defined and FLOW_STAGES %}
+        {# Spec 62 卡 261：先算出当前阶段是否在本单流程内（归一化到 code 空间比较） #}
+        {% set _flow_codes = [] %}
+        {% for s in FLOW_STAGES %}{% set _ = _flow_codes.append(s.name|stage_code) %}{% endfor %}
+        {% set _cur_code = (F.current_stage|stage_code) if F else '' %}
+        {% set _cur_in_flow = _cur_code in _flow_codes %}
+        {% for s in FLOW_STAGES %}
+        <option value="{{ s.name }}" {% if F and F.current_stage == s.name %}selected{% endif %}>{{ s.name|stage_label }}</option>
+        {% endfor %}
+        {% if F and F.current_stage is refund_stage %}
+        <option value="{{ refund_stage_code() }}" selected>{{ refund_stage_code()|stage_label }}</option>
+        {% else %}
+        <option value="{{ refund_stage_code() }}">{{ refund_stage_code()|stage_label }}</option>
+        {% endif %}
+        {# Spec 62 卡 261（T62.2 越界保真）：当前阶段不在流程内时，注入一个选中的真实值选项，
+           防止浏览器默认选中首项后静默改阶段；标记需核对，交由用户在编辑页显式修正。 #}
+        {% if F and not _cur_in_flow and F.current_stage and F.current_stage != refund_stage_code() %}
+        <option value="{{ F.current_stage }}" selected>{{ F.current_stage|stage_label }}（当前阶段需核对）</option>
+        {% endif %}
+        {% else %}
+        {% for s in STAGE_CHOICES %}
+        <option value="{{ s.code }}" {% if s.code == STAGE_SEL %}selected{% endif %}>{{ s.label }}</option>
+        {% endfor %}
+        {% endif %}
+    </select>
+</div>

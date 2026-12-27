@@ -1,0 +1,49 @@
+{# 价目表预设表单（新建 / 重命名）— 2026-12-23 多预设 #}
+{% set is_rename = (mode == 'rename') %}
+{% set action_url = ('/tools/pricelist/presets/%d/rename' % preset.id) if is_rename else '/tools/pricelist/presets/new' %}
+<form class="pl-preset-form" method="post" action="{{ action_url }}"
+      hx-post="{{ action_url }}" hx-target="#center-modal-body" hx-swap="innerHTML">
+    {% if error_text %}
+    <div class="pl-form-error">{{ error_text|e }}</div>
+    {% endif %}
+    <div class="pl-form-row">
+        <label class="pl-form-label" for="pl-preset-name-input">{{ '新预设名' if is_rename else '预设名称' }}</label>
+        <input id="pl-preset-name-input" type="text" name="name" class="pl-form-input" maxlength="100"
+               required value="{{ (preset.name if preset else '')|e }}"
+               placeholder="例如：私用价目表 / 商用价目表 / 暑期特惠">
+        {% if is_rename %}
+        <div class="pl-form-hint">只改这份预设的显示名，里面的分类与项目不受影响。</div>
+        {% else %}
+        <div class="pl-form-hint">一份预设就是一张独立的价目表；建完后可以在里面加分类与项目。</div>
+        {% endif %}
+    </div>
+    {% if not is_rename %}
+    <div class="pl-form-row">
+        <label class="pl-form-label" for="pl-preset-title-input">菜单标题（可选，默认同预设名）</label>
+        <input id="pl-preset-title-input" type="text" name="title" class="pl-form-input" maxlength="100"
+               value="" placeholder="成品上显示的大标题，如「价目表」">
+    </div>
+    {% endif %}
+    <div class="pl-form-actions">
+        <button type="button" class="btn btn-ghost" onclick="closeCenterModal()">取消</button>
+        <button type="submit" class="btn btn-primary">{{ '重命名' if is_rename else '创建预设' }}</button>
+    </div>
+</form>
+<style>
+    .pl-preset-form { display: flex; flex-direction: column; gap: var(--space-md); }
+    .pl-form-error {
+        padding: 8px 12px; border-radius: var(--radius-sm);
+        background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+        color: var(--color-danger); font-size: 0.8rem;
+    }
+    .pl-form-row { display: flex; flex-direction: column; gap: 5px; }
+    .pl-form-label { font-size: 0.8rem; font-weight: 600; color: var(--color-text-secondary); }
+    .pl-form-input {
+        padding: 8px 12px; border: 1px solid var(--color-border);
+        border-radius: var(--radius-md); background: var(--color-bg);
+        color: var(--color-text); font-size: 0.86rem; font-family: inherit;
+    }
+    .pl-form-input:focus { outline: none; border-color: var(--color-border-strong); }
+    .pl-form-hint { font-size: 0.74rem; color: var(--color-text-tertiary); }
+    .pl-form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: var(--space-xs); }
+</style>

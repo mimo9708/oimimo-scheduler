@@ -1,0 +1,68 @@
+{# Spec 53 卡 241：第 2 步「字段映射」局部。
+   入参：token / headers（CSV 表头）/ suggested（列索引→字段 key）/ sample（首 5 行）/
+   row_count / encoding / fields（字段定义元组）/ ignored（导出列中有意不映射的列）。
+   提交 → POST /import/orders/preview（普通表单编码，HTMX 替换 #import-panel）。 #}
+<div id="import-step2">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:var(--space-md);">
+        <h3 style="margin:0;font-size:1rem;">字段映射</h3>
+        <span class="hint">
+            共 {{ row_count }} 行 · 编码 {{ encoding }} · 已按列名自动匹配，请核对下方映射
+        </span>
+    </div>
+
+    <form hx-post="/import/orders/preview"
+          hx-target="#import-panel"
+          hx-swap="innerHTML"
+          data-headers='{{ headers | tojson }}'>
+        <input type="hidden" name="token" value="{{ token }}">
+        <div style="overflow-x:auto;">
+            <table class="table" style="width:100%;font-size:0.85rem;">
+                <thead>
+                    <tr>
+                        <th style="width:22%;">CSV 列</th>
+                        <th style="width:26%;">映射到字段</th>
+                        <th>示例值（第 1 行）</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for header in headers %}
+                    {% set col_idx = loop.index0 %}
+                    {% set is_ambig = header is string and header in ambiguous %}
+                    <tr>
+                        <td><code>{{ header or '（空列名）' }}</code>
+                            {% if is_ambig %}
+                            <span style="color:#b8860b;font-size:0.75rem;" title="「金额/价格/总价」可能指定金，也可能指总价（定金＋尾款），请手动选择">
+                                ⚠ 待确认
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <select name="map_{{ col_idx }}" style="width:100%;padding:6px 8px;border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:0.85rem;background:var(--color-surface);color:var(--color-text);">
+                                <option value="">— 忽略此列 —</option>
+                                {% for key, label, req, ftype in fields %}
+                                <option value="{{ key }}" {% if suggested.get(col_idx) == key %}selected{% endif %}>
+                                    {{ label }}{% if req %}（必填）{% endif %}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td class="c-tertiary">{{ (sample[0][col_idx] if sample and col_idx < sample[0]|length else '')[:40] }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if ignored %}
+        <p style="font-size:0.78rem;color:var(--color-text-tertiary);margin-top:var(--space-sm);">
+            说明：{% for col, why in ignored.items() %}<code>{{ col }}</code>（{{ why }}）{% if not loop.last %}；{% endif %}{% endfor %}——
+            这些列无需映射，系统会按现行规则自动处理。
+        </p>
+        {% endif %}
+
+        <div style="display:flex;justify-content:space-between;gap:var(--space-sm);margin-top:var(--space-md);">
+            <a href="/import/orders" class="btn btn-secondary btn-sm">重新选择文件</a>
+            <button type="submit" class="btn btn-primary btn-sm">下一步：预览校验</button>
+        </div>
+    </form>
+</div>

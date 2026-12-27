@@ -1,0 +1,168 @@
+{# Spec 97 卡 413：价目表导出弹窗（服务端片段，openCenterModal 注入 #center-modal-body）
+   左选右看：尺寸 5 档卡（来自 pl_export_sizes）/ 导出内容（mode=cat 才显示，可见分类多选）/
+   高级区（格式 PNG·JPG / 倍率 1×·2×）/ 右侧成品预览框（静态示意，不实时重绘）/ 底栏主按钮。
+   交互归 tools.js（卡 414）：pl_exportPickSize / pl_exportPickFmt / pl_exportPickScale / pl_exportConfirm。
+   问号弹窗内用就地小气泡（.pl-exp-tip），文案统一取页面内 <template id="pl-export-tips"> 的 key。 #}
+<div id="pl-export-dialog" data-mode="{{ mode }}" data-preset="{{ active_preset_id }}"
+
+     data-default-size="{{ default_size }}"
+     data-default-fmt="{{ default_fmt }}">
+  <div class="pl-exp-pane">
+    <div class="pl-exp-left">
+      {% if mode != 'copy' %}
+      <div class="pl-exp-blk">
+        <div class="pl-exp-blk-t">导出范围
+          <span class="tip-trigger pl-exp-tip" data-tip-key="range"
+                onmouseenter="pl_exportShowTip(this,'range')" onmouseleave="pl_exportHideTip()"
+                onclick="event.stopPropagation();pl_exportShowTip(this,'range')">?</span>
+        </div>
+        <div class="pl-exp-seg pl-exp-range" id="pl-export-range">
+          <button type="button" class="{{ 'on' if mode != 'cat' else '' }}" data-range="all" onclick="pl_exportPickRange('all')">下载整张</button>
+          <button type="button" class="{{ 'on' if mode == 'cat' else '' }}" data-range="cat" onclick="pl_exportPickRange('cat')">分个导出</button>
+        </div>
+        <div class="pl-exp-range-hint" id="pl-export-range-hint"></div>
+      </div>
+      {% endif %}
+
+      <div class="pl-exp-blk">
+        <div class="pl-exp-blk-t">尺寸
+          <span class="tip-trigger pl-exp-tip" data-tip-key="size"
+                onmouseenter="pl_exportShowTip(this,'size')" onmouseleave="pl_exportHideTip()"
+                onclick="event.stopPropagation();pl_exportShowTip(this,'size')">?</span>
+        </div>
+        <div class="pl-exp-sizes" id="pl-export-sizes">
+          {% for s in sizes %}
+          <button type="button" class="pl-exp-size{{ ' on' if s.key == default_size else '' }}"
+                  data-size-key="{{ s.key }}" data-size-label="{{ s.label }}"
+                  data-size-note="{{ s.note }}"
+                  onclick="pl_exportPickSize(this)">
+            <div class="t">{{ s.label }} <span class="px">{{ s.out }}px 宽</span></div>
+            <div class="d">{{ s.note }}</div>
+            <div class="est">{{ s.est }}</div>
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="pl-exp-blk" id="pl-export-cats-blk"{% if mode != 'cat' %} hidden{% endif %}>
+        <div class="pl-exp-blk-t">导出内容
+          <span class="tip-trigger pl-exp-tip" data-tip-key="cat"
+                onmouseenter="pl_exportShowTip(this,'cat')" onmouseleave="pl_exportHideTip()"
+                onclick="event.stopPropagation();pl_exportShowTip(this,'cat')">?</span>
+        </div>
+        <div class="pl-exp-cats" id="pl-export-cats">
+          {% for c in cats %}
+          <label class="pl-exp-cat">
+            <input type="checkbox" name="exp-cat" value="{{ c.name|e }}" checked onchange="pl_exportSyncConfirm()">
+            <span>{{ c.name|e }}</span>
+            <em>{{ c.count }}</em>
+          </label>
+          {% else %}
+          <span class="pl-exp-empty">当前没有可见分类</span>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="pl-exp-blk" id="pl-export-adv-blk">
+        <div class="pl-exp-blk-t">高级
+          <span class="tip-trigger pl-exp-tip" data-tip-key="fmt"
+                onmouseenter="pl_exportShowTip(this,'fmt')" onmouseleave="pl_exportHideTip()"
+                onclick="event.stopPropagation();pl_exportShowTip(this,'fmt')">?</span>
+        </div>
+        <div class="pl-exp-row"><span class="lab">格式</span>
+          <div class="pl-exp-seg" id="pl-export-fmt">
+            <button type="button" class="{{ 'on' if default_fmt == 'png' else '' }}" data-fmt="png" onclick="pl_exportPickFmt('png')">PNG（无损）</button>
+            <button type="button" class="{{ 'on' if default_fmt == 'jpg' else '' }}" data-fmt="jpg" onclick="pl_exportPickFmt('jpg')">JPG（更小）</button>
+          </div>
+        </div>
+        <div class="pl-exp-row"><span class="lab">倍率</span>
+          <div class="pl-exp-seg" id="pl-export-scale">
+            <button type="button" data-scale="1" onclick="pl_exportPickScale('1')">1×</button>
+            <button type="button" class="on" data-scale="" onclick="pl_exportPickScale('')">按档位</button>
+          </div>
+          <span class="pl-exp-scale-hint" id="pl-export-scale-hint">按档位：迷你/小/大 1×，中/原尺寸 2×</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pl-exp-right">
+      <div class="pl-exp-blk-t">成品预览</div>
+      <div class="pl-exp-preview">
+        <div class="pl-exp-frame">
+          <div class="pl-exp-doc">
+            <div class="m-title">{{ (meta.title or '价目表')|e }}</div>
+            <div class="m-sub">COMMISSION · PRICE LIST</div>
+            {% if preview_items %}
+            {% for it in preview_items %}
+            <div class="m-cat"><span class="m-cat-no">{{ '%02d' % loop.index }}</span><span class="m-cat-name">{{ it.category|e }}</span></div>
+            <div class="m-item">
+              <div class="m-item-head"><span class="m-item-name">{{ it.name|e }}</span><span class="m-price">{{ it|price_range_fmt }}</span></div>
+            </div>
+            {% endfor %}
+            {% else %}
+            <div class="m-item"><div class="m-item-head"><span class="m-item-name">还没有价目项目</span></div></div>
+            {% endif %}
+            <div class="m-note">{{ (meta.note or '')|e }}</div>
+          </div>
+        </div>
+        <div class="pl-exp-cap" id="pl-export-cap"></div>
+        <div class="pl-exp-est" id="pl-export-est"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pl-exp-actions">
+    <button type="button" class="btn btn-ghost" onclick="closeCenterModal()">取消</button>
+    <button type="button" class="btn btn-primary" id="pl-export-confirm" onclick="pl_exportConfirm()">下载</button>
+  </div>
+</div>
+<div class="pl-exp-tip-pop" id="pl-export-tip-pop" hidden></div>
+
+{# 弹窗内就地小气泡：从页面 <template id="pl-export-tips"> 取 HTML（缺省时给兜底句） #}
+<style>
+    #pl-export-dialog { display: flex; flex-direction: column; gap: var(--space-md); }
+    #pl-export-dialog .pl-exp-pane { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); gap: var(--space-lg); align-items: start; }
+    @media (max-width: 860px) { #pl-export-dialog .pl-exp-pane { grid-template-columns: 1fr; } }
+    #pl-export-dialog .pl-exp-blk + .pl-exp-blk { margin-top: var(--space-md); }
+    #pl-export-dialog .pl-exp-blk-t { font-size: .78rem; font-weight: 700; color: var(--color-text-secondary); letter-spacing: .04em; margin-bottom: 7px; display: flex; align-items: center; gap: 4px; }
+    #pl-export-dialog .pl-exp-sizes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    #pl-export-dialog .pl-exp-size { position: relative; text-align: left; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); padding: 8px 10px 9px; cursor: pointer; transition: border-color .12s, box-shadow .12s; }
+    #pl-export-dialog .pl-exp-size:hover { border-color: var(--color-border-strong); }
+    #pl-export-dialog .pl-exp-size.on { border-color: var(--color-text); box-shadow: 0 0 0 1px var(--color-text); }
+    #pl-export-dialog .pl-exp-size .t { display: flex; align-items: center; gap: 6px; font-size: .84rem; font-weight: 700; }
+    #pl-export-dialog .pl-exp-size .px { font-size: .68rem; font-weight: 500; color: var(--color-text-tertiary); font-family: var(--font-mono); }
+    #pl-export-dialog .pl-exp-size .d { font-size: .7rem; color: var(--color-text-tertiary); margin-top: 1px; }
+    #pl-export-dialog .pl-exp-size .est { font-size: .66rem; color: var(--color-text-secondary); margin-top: 4px; font-family: var(--font-mono); }
+    #pl-export-dialog .pl-exp-cats { display: flex; flex-wrap: wrap; gap: 6px; }
+    #pl-export-dialog .pl-exp-cat { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--color-border); border-radius: var(--radius-full); padding: 3px 10px; font-size: .78rem; color: var(--color-text-secondary); background: var(--color-surface); cursor: pointer; }
+    #pl-export-dialog .pl-exp-cat input { accent-color: var(--color-accent); width: 13px; height: 13px; margin: 0; }
+    #pl-export-dialog .pl-exp-cat em { font-style: normal; font-size: .66rem; color: var(--color-text-tertiary); }
+    #pl-export-dialog .pl-exp-empty { font-size: .76rem; color: var(--color-text-tertiary); }
+    #pl-export-dialog .pl-exp-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    #pl-export-dialog .pl-exp-row + .pl-exp-row { margin-top: 8px; }
+    #pl-export-dialog .pl-exp-row .lab { font-size: .76rem; color: var(--color-text-tertiary); width: 40px; flex: none; }
+    #pl-export-dialog .pl-exp-seg { display: inline-flex; border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; background: var(--color-surface); }
+    #pl-export-dialog .pl-exp-seg button { border: 0; background: transparent; padding: 4px 11px; font-size: .76rem; color: var(--color-text-secondary); cursor: pointer; }
+    #pl-export-dialog .pl-exp-seg button + button { border-left: 1px solid var(--color-border); }
+    #pl-export-dialog .pl-exp-seg button.on { background: var(--color-text); color: #fff; }
+    #pl-export-dialog .pl-exp-scale-hint { font-size: .68rem; color: var(--color-text-tertiary); }
+    #pl-export-dialog .pl-exp-range-hint { font-size: .7rem; color: var(--color-text-tertiary); margin-top: 5px; }
+    #pl-export-dialog .pl-exp-preview { border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-bg); padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    #pl-export-dialog .pl-exp-frame { width: 100%; display: flex; justify-content: center; }
+    #pl-export-dialog .pl-exp-doc { width: 100%; max-width: 260px; background: #fff; border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 12px 14px; font-size: 12px; }
+    #pl-export-dialog .pl-exp-doc .m-title { text-align: center; font-weight: 700; font-size: 1rem; letter-spacing: .1em; }
+    #pl-export-dialog .pl-exp-doc .m-sub { text-align: center; font-size: .5rem; letter-spacing: .28em; color: var(--color-text-tertiary); margin-top: 3px; padding-bottom: 8px; border-bottom: 1px solid var(--color-border-strong); }
+    #pl-export-dialog .pl-exp-doc .m-cat { display: flex; align-items: baseline; gap: 6px; margin: 10px 0 1px; }
+    #pl-export-dialog .pl-exp-doc .m-cat-no { font-weight: 700; color: var(--color-border-strong); }
+    #pl-export-dialog .pl-exp-doc .m-cat-name { font-size: .68rem; font-weight: 700; color: var(--color-text-secondary); letter-spacing: .06em; }
+    #pl-export-dialog .pl-exp-doc .m-item { padding: 4px 0 6px; }
+    #pl-export-dialog .pl-exp-doc .m-item-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+    #pl-export-dialog .pl-exp-doc .m-item-name { font-weight: 600; font-size: .74rem; }
+    #pl-export-dialog .pl-exp-doc .m-price { font-weight: 700; font-size: .78rem; color: var(--color-warning); white-space: nowrap; }
+    #pl-export-dialog .pl-exp-doc .m-note { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--color-border-strong); font-size: .62rem; color: var(--color-text-secondary); white-space: pre-line; }
+    #pl-export-dialog .pl-exp-doc .m-note:empty { display: none; }
+    #pl-export-dialog .pl-exp-cap { font-size: .72rem; color: var(--color-text-secondary); text-align: center; }
+    #pl-export-dialog .pl-exp-est { font-size: .7rem; color: var(--color-text-tertiary); text-align: center; line-height: 1.6; }
+    #pl-export-dialog .pl-exp-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }
+    .pl-exp-tip-pop { position: fixed; z-index: 3000; max-width: 340px; padding: 9px 12px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: 0 8px 24px rgba(0,0,0,.16); font-size: .78rem; color: var(--color-text-secondary); line-height: 1.65; pointer-events: none; }
+</style>

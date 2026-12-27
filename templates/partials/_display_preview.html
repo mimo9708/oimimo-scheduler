@@ -1,0 +1,80 @@
+{# Spec 70 卡 315 追加：显示方案预览薄页（供 iframe srcdoc 载入）。
+   真实模板的渲染结果放进 body；样式与正式页面同一套（base/components/pages/order-workflow + theme_css）。 #}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="{{ url_for('static', filename='base.css') }}?v={{ APP_VERSION }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='components.css') }}?v={{ APP_VERSION }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='pages.css') }}?v={{ APP_VERSION }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='order-workflow.css') }}?v={{ APP_VERSION }}">
+{% if theme_css %}<style>{{ theme_css|safe }}</style>{% endif %}
+<style>
+/* 预览薄页：去掉正式页面的外框留白与交互态，只保留 .wf 内容本体 */
+html, body { margin: 0; padding: 0; background: transparent; }
+body { padding: 10px 12px; }
+.wf { width: 100% !important; max-width: none !important; }
+.wf .form-actions { display: none; }
+/* Spec 70 预览：弹窗内才有的 sticky 定位与负 margin 抵消在预览薄页里会顶出容器（压住上方提示条）——
+   预览不滚动吸顶，一律取消 sticky、归零负 margin。 */
+.wf .edit-status-bar,
+.wf .form-actions,
+.wf .section-heading,
+.wf .subsection-title,
+.wf *[style*="position:sticky"] {
+    position: static !important;
+    top: auto !important;
+}
+.wf .edit-status-bar { margin: 0 0 0.875rem !important; }
+/* 预览整体仍不可交互（防误点表单/链接）；带 data-dsp-key 的字段行可点击（显示/隐藏）。
+   悬停时整块只留一处描边（.dsp-block 给细虚线框，内层行不再各自描边），避免逐行虚线挤成一片。 */
+.preview-pointer { pointer-events: none; }
+.wf [data-dsp-key] { pointer-events: auto; cursor: pointer; border-radius: 4px; transition: outline-color .1s, background-color .1s; }
+/* 描边只由 .dsp-hover 控制（父页悬停左侧 / 预览自身 hover 都会加）——不再用 :hover 伪类叠加，避免逐行虚线 */
+.wf [data-dsp-key].dsp-hover { outline: 2px solid var(--color-accent, #4a8cff); outline-offset: 2px; }
+.wf [data-dsp-block].dsp-hover { outline: 2px dashed var(--color-accent, #4a8cff); outline-offset: 2px; }
+.wf [data-dsp-key] * { cursor: pointer; }
+.preview-banner { font-size: 0.72rem; color: var(--color-text-tertiary); margin-bottom: 6px; padding: 3px 8px; border-radius: 4px; background: rgba(0,0,0,0.03); }
+</style>
+</head>
+<body>
+<div class="preview-banner">预览使用真实订单 #{{ preview_order_id }}{% if preview_order_name %}「{{ preview_order_name }}」{% endif %} 的数据（只读，不保存）</div>
+<div class="preview-pointer" aria-hidden="true">{{ body|safe }}</div>
+<script>
+// Spec 70 预览：整页只装一对 hover 监听——mouseover 找最近的 [data-dsp-key] → 通知父页高亮左侧对应行；
+// 父页（settings.js）负责调 window.dspHoverKey(key) 给预览里的元素加/清 .dsp-hover 描边。
+(function () {
+  if (window.__dspPreviewHoverBound) return;
+  window.__dspPreviewHoverBound = true;
+  function closestKey(t) {
+    var el = t && t.closest ? t.closest('[data-dsp-key]') : null;
+    return el ? el.getAttribute('data-dsp-key') : null;
+  }
+  document.addEventListener('mouseover', function (ev) {
+    try { if (window.parent && window.parent.dspHoverKey) window.parent.dspHoverKey(closestKey(ev.target), 'preview'); } catch (e) {}
+  });
+  document.addEventListener('mouseout', function () {
+    try { if (window.parent && window.parent.dspHoverKey) window.parent.dspHoverKey(null, 'preview'); } catch (e) {}
+  });
+  // 供父页调用：给预览里的 [data-dsp-key=key] 加 .dsp-hover（null = 全清）
+  window.dspHoverKey = function (key) {
+    var prev = document.querySelectorAll('.dsp-hover');
+    for (var i = 0; i < prev.length; i++) prev[i].classList.remove('dsp-hover');
+    if (!key) return;
+    var hits = document.querySelectorAll('[data-dsp-key="' + key + '"]');
+    var top = [];
+    for (var j = 0; j < hits.length; j++) {
+      var el = hits[j], hasAncestor = false;
+      for (var k = 0; k < hits.length; k++) {
+        if (k !== j && hits[k].contains(el)) { hasAncestor = true; break; }
+      }
+      if (!hasAncestor) top.push(el);
+    }
+    var pick = top.length ? top : hits;
+    for (var n = 0; n < pick.length; n++) pick[n].classList.add('dsp-hover');
+  };
+})();
+</script>
+</body>
+</html>

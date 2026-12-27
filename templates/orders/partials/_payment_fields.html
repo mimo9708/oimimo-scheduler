@@ -1,0 +1,44 @@
+{# Spec 44 阶段 2：收款分区公共片段（五套订单/模板表单共用，A02）。
+   入参：
+     F      — 值来源（None=新建；dict=模板 data/prefill；Row=订单行）
+     PFX    — 元素 id 前缀
+     NEW    — 新建态（分期提示文案二态）
+     DDL    — 是否渲染 DDL 只读展示（默认 false）
+     STATUS — 是否渲染收款状态组（默认 true；编辑弹窗拆行时第二次传 false）
+     MODE   — 是否渲染收款方式组（默认 true；编辑弹窗拆行时第一次传 false）
+   编辑弹窗的双栏版式 = DDL+收款状态同行、收款方式独立行 → 两次 include 组合：
+   第一次 DDL=true/MODE=false，第二次 STATUS=false（仅收款方式）。
+   其余表单一次 include 全渲染。收款方式 onchange 沿用共享函数 togglePaymentsModeHint
+   （Spec 26 起五表单共用，本次不改）；初始显隐态由 app.js initOrderFormBehaviors 统一初始化。 #}
+{% set _ps = F.payment_status if F else None %}
+{% set _pm = F.payment_mode if F else None %}
+{% if DDL is defined and DDL %}
+<div class="form-group">
+    <label>DDL状态</label>
+    <div style="padding:8px 12px;background:var(--color-bg);border-radius:var(--radius-sm);font-size:0.85rem;color:var(--color-text-secondary);">
+        ⚡ {{ F.ddl_status|ddl_label if F and F.ddl_status else '正常' }}
+    </div>
+</div>
+{% endif %}
+{% if STATUS is not defined or STATUS %}
+<div class="form-group">
+    <label for="{{ PFX }}-payment-status">收款状态{% if STATUS_HINT is defined and STATUS_HINT %} <span class="tip-trigger">?<span class="header-tip">分多次收款时，手动选「部分到账」会自动补一笔「定金」约定与到账流水；「已结算」须先在详情页录全流水（或点约定「已到账」）。</span></span>{% endif %}</label>
+    <select name="payment_status" id="{{ PFX }}-payment-status">
+        {% for s in PAYMENT_CHOICES %}
+        <option value="{{ s.code }}" {% if _ps and _ps == s.code %}selected{% elif not _ps and s.code == unpaid_status_code() %}selected{% endif %}>{{ s.label }}</option>
+        {% endfor %}
+    </select>
+</div>
+{% endif %}
+{% if MODE is not defined or MODE %}
+{# Spec 26：收款模式开关（默认整单；编辑已有分期单时初始选中分期）
+   2026-12-24：分期说明从常驻提示条移入标题 ? 的 header-tip（去重：各表单 .mode-switch 标题已有同类说明）。 #}
+<div class="form-group">
+    <label for="{{ PFX }}-payment-mode">收款方式 <span class="tip-trigger">?<span class="header-tip">{% if NEW is defined and NEW %}分期单保存后，在订单详情页「收款流水」卡片记录每笔到账（金额/日期/备注）；已有到账记录时不可切回整单。{% else %}分期：按每笔到账记收入，到账记录在订单详情页「收款流水」卡片管理；已有到账记录时不可切回整单。{% endif %}</span></span></label>
+    <select name="payment_mode" id="{{ PFX }}-payment-mode" onchange="togglePaymentsModeHint(this)">
+        <option value="simple" {% if not _pm or _pm == 'simple' %}selected{% endif %}>整单 · 按排单月计</option>
+        <option value="installment" {% if _pm == 'installment' %}selected{% endif %}>分期 · 按到账月计</option>
+    </select>
+    <div class="payments-mode-hint" style="display:none;"></div>
+</div>
+{% endif %}

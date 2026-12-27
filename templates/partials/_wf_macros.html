@@ -1,0 +1,22 @@
+{# Spec 73 卡 342：订单只读视图（详情页 / 订单速览弹窗）共用宏 —— 改一处两处生效。
+   用法：{% from "partials/_wf_macros.html" import money, plan_badge %} #}
+
+{% macro money(v) -%}
+    {%- if v is number %}{{ "¥%.2f"|format(v) }}{% else %}—{% endif -%}
+{%- endmacro %}
+
+{# Spec 72 卡 337：定金/尾款徽标单一渲染（分期单跟约定状态走，整单跟 payment_status 走）。
+   入参：state（settled/partial/pending/None）、partial（部分到账额）、
+   simple_paid（整单判定）、yes_text/no_text（如 '已交'/'未交'） #}
+{% macro plan_badge(is_installment, state, partial, simple_paid, yes_text, no_text) -%}
+    {%- if is_installment %}
+        {%- if state is defined and state is not none %}
+            {%- if state == 'settled' %}<span class="badge badge-success">已到账</span>
+            {%- elif state == 'partial' %}<span class="badge badge-warning">部分到账 {{ money(partial) }}</span>
+            {%- else %}<span class="badge badge-neutral">未到账</span>
+            {%- endif %}
+        {%- endif %}
+    {%- else %}
+        <span class="badge {{ 'badge-success' if simple_paid else 'badge-neutral' }}">{{ yes_text if simple_paid else no_text }}</span>
+    {%- endif %}
+{%- endmacro %}

@@ -3,3 +3,6 @@ pydantic>=2.0
 flask-cors
 Pillow>=10.0
 pystray>=0.19
+# Spec 53 阶段 2（卡 246）：XLSX 导出/导入。D27 用户裁决 2026-10-20 批准引入
+# （D23「无新增运行时依赖」的**唯一例外**）；纯 Python，约 1.5MB。
+openpyxl>=3.1

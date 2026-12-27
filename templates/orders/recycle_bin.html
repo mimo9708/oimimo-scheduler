@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}回收站 — oimimo scheduler{% endblock %}
+
+{% set breadcrumb_title = '回收站' %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">回收站</h1>
+        <p class="page-subtitle">已删除的订单在此暂存，可随时恢复；恢复后各口径数字完全还原</p>
+    </div>
+    <div class="flex-gap-sm">
+        <a href="/orders" class="btn btn-secondary btn-sm">← 返回排单列表</a>
+    </div>
+</div>
+
+<!-- Spec 58 口径说明条：删除 = 该单算错或多算，故不计入任何统计 -->
+<div class="card" style="margin-bottom:var(--space-md);border-left:3px solid var(--color-warning, #d97706);">
+    <div class="card-body" style="padding:10px var(--space-md);font-size:0.82rem;color:var(--color-text-secondary);">
+        回收站中的订单<b>不计入</b>收入统计、工时统计、客户历史与导出（默认）；
+        关联的收款流水、收款约定、图片等数据随订单一并隐藏，<b>不会被清理</b>，恢复即还原。
+        {% if retention_days and retention_days > 0 %}
+        <br>当前策略：删除超过 <b>{{ retention_days }}</b> 天的订单，将在下次启动应用时<strong>自动彻底清除</strong>（物理删除，不可恢复）；需要长期保留请在「设置 → 系统 → 回收站」把保留天数改为 0。
+        {% else %}
+        <br>当前策略：<b>永久保留</b>（仅手动清除）；需要到期自动清理请在「设置 → 系统 → 回收站」设置保留天数。
+        {% endif %}
+    </div>
+</div>
+
+{% if orders %}
+<!-- 批量操作栏 -->
+<div id="rb-batch-bar" class="batch-bar" style="display:none;">
+    <div style="display:flex;align-items:center;gap:var(--space-sm);padding:6px 0;">
+        <span class="section-label">已选 <span id="rb-batch-count">0</span> 条</span>
+        <button class="btn btn-primary btn-sm" onclick="doBatchRestore()">批量恢复</button>
+        <button class="btn btn-danger btn-sm" onclick="doBatchPurge()">批量彻底删除</button>
+        <button class="btn btn-ghost btn-sm" onclick="clearRbSelection()">取消选择</button>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width:36px;"><input type="checkbox" id="rb-select-all" onclick="toggleAllRb(this)" title="全选"></th>
+                        <th style="width:56px;">ID</th>
+                        <th>客户</th>
+                        <th>项目名称</th>
+                        <th>来源</th>
+                        <th>类别</th>
+                        <th style="text-align:right;">金额</th>
+                        <th>阶段</th>
+                        <th>删除时间</th>
+                        <th>删除原因</th>
+                        <th style="width:80px;">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for order in orders %}
+                    <tr>
+                        <td><input type="checkbox" class="rb-checkbox" data-id="{{ order.id }}" onclick="toggleOneRb(this, {{ order.id }})"></td>
+                        <td style="font-family:var(--font-mono);">#{{ order.id }}</td>
+                        <td>{% if order.customer_name %}<a href="/customers/{{ order.customer_id }}">{{ order.customer_name }}</a>{% else %}-{% endif %}</td>
+                        <td><a href="/orders/{{ order.id }}">{{ order.project_name }}</a></td>
+                        <td>{{ order.source|source_label or '-' }}</td>
+                        <td>{{ order.commission_type|commission_label or '-' }}</td>
+                        <td style="text-align:right;" class="mono">¥{{ "%.2f"|format(order.income or 0) }}</td>
+                        <td><span class="stage-badge {{ order.current_stage|stage_class }}">{{ order.current_stage|stage_label }}</span></td>
+                        <td class="mono" style="font-size:0.8rem;">{{ order.deleted_at or '-' }}</td>
+                        <td class="note-text">{{ order.delete_reason or '—' }}</td>
+                        <td class="nowrap">
+                            <button class="btn btn-secondary btn-sm" onclick="restoreOrder({{ order.id }})">恢复</button>
+                            <button class="btn btn-danger btn-sm" onclick="purgeOrder({{ order.id }})" title="物理删除，不可恢复">彻底删除</button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="card">
+    <div class="card-body" style="padding:var(--space-lg);text-align:center;color:var(--color-text-secondary);">
+        回收站是空的——没有已删除的订单。
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+window.__pageInit = function () { recycleBinPageInit(); };
+</script>
+{% endblock %}

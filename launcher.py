@@ -33,9 +33,25 @@ def install_deps():
 
 
 def init_db():
+    """启动期建表/升级。升级失败 → 拒绝启动（F4 / Spec 43 D1）。"""
     sys.path.insert(0, ROOT)
     import db
-    db.init_db()
+    import app as _app
+    try:
+        db.init_db(app_version=getattr(_app, 'APP_VERSION', None))
+    except db.MigrationError as exc:
+        # 现场包（备份/日志/还原指引）已由 db 侧生成，此处只负责告知与退出
+        print('=' * 60)
+        print('启动中止：数据库升级失败，为保护数据已停止启动。')
+        print(str(exc))
+        print('=' * 60)
+        sys.exit(1)
+    # Spec 58 阶段 3：回收站到期自动清理（保留天数 0 = 永久保留则跳过；
+    # 清理失败不阻断启动，仅打印提示——日志同时落 logs/）
+    try:
+        _app.auto_purge_expired_recycle_bin()
+    except Exception as _e:
+        print(f'[启动器] 回收站到期自动清理失败（不影响启动）：{_e}')
 
 
 def _start_server(port, state):

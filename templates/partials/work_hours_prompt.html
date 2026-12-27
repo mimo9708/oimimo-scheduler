@@ -15,10 +15,10 @@
                    value="{{ order.estimated_hours or '' }}"
                    style="width:100%;margin-top:4px;" autofocus>
         </label>
-        <button type="submit" class="btn btn-primary" style="width:100%;">保存工时</button>
+        <button type="submit" class="btn btn-primary w-full">保存工时</button>
     </form>
     <div style="display:flex;flex-direction:column;gap:var(--space-xs);margin-top:var(--space-sm);">
-        <button type="button" class="btn" style="width:100%;" onclick="closeCenterModal()">稍后再填</button>
+        <button type="button" class="btn w-full" onclick="closeCenterModal()">稍后再填</button>
         <button type="button" class="btn" style="width:100%;color:var(--color-text-tertiary);"
                 hx-post="/orders/{{ order.id }}/work-hours"
                 hx-vals='{"action": "exclude"}'

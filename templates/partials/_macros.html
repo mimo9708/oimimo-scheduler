@@ -6,6 +6,6 @@
 {%- elif order.current_stage is done_stage and order.work_hours and order.work_hours > 0 -%}
 <span class="status-badge hourly-badge">¥{{ "%.0f"|format((order.actual_received or 0) / order.work_hours) }}/h</span>
 {%- else -%}
-<span style="color:var(--color-text-tertiary);">—</span>
+<span class="c-tertiary">—</span>
 {%- endif -%}
 {%- endmacro %}

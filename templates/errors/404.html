@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}页面不存在 · oimimo scheduler{% endblock %}
+{% block content %}
+<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12vh var(--space-lg);gap:var(--space-sm);">
+    <div style="font-size:3rem;font-weight:800;color:var(--color-text-tertiary);line-height:1;">404</div>
+    <h1 style="font-size:1.25rem;font-weight:700;margin:0;">页面不存在</h1>
+    <p style="color:var(--color-text-secondary);font-size:0.9rem;margin:0;max-width:32em;">
+        你访问的页面不存在或已被移动。请通过左侧导航返回，或
+        <a href="/" style="color:var(--color-accent);">回到主页</a>。
+    </p>
+</div>
+{% endblock %}

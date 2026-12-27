@@ -1,0 +1,23 @@
+{# Spec 53（卡 240）：CSV 导出范围选择弹窗（G5：每次点击都弹，不做「上次选择」记忆）。
+   由 /export/orders/csv/modal 返回，经通用 #center-modal 承载。
+   Spec 68 卡 294：范围字段抽至公共片段 _export_scope_fields.html（三导出共用）。 #}
+<form id="export-csv-form" onsubmit="submitExportCsv(); return false;">
+    <div style="display:flex;flex-direction:column;gap:var(--space-md);">
+
+        {% set show_extra_cols = True %}
+        {% include 'partials/_export_scope_fields.html' %}
+
+        <div class="hint">
+            导出为 CSV（UTF-8 带 BOM），Excel / WPS 双击直接打开且中文不乱码；金额列为可直接计算的数值。
+            文件保存在程序数据目录的 <code>exports</code> 文件夹内。
+        </div>
+        <div style="font-size:0.78rem;color:var(--color-text-tertiary);">
+            导出文件不含图片、收款约定、改期与费用调整记录；换设备请使用迁移包。
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:var(--space-sm);">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="closeExportCsvModal();">取消</button>
+            <button type="submit" class="btn btn-primary btn-sm">导出</button>
+        </div>
+    </div>
+</form>

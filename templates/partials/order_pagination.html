@@ -1,0 +1,25 @@
+{# Spec 61 卡 259：订单列表分页内容；整页与 HTMX OOB 共用同一片段。 #}
+{% set total = pagination.get('total', 0) %}
+{% set page = pagination.get('page', 1) %}
+{% set per_page = pagination.get('per_page', 30) %}
+{% set total_pages = pagination.get('total_pages', 1) %}
+{% if total > 0 and per_page > 0 and total_pages > 1 %}
+<div class="pagination-bar" style="display:flex;align-items:center;justify-content:center;gap:var(--space-sm);margin-top:var(--space-md);">
+    {% if page > 1 %}
+    <a href="?{{ request.query_string.decode()|replace('page=' ~ page, 'page=' ~ (page-1)) if 'page=' in (request.query_string.decode() or '') else (request.query_string.decode() + '&page=' ~ (page-1)) if request.query_string.decode() else 'page=' ~ (page-1) }}" class="btn btn-sm btn-secondary" onclick="return goPage({{ page - 1 }})">‹ 上一页</a>
+    {% endif %}
+    <span class="note-text">
+        {{ page }} / {{ total_pages }} 页（共 {{ total }} 条）
+    </span>
+    {% if page < total_pages %}
+    <a href="#" class="btn btn-sm btn-secondary" onclick="return goPage({{ page + 1 }})">下一页 ›</a>
+    {% endif %}
+    <span style="font-size:0.78rem;color:var(--color-text-tertiary);margin-left:var(--space-sm);">
+        每页 <select onchange="goPerPage(this.value)" style="padding:2px 4px;border:1px solid var(--color-border);border-radius:3px;font-size:0.78rem;">
+            {% for n in [15, 30, 50, 100] %}
+            <option value="{{ n }}" {% if per_page == n %}selected{% endif %}>{{ n }}</option>
+            {% endfor %}
+        </select> 条
+    </span>
+</div>
+{% endif %}

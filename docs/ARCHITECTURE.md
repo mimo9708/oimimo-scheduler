@@ -126,7 +126,8 @@ main()
 | `/orders/kanban` | orders/kanban.html | 看板（SortableJS 拖拽） |
 | `/orders/<id>` | orders/detail.html | 订单详情 |
 | `/orders/new` | orders/form_modal.html | 新建（`?template=` 预填） |
-| `/orders/<id>/edit` | 三模式分流 | `?inline=1` 抽屉 / `?modal=1` 模态 / 默认完整页 |
+| `/orders/<id>/edit` | 双形态分流 | `?inline=1` 居中弹窗（form_inline.html）/ 默认完整页（form.html）；抽屉已移除（Spec 73），`?modal=1` 编辑入口已退役 |
+| `/orders/recycle-bin` | orders/recycle_bin.html | 回收站（软删单暂存，Spec 58；恢复/彻底删除） |
 | `/customers` | customers/list.html | 客户列表 |
 | `/customers/<id>` | customers/detail.html | 客户详情+历史+作品 |
 | `/customers/new` · `/customers/<id>/edit` | customers/form.html | 客户表单 |
@@ -159,15 +160,16 @@ main()
 | `/api/income/type-distribution` | JSON | 品类分布（月份筛选） |
 | `/api/income/hourly-type-distribution` | JSON | 时薪品类分布 |
 | `/api/quote-suggestion` | HTML | 报价建议条 |
+| `/api/orders/ai-fill` | JSON | 智能填写解析（Spec 92，约稿文字 → 字段候选；D12 后端代理，密钥只在后端） |
 | `/api/v1/health` | JSON | 健康检查 `{status, version}` |
 
 ### 4.3 订单操作（POST）
 
-`/orders` 创建 · `/orders/<id>/edit` 更新 · `/orders/<id>/delete` · `/orders/<id>/archive`（归档确认链）· `/orders/<id>/stage` · `/orders/<id>/reschedule` · `/orders/<id>/color` · `/orders/<id>/unschedule` · `/orders/batch`（阶段/来源/收款/DDL/商用/归档/删除/重算）· `/orders/<id>/upload-image` · `/orders/<id>/remove-image` · `/orders/<id>/work-hours` · `/orders/templates/<id>/delete` · `/orders/<id>/payments`（记一笔 POST，Spec 26）· `/orders/<id>/payments/<pid>`（改/删笔 PUT/DELETE，Spec 26）
+`/orders` 创建 · `/orders/<id>/edit` 更新 · `/orders/<id>/delete`（软删入回收站，Spec 58）· `/orders/recycle-bin/restore`（单条/批量恢复）· `/orders/recycle-bin/purge`（单条/批量彻底删除）· `/orders/<id>/archive`（归档确认链）· `/orders/<id>/stage` · `/orders/<id>/reschedule` · `/orders/<id>/color` · `/orders/<id>/unschedule` · `/orders/batch`（阶段/来源/收款/DDL/商用/归档/删除/重算）· `/orders/<id>/upload-image` · `/orders/<id>/remove-image` · `/orders/<id>/work-hours` · `/orders/templates/<id>/delete` · `/orders/<id>/payments`（记一笔 POST，Spec 26）· `/orders/<id>/payments/<pid>`（改/删笔 PUT/DELETE，Spec 26）
 
 ### 4.4 设置与系统（POST）
 
-`/settings` · `/settings/reset` · `/settings/theme/import` · `/settings/theme/apply` · `/settings/theme/delete` · `/settings/color-mode` · `/settings/palette/save` · `/settings/palette/apply` · `/settings/palette/update` · `/settings/palette/delete` · `/settings/income-layout` · `/settings/stage-flows` · `/settings/backup-dir` · `/settings/backup` · `/settings/backups` · `/settings/restore/<filename>` · `/settings/backup/delete/<filename>` · `/settings/commission-merge` · `/settings/source-merge` · `/settings/feed-token/rotate` · `/export/orders` · `/api/import/mihuashi` · `/api/shutdown` · `/api/log-error`
+`/settings` · `/settings/reset` · `/settings/theme/import` · `/settings/theme/apply` · `/settings/theme/delete` · `/settings/color-mode` · `/settings/palette/save` · `/settings/palette/apply` · `/settings/palette/update` · `/settings/palette/delete` · `/settings/income-layout` · `/settings/stage-flows` · `/settings/backup-dir` · `/settings/backup` · `/settings/backups` · `/settings/restore/<filename>` · `/settings/backup/delete/<filename>` · `/settings/commission-merge` · `/settings/source-merge` · `/settings/feed-token/rotate` · `/settings/preview-orders`（显示方案样本订单 GET，Spec 91）· `/settings/display-preview`（显示方案预览 GET，Spec 91）· `/export/orders` · `/api/import/mihuashi` · `/api/shutdown` · `/api/log-error`
 
 ### 4.5 小工具平台（Spec 22）
 
@@ -217,7 +219,7 @@ main()
 
 **receipt_items（12 列，Spec 23 + Spec 24）**：id · name · price REAL（主项单价；附加子行=单项加价金额） · qty REAL · parent_id（自引用 FK ON DELETE CASCADE，附加服务子行挂主项） · is_gift（1=赠品划线计 0） · multiplier REAL（单品倍率默认 1，Spec 24） · mult_label（倍率标签，小票角标，Spec 24） · discount_type（单品折扣形态 none/amount/rate，Spec 24） · discount_value REAL（金额或中文折数，Spec 24） · sort_order · created_at
 
-**receipt_templates（5 列，Spec 23）**：id · name · config_json（只存 style+文案，不存制品/计算参数 D14） · created_at · updated_at；小票草稿另存 settings `receipt_draft` 键（全删全插 CRUD）
+**receipt_templates（5 列，Spec 23）**：id · name · config_json（只存 style+文案，不存制品/计算参数 D14；文案白名单 shop_name/subtitle/contact/footer/item_label，Spec 40 起含制品名称，item_label 限 10 字） · created_at · updated_at；小票草稿另存 settings `receipt_draft` 键（全删全插 CRUD）
 
 **choice_items（10 列，Spec 33 枚举注册表）**：id · kind（stage/ddl/payment/source/commission_type）· code（英文编码 PK 语义）· label（中文展示名）· is_platform（1=平台来源，参与抽成）· default_fee_pct REAL（默认费率 5.0）· sort_order · is_builtin（1=系统内置，不可删）· created_at · updated_at；UNIQUE(kind, code) + 索引 idx_choice_items_kind(kind, sort_order, id)。取代散落的 `platform_sources`/`source_list`/`default_fee_*` settings 键（M11/M12/M13 迁移）；详见 §6.1
 
@@ -237,7 +239,7 @@ main()
 
 | 字典 | 方向 | 语义 |
 |---|---|---|
-| `CODE_TO_LABEL[kind]` | code → label | 一对一反查，展示用（stage 7 值 / ddl 5 / payment 5 / source 6 / commission_type 8） |
+| `CODE_TO_LABEL[kind]` | code → label | 一对一反查，展示用（stage 7 值 / ddl 5 / payment 4 / source 6 / commission_type 8） |
 | `LEGACY_LABEL_TO_CODE[kind]` | 旧中文写法 → code | 多对一「识别输入」，**永久冻结只增不改不删**；迁移与兼容读都依赖它（如 `逾期`/`🔴逾期`→overdue、幽灵值 `待收款`→unpaid） |
 | `RESERVED_ENUM_CODES` | 宽判据保留字集 | 全 kind code ∪ 全部旧标签 ∪ ID 形态 `^(src\|cmt)_\d{3,}$`；新建侧拒绝自定义阶段/来源/类别占用（D17/D18 三层保护） |
 
@@ -257,13 +259,23 @@ main()
 
 **配色键后缀统一 code（卡 169）**：调色板键 `cal_<mid>_<后缀>` 的后缀一律是 **code**（`cal_stage_pending` / `cal_ddl_normal` / `cal_payment_unpaid` / `cal_source_mihuashi` / `cal_commission_cmt_004`），例外只有自定义阶段名（无 code，后缀即中文原名）。四处必须同口径：`_ensure_default_settings` 的默认键、`_build_theme_css` 读链（code 优先、中文键仅作旧值兜底）、设置页着色面板的键生成、M8-M10 迁移的换键结果。中文后缀的残渣键由幂等函数 `_cleanup_legacy_palette_keys` 清除（判据：后缀能被 `resolve_choice_code` 解析成**另一个** code ⇒ 是标签/旧写法；解析不出 ⇒ 自定义名，保留）；其调用点必须在 `init_db` 末尾、迁移引擎之后——`user_version` 由引擎在 init_db 后段才置为 33，且生成型 code（`src_NNN`/`cmt_NNN`）的标签映射由 `seed_choice_items` 写入，两者都就绪判据才准。
 
-**流程快照渲染**：`stage_flow` JSON 的 `name` 迁移后是 code（M6/M7/M15），五个表单模板（`form` / `form_modal` / `form_modal_edit` / `form_inline` / `templates_form`）注入 `STAGE_LABEL_MAP`（= `ENUM_LABELS.stage`）把快照 name 翻成中文再渲染下拉，`option.value` 仍是 code。
+**流程快照渲染**：`stage_flow` JSON 的 `name` 迁移后是 code（M6/M7/M15），四套表单模板（`form` / `form_modal` / `form_inline` / `templates_form`；`form_modal_edit` 已于 2026-10-23 退役）注入 `STAGE_LABEL_MAP`（= `ENUM_LABELS.stage`）把快照 name 翻成中文再渲染下拉，`option.value` 仍是 code。
 
 **迁移门（D11/D13，全 spec 唯一不可逆数据动作）**：`PRAGMA user_version=33` 为门闸，M0-M19 幂等引擎（`_migrate_enum_codes`）一次性把存量中文值翻成 code；升级前重命名备份 `orders.pre-v1.5.0.db`（永不写入，须永久保留）；M0 预审计（`is_ambiguous_in_column` 严判据）拦截歧义值；迁移失败降级为兼容模式启动（`enum_migration_failed` settings 标记），不阻断使用。M19（`_m19_normalize_enum_columns`）为永久启动守卫，兜住任何残留中文值。
 
 ### 6.2 终态元数据 + 阶段流程
 
 `STAGE_META` / `DDL_STATUS_META` 以 **code 为键**显式注册 terminal/kind/progress（DDL 值含 `{kind,label,emoji}`）。`STAGE_FLOWS` 流程预设首尾锚点固定为 `ANCHOR_FIRST_NAME='pending'` / `ANCHOR_LAST_NAME='completed'`（code），快照优先链：本单快照 → STAGE_META → 退单(cancelled)=100 / 未知=0。`validate_stage_flow` 用全 `RESERVED_ENUM_CODES` 拒绝保留字作自定义阶段名。
+
+**Spec 62 阶段流程 v2 模型（2026-11-22）**：
+
+- **统一解析入口**：`services/stage_flow.resolve_order_stage_flow(order, flows=...)` 是列表/详情/编辑/看板/日历/模板预览的唯一阶段解析来源；`db.get_order_stage_context()` / `db.get_order_flow_id()` 为其 db 层封装。无快照订单回退**固定出厂默认流程**（`_v2_default_flows`），不取用户第一条预设。
+- **阶段身份**：中间阶段按流程独立定义，身份为 `(flow_id, stage_id)`；跨流程允许同名不同义。`_v1_flows_to_v2` 为 v1 预设补稳定 `flow_id`（`flow_001…`）与 stage `id/label/kind`。
+- **看板**：`db.get_kanban_lanes()` 输出按流程分区的泳道（`stages` 列 + `stage_path` 路径摘要 + `orphans` 越界列）；前端 Sortable `group: kanban-<flow_id>` 跨泳道不可拖，服务端 `POST /orders/<id>/stage` 校验 `flow_id` 与订单自身一致（不一致 400）。
+- **配色**：键 `cal_stage2_{flow_id}__{stage_id}`（`db.get_stage_color_map` / `get_stage_palette_groups`）；旧 `cal_stage_*` 仅作迁移回退；日历 stage 模式按 `(flow_id, stage_id)` 取色。
+- **设置原子保存**：`save_settings` 在同一事务内归一+校验流程（`normalize_and_validate_flows_conn`）与普通设置，任一失败整笔回滚；标签状态经 `#panel=` 保持。
+- **迁移工具**：`tools/stage_flow_migration.py`（preview 只读报告 / apply 备份+单事务只写 `stage_flow` + 受保护字段零变化硬断言 + 回滚）；真实迁移须显式授权。
+- **退役**：`/settings/normalize-stage` 恒返 410（旧“阶段归一”会把合法自定义阶段误判为脏数据）。
 
 ### 6.3 自动计算链
 
@@ -283,14 +295,14 @@ main()
 
 **事件流构建器 `_payment_events_sql()`**（db.py 唯一真实来源，恒输出 ev_date/ev_amount/ev_mode）：
 
-- 整单（simple）：虚拟事件 `[scheduled_end, actual_received]`——过滤条件逐字沿用旧口径，数学等价（老订单统计逐位不变）
+- 整单（simple）：虚拟事件 `[scheduled_end, actual_received]`——**Spec 94 起补 `payment_status ∈ PAID_STATUSES`（settled）过滤**，即「已归档 + 完成 + 已结算」才计入到账，与「月度收入」`_payment_events_monthly_rows` 同口径
 - 分期（installment）：JOIN order_payments 每笔真实事件 `[paid_at, amount]`——到账即计，无状态过滤
 
 | 口径 | 指标 | 数据源 |
 |---|---|---|
 | 工作口径 | 进行中 / 已完成 / 逾期 / 时薪 / 品类分布 | 订单快照列（不因收款方式变化） |
-| 现金口径 | 本期到账（metric_realized_income）/ 月度收入 / 年累进 | 事件流（同源：get_stats_detail income/monthly_income 成对） |
-| 现金口径 | 待收金额（metric_expected_income）/ 每月预计 | simple=净额；installment=净额−Σ已到账（下限 0） |
+| 现金口径 | 本期到账（metric_realized_income）/ 月度收入 / 年累进 | 事件流（同源：get_stats_detail income/monthly_income 成对）；simple 段均补 settled（Spec 94） |
+| 现金口径 | 待收金额（metric_expected_income）/ 每月预计 | simple=净额；installment=净额−Σ已到账（下限 0）；**两处同口径（Spec 94 统一）** |
 | 工作口径（明确不动） | completed 小票 / 客户 total_spent | 旧口径保留 |
 
 年份推算 `get_available_years()`：scheduled_end ∪ paid_at（跨年尾款年份可见，D11）。对拍验证：`tests/snapshot_stats.py` 全出口 × 7 范围矩阵，改造前后逐位一致（阶段 1 验收门槛，全 simple 数据 CASE 短路等价）。
@@ -333,19 +345,26 @@ main()
 
 ### 7.1 页面骨架
 
-侧边栏（7 导航含「小工具」+新建 CTA，240px/56px 折叠态，localStorage 记忆；`hx-preserve="true"` 跨导航保留 DOM）+ 主内容区（`hx-boost="true"` 局部导航，仅 `<main>` AJAX 刷新 + View Transitions 平滑转场）；全局容器：`#center-modal`（680px 居中模态）· `#edit-drawer`（480px 右抽屉）· `#toast-container`（右下角）。
+侧边栏（7 导航含「小工具」+新建 CTA，240px/56px 折叠态，localStorage 记忆；`hx-preserve="true"` 跨导航保留 DOM）+ 主内容区（`hx-boost="true"` 局部导航，仅 `<main>` AJAX 刷新 + View Transitions 平滑转场）；全局容器：`#center-modal`（820px 居中模态，`base.html:206`）· `#toast-container`（右下角）。**`#edit-drawer` 已移除（Spec 73）**。
 
-### 7.2 三种表单模式
+### 7.2 表单两种形态
 
-| 模式 | 触发 | 提交返回 |
+| 形态 | 触发 | 提交返回 |
 |---|---|---|
-| 居中模态 | `?modal=1` | modal_success.html |
-| 右抽屉 | `?inline=1` | JSON + HX-Trigger |
-| 完整页 | 默认 | redirect |
+| 居中弹窗 | 新建（`form_modal.html`）/ 编辑 `?inline=1`（`form_inline.html`） | modal_success.html / JSON + HX-Trigger |
+| 完整页 | 编辑默认（`form.html`） | redirect |
 
-### 7.3 app.js 模块（83 函数）
+> 抽屉已移除（Spec 73 卡 340）；`?modal=1` 编辑入口随 `form_modal_edit.html` 一并退役。新建仅居中弹窗一种形态。
 
-模态框/抽屉 · 看板（SortableJS） · 回执小票 · Toast · 导出 · 侧边栏 · Lightbox · 图片上传 · 模块定制器 · 错误日志 · ColorPicker（原生零依赖 ~230 行）· 图表主题 helper · gridstack 布局管理 · 小工具桥接（`recordRecentTool` + closeCenterModal/showToast 事件监听 + `.tool-htmx-form` 400 换入）· **页面导航**：`runPageInit()` 三路径统一初始化（DOMContentLoaded / htmx:afterSettle boosted / htmx:historyRestore）· `updateSidebarActive()` 侧边栏高亮 · `onceBind()` 会话级一次性绑定 · 脏数据拦截（form `__formDirty` → `htmx:beforeRequest` boosted GET confirm）
+### 7.3 前端 JS 模块化（Spec 54）
+
+前端脚本按域拆分（Spec 54 模块化，非 ES module/bundler，经典 `<script>` 全局作用域、base.html 按序全量加载）：
+
+- **`static/js/` 11 个域/页模块**：`core.js`（604 行，全局底座：onceBind 幂等绑定、ColorPicker、通用件）· `orders.js`（1763）· `orders-form.js`（1625）· `orders-detail.js`（957）· `stats.js`（1441）· `settings.js`（2483）· `tools.js`（1369）· `customers.js`（128）· `gallery.js`（273）· `calendar.js`（276）· `stats_lab.js`（392，实验页隔离，不进全量链、build.spec 排除出打包版）
+- **`static/app.js`（258 行，最后加载）**：初始化 + 事件总线——`runPageInit()` 三路径统一入口（DOMContentLoaded / htmx:afterSettle boosted / htmx:historyRestore）· `updateSidebarActive()` 侧边栏高亮 · 快捷键分发 IIFE · 脏表单导航拦截（`__formDirty` → `htmx:beforeRequest` boosted GET confirm）；顶层可执行代码不得跨模块调用（调用仅在事件回调内运行时解析）
+- **`static/` 根目录另两个**：`receipt.js`（1493，小票打印机）、`datetime-toggle.js`（116，日期切换）
+
+排序/看板/统计/设置/小工具等域逻辑各自落位对应模块；跨页通用件（模态框 · Toast · 侧边栏折叠 · Lightbox · 图片上传 · 错误日志 · 图表主题 helper · 小工具桥接 `recordRecentTool`）在 `core.js`。
 
 ### 7.4 vendor 本地按需加载
 
@@ -398,6 +417,7 @@ HTMX+Lucide+JsBarcode（base.html 全局）；Frappe Gantt / Chart.js / FullCale
 - **color-scheme**：按深色判定注入 `dark`/`light`，原生控件（select/date 弹层）随主题配色
 - **预览同步**：settings.html `applyPreset`/单色微调实时同步上述派生（`_relLuminance`/`_syncColorScheme`/`_syncAccentDerived`/`_warningEffective` 等 helper），预览态与保存后一致
 - **缓存穿透**：app.css/app.js 引用带 `?v={{ APP_VERSION }}`，改静态资源必升 APP_VERSION（当前 1.5.0，`app.py:102`）
+- **保存与回跳（Spec 99 卡 424 + 补 5）**：保存入口 = 底部固定保存条 `.savebar`（在主表单之外，`onclick="saveAllSettings()"` 全页唯一）；页头只留「未保存」胶囊 `#dirty-pill`（`renderDirtyUI`）；「恢复默认」在系统页底部危险区 `.settings-danger`（`#settings-system-form` 之外，不嵌套 form）；着色模式保存回流 `_settings_active_cal_mode()`（`?cal_mode=` → `calendar_color_mode` → 首个）+ `_palette_redirect()`，palette 四条路由与 `save_settings` redirect 带 `?cal_mode=<模式>#panel=theme`
 
 ---
 
@@ -436,3 +456,83 @@ HTMX+Lucide+JsBarcode（base.html 全局）；Frappe Gantt / Chart.js / FullCale
 ## 十二、已知约束（反目标）
 
 不 SaaS 化/云同步 · 不引入 SPA 框架 · 不做 AI 自动排期 · 不做多语言 · 不做微服务/消息队列 · 保持 PyInstaller 可打包运行 · 前端库本地 vendor 化。
+
+> **Spec 92 联网例外（云端 AI）**：「智能填写」提供一个**默认关闭、用户可选**的云端 AI 解析（设置页「AI 助手」页签配置 OpenAI 兼容接口）。未启用时软件任何路径不发起网络请求（红线仍成立）；启用属用户显式联网行为，且密钥只在后端、接口地址由用户自填。本地规则（内置、不联网）始终可用，不依赖此例外。
+
+## 十三、小工具开发规范
+
+> 内置工具的运行时接入见 §4.5。本节收录开发约定与第三方工具预留规范（原 `.qoder/docs/tools-dev-guide.md`，Spec 22 交付物，2026-10-06 并入本文档）。
+> 当前阶段**只做约定不做加载器**（决策 D5）：内置工具直接注册进 `TOOL_REGISTRY`；第三方接入约定为未来外部工具预留，plugins/ 扫描 + Blueprint 挂载等到首个真实外部工具出现时再实现。
+
+### 13.1 内置工具接入方式
+
+内置工具走「注册表 + 四隔离」模式，全部代码在主应用内：
+
+1. **注册**：`app.py` 的 `_TOOL_REGISTRY_RAW` 追加一条 dict（slug/name/icon/desc/group），`_build_tool_registry()` 启动时校验 slug 重复（重复 → `logging.error` 跳过，不中断启动）。
+2. **路由**：所有端点挂 `/tools/<slug>/` 前缀。
+3. **模板**：详情页 `templates/tools/<slug>.html`，`{% extends "tools/_shell.html" %}`，scripts 块必须 `{{ super() }}`（保留骨架样式与「最近使用」写入）。
+4. **数据**：新表在 `db.py init_db()` 幂等建表（`CREATE TABLE IF NOT EXISTS`），CRUD 函数放 db.py。
+
+### 13.2 隔离约定（D4，硬约定）
+
+每个工具必须满足四条隔离，保证工具间互不污染、可整体移除：
+
+| 维度 | 约定 |
+|---|---|
+| 模板 | 独立文件 `templates/tools/<slug>.html` + 片段 `templates/tools/_<slug>_*.html` |
+| CSS | 所有样式包在 `.tool-<slug>` 作用域内（骨架根容器已提供该类） |
+| JS | 函数名统一前缀（slug 含连字符时用缩写，如 `reply-templates` → `rt_`、`pricelist` → `pl_`）；全局函数显式挂 `window.` |
+| 路由 | 一律 `/tools/<slug>/` 前缀，禁止注册前缀外路由 |
+
+### 13.3 第三方工具预留约定（未来启用）
+
+**目录结构**：
+
+```
+plugins/
+└── <slug>/
+    ├── manifest.json       # 元数据（见下）
+    ├── server.py           # 暴露 Blueprint：blueprint
+    ├── templates/          # 工具私有模板（自带骨架 extends "tools/_shell.html"）
+    └── static/             # 工具私有静态资源
+```
+
+**manifest.json 字段**：
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `slug` | ✅ | 唯一标识，小写+连字符，与目录同名 |
+| `name` | ✅ | 市场页显示名 |
+| `version` | ✅ | 语义化版本 |
+| `desc` | ✅ | 一句话描述（市场页卡片） |
+| `icon` | ✅ | lucide 图标名 |
+| `group` | ✅ | 市场页分组（如「沟通」「统计」） |
+| `entry` | ✅ | 详情页入口路径（必须以 `/tools/ext-<slug>/` 开头） |
+
+**路由保留前缀**：第三方工具路由一律 `/tools/ext-<slug>/` 前缀（`ext-` 段为保留标记），与内置工具 `/tools/<slug>/` 区分，便于市场页归类与权限管控。
+
+**安全约定（第三方工具硬约束）**：
+
+1. SQL 全参数化（`?` 绑定），禁止字符串拼接。
+2. 模板输出一律 `|e` 转义；禁止输出用户输入的 raw HTML。
+3. 数据边界：默认可读写自建表；**禁止写 orders/customers/settings 等核心表**，只读核心表需主应用显式开放视图/函数。
+4. 文件 IO 限定在 `uploads/ext-<slug>/` 与插件自身目录内。
+5. 不得引入新的网络依赖（离线可用是产品红线）。
+
+### 13.4 HTMX 写操作响应约定（内置工具已实践）
+
+- 写成功：返回整区片段 + `HX-Retarget: #<scope>-app` + `HX-Reswap: innerHTML` + `HX-Trigger` JSON（`closeCenterModal` / `showToast`）。
+- **`HX-Trigger` 头必须 `json.dumps(triggers)`（ensure_ascii 默认 True）**：HTTP 头只允许 latin-1，中文需转 `\uXXXX`（HTMX 解析 JSON 后自动还原）。
+- 校验失败：返回表单片段 + 400；前端 `app.js` 的 `htmx:responseError` 监听仅对 `.tool-htmx-form` 类表单手动换入，不影响既有页面。
+- 模态表单不要加 HTML5 `required`（会被原生 tooltip 拦截，走不到服务端内联错误回显）。
+
+### 13.5 前端出图约定（foreignObject 导出器经验）
+
+- Chrome 下含 `<foreignObject>` 的 SVG **必须用 data: URI 加载**；走 `blob:` URL 会污染画布导致 `toBlob` SecurityError。
+- 克隆 DOM 内联计算样式时，凡含 `url(...)` 的值（纹理图等外部资源）置为 `none`，避免 foreignObject 内加载外部资源污染画布；例图一律先 fetch 转 data-URI。
+- 剪贴板图片：`ClipboardItem({'image/png': blob})`，失败回退 a[download] + Toast。
+
+### 13.6 打包说明（PyInstaller）
+
+- 内置工具：模板/静态已在现有 datas 规则内，无需改动 `build.spec`。
+- 第三方工具（未来）：`plugins/<slug>/templates|static` 需追加到 `build.spec` 的 `datas` 列表（`(src, dest)` 二元组），运行时经 `_resource_dir()` 定位。

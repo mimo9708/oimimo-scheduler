@@ -1,0 +1,21 @@
+{# Spec 68 卡 294：Markdown 导出范围选择弹窗（三导出共用的范围片段）。
+   由 /export/orders/md/modal 返回，经通用 #center-modal 承载。 #}
+<form id="export-md-form" onsubmit="submitExportMd(); return false;">
+    <div style="display:flex;flex-direction:column;gap:var(--space-md);">
+
+        {% include 'partials/_export_scope_fields.html' %}
+
+        <div class="hint">
+            导出为 Markdown 文本文件，便于阅读与存档；文件名为「订单导出_时间戳.md」，
+            每次导出生成新文件，不会覆盖旧文件。保存在程序数据目录的 <code>exports</code> 文件夹内。
+        </div>
+        <div style="font-size:0.78rem;color:var(--color-text-tertiary);">
+            导出文件不含图片、收款约定、改期与费用调整记录；换设备请使用迁移包。
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:var(--space-sm);">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="closeExportMdModal();">取消</button>
+            <button type="submit" class="btn btn-primary btn-sm">导出</button>
+        </div>
+    </div>
+</form>
